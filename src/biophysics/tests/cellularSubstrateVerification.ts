@@ -96,7 +96,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   integratedPhosphataseMembrane.getCellularSubstrate().setIonConcentration(
     'intracellular',
     'Ca',
-    0,
+    0.000001,
   );
   integratedPhosphataseMembrane.getCellularSubstrate().setDagConcentrationUm(0);
   const integratedPhosphataseBefore =
