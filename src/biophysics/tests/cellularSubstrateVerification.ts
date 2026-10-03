@@ -326,8 +326,9 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         integratedGpcrStep.gpcrReceptor.ligandOccupancyFraction > 0 &&
         integratedGpcrStep.gpcrReceptor.activeFractionAfter >
           integratedGpcrStep.gpcrReceptor.activeFractionBefore &&
+        integratedGpcrStep.gpcrDesensitization.gProteinCouplingFractionAfter > 0 &&
         integratedGpcrStep.gqProtein.receptorActivationSignal ===
-          integratedGpcrStep.gpcrReceptor.activeFractionAfter &&
+          integratedGpcrStep.gpcrDesensitization.gProteinCouplingFractionAfter &&
         integratedGpcrStep.gqProtein.activeFractionAfter > 0 &&
         integratedGpcrStep.phospholipaseC.ip3ProducedUm > 0 &&
         integratedGpcrState.gpcrActiveFraction ===
