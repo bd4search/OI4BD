@@ -1,0 +1,208 @@
+import { CellularSubstrate } from '../CellularSubstrate';
+import { NaKAtpase } from '../NaKAtpase';
+import { CellMembrane } from '../CellMembrane';
+
+export interface CellularSubstrateVerification {
+  passed: boolean;
+  checks: Array<{
+    name: string;
+    passed: boolean;
+    actual: string;
+  }>;
+}
+
+export function verifyCellularSubstrate(): CellularSubstrateVerification {
+  const cell = new CellularSubstrate();
+
+  const initial = cell.getState();
+
+  cell.applyIonFlux('Na', 0.01, -0.01);
+  cell.consumeAtp(25);
+  cell.regenerateAtp(10);
+  cell.setMembranePotential(-55);
+  cell.step(0.1);
+
+  const after = cell.getState();
+
+  const pump = new NaKAtpase({ atpMoleculesPerUnit: 1000, maxCyclesPerMs: 100000 });
+  const pumpBefore = cell.getState();
+  const pumpResult = pump.pump(cell, 100, 0.001);
+  const pumpAfter = cell.getState();
+
+  const membrane = new CellMembrane();
+  const membraneBefore = membrane.getCellularSubstrate().getState();
+  membrane.injectCurrent(1);
+  const membraneStep = membrane.step(0.02);
+  const membraneAfter = membrane.getCellularSubstrate().getState();
+  const membranePump = membraneStep.pumpResult;
+  const membraneCalciumHomeostasis = membraneStep.calciumHomeostasis;
+  const membraneSerca = membraneStep.sercaResult;
+  const membraneCalciumBuffering = membraneStep.calciumBuffering;
+  const membraneState = membrane.getState();
+
+  const checks = [
+    {
+      name: 'Initial physiological membrane potential',
+      passed: initial.membranePotentialMv === -65,
+      actual: `${initial.membranePotentialMv} mV`,
+    },
+    {
+      name: 'Ion concentrations remain non-negative',
+      passed:
+        Object.values(after.intracellular).every((v) => v >= 0) &&
+        Object.values(after.extracellular).every((v) => v >= 0),
+      actual: JSON.stringify({
+        intracellular: after.intracellular,
+        extracellular: after.extracellular,
+      }),
+    },
+    {
+      name: 'ATP remains bounded',
+      passed: after.atpUnits >= 0 && after.atpUnits <= after.atpCapacity,
+      actual: `${after.atpUnits}/${after.atpCapacity}`,
+    },
+    {
+      name: 'Membrane state can evolve independently of stale snapshots',
+      passed: after.membranePotentialMv === -55,
+      actual: `${after.membranePotentialMv} mV`,
+    },
+    {
+      name: 'Time advances',
+      passed: after.timeMs > initial.timeMs,
+      actual: `${after.timeMs} ms`,
+    },
+    {
+      name: 'Na+/K+ ATPase obeys 3 Na+ : 2 K+ stoichiometry',
+      passed:
+        pumpResult.sodiumExportedMolecules === pumpResult.completedCycles * 3 &&
+        pumpResult.potassiumImportedMolecules === pumpResult.completedCycles * 2,
+      actual: `${pumpResult.sodiumExportedMolecules} Na+ out / ${pumpResult.potassiumImportedMolecules} K+ in for ${pumpResult.completedCycles} cycles`,
+    },
+    {
+      name: 'Integrated membrane pump performs active transport',
+      passed:
+        membranePump.completedCycles > 0 &&
+        membranePump.sodiumIntracellularDeltaMm < 0 &&
+        membranePump.potassiumIntracellularDeltaMm > 0 &&
+        membranePump.atpUnitsConsumed > 0 &&
+        membraneAfter.atpUnits < membraneBefore.atpUnits,
+      actual: JSON.stringify({
+        pump: membranePump,
+        substrateBefore: membraneBefore.intracellular,
+        substrateAfter: membraneAfter.intracellular,
+        atpBefore: membraneBefore.atpUnits,
+        atpAfter: membraneAfter.atpUnits,
+      }),
+    },
+    {
+      name: 'Ca2+ and Cl- currents are represented in membrane state',
+      passed: Number.isFinite(membraneStep.calciumCurrent) && Number.isFinite(membraneStep.chlorideCurrent) && Number.isFinite(membraneState.nernstPotentials.eCa) && Number.isFinite(membraneState.nernstPotentials.eCl),
+      actual: JSON.stringify({ calciumCurrentNa: membraneStep.calciumCurrent, chlorideCurrentNa: membraneStep.chlorideCurrent, eCa: membraneState.nernstPotentials.eCa, eCl: membraneState.nernstPotentials.eCl }),
+    },
+    {
+      name: 'Ca2+ influx changes intracellular calcium and records load',
+      passed:
+        membraneStep.calciumCurrent < 0 &&
+        membraneAfter.calciumLoadPicoCoulombs > 0 &&
+        membraneAfter.intracellular.Ca >= 0,
+      actual: JSON.stringify({ calciumBefore: membraneBefore.intracellular.Ca, calciumAfter: membraneAfter.intracellular.Ca, calciumLoadPicoCoulombs: membraneAfter.calciumLoadPicoCoulombs }),
+    },
+    {
+      name: 'Ca2+ homeostasis actively extrudes calcium',
+      passed:
+        membraneCalciumHomeostasis.pmcaCompletedCycles > 0 &&
+        membraneCalciumHomeostasis.pmcaCalciumIntracellularDeltaMm < 0 &&
+        membraneCalciumHomeostasis.pmcaAtpUnitsConsumed > 0 &&
+        membraneCalciumHomeostasis.ncxCompletedCycles >= 0 &&
+        membraneCalciumHomeostasis.ncxCalciumIntracellularDeltaMm <= 0 &&
+        membraneCalciumHomeostasis.ncxSodiumIntracellularDeltaMm >= 0,
+      actual: JSON.stringify(membraneCalciumHomeostasis),
+    },
+    {
+      name: 'Cytosolic Ca2+ buffer binds free calcium reversibly',
+      passed:
+        membraneCalciumBuffering.bindingCompletedMm > 0 &&
+        membraneCalciumBuffering.netBoundCalciumDeltaMm > 0 &&
+        membraneCalciumBuffering.freeCalciumDeltaMm < 0 &&
+        membraneAfter.cytosolicCalciumBufferBoundMm >
+          membraneBefore.cytosolicCalciumBufferBoundMm &&
+        membraneCalciumBuffering.bufferOccupancyFraction > 0 &&
+        Number.isFinite(membraneCalciumBuffering.bufferPowerKappa),
+      actual: JSON.stringify({
+        buffering: membraneCalciumBuffering,
+        bufferBoundBefore:
+          membraneBefore.cytosolicCalciumBufferBoundMm,
+        bufferBoundAfter:
+          membraneAfter.cytosolicCalciumBufferBoundMm,
+      }),
+    },
+    {
+      name: 'Cytosolic Ca2+ buffer transfer conserves its own Ca2+ exchange',
+      passed:
+        Math.abs(
+          membraneCalciumBuffering.freeCalciumDeltaMm +
+            membraneCalciumBuffering.netBoundCalciumDeltaMm,
+        ) < 1e-15,
+      actual: JSON.stringify({
+        freeCalciumDeltaMm:
+          membraneCalciumBuffering.freeCalciumDeltaMm,
+        boundCalciumDeltaMm:
+          membraneCalciumBuffering.netBoundCalciumDeltaMm,
+      }),
+    },
+    {
+      name: 'SERCA actively sequesters Ca2+ into the ER',
+      passed:
+        membraneSerca.completedCycles > 0 &&
+        membraneSerca.calciumSequesteredMolecules > 0 &&
+        membraneSerca.cytosolicCalciumDeltaMm < 0 &&
+        membraneSerca.endoplasmicReticulumCalciumDeltaMm > 0 &&
+        membraneSerca.atpUnitsConsumed > 0 &&
+        membraneAfter.endoplasmicReticulumCalciumMm >
+          membraneBefore.endoplasmicReticulumCalciumMm,
+      actual: JSON.stringify({
+        serca: membraneSerca,
+        erCalciumBefore: membraneBefore.endoplasmicReticulumCalciumMm,
+        erCalciumAfter: membraneAfter.endoplasmicReticulumCalciumMm,
+      }),
+    },
+    {
+      name: 'SERCA preserves 2 Ca2+ : 1 ATP stoichiometry',
+      passed:
+        membraneSerca.calciumSequesteredMolecules ===
+          membraneSerca.completedCycles * 2 &&
+        Math.abs(
+          membraneSerca.atpUnitsConsumed -
+            membraneSerca.completedCycles /
+              membrane.getSerca().getConfig().atpMoleculesPerUnit,
+        ) < 1e-18,
+      actual: JSON.stringify(membraneSerca),
+    },
+    {
+      name: 'PMCA and NCX preserve transport stoichiometry',
+      passed:
+        membraneCalciumHomeostasis.pmcaCalciumExtrudedMolecules === membraneCalciumHomeostasis.pmcaCompletedCycles &&
+        membraneCalciumHomeostasis.ncxCalciumExtrudedMolecules === membraneCalciumHomeostasis.ncxCompletedCycles &&
+        membraneCalciumHomeostasis.ncxSodiumImportedMolecules === membraneCalciumHomeostasis.ncxCompletedCycles * 3,
+      actual: JSON.stringify(membraneCalciumHomeostasis),
+    },
+    {
+      name: 'Na+/K+ ATPase changes substrate concentrations and consumes ATP',
+      passed:
+        pumpAfter.intracellular.Na < pumpBefore.intracellular.Na &&
+        pumpAfter.intracellular.K > pumpBefore.intracellular.K &&
+        pumpAfter.atpUnits < pumpBefore.atpUnits,
+      actual: JSON.stringify({
+        intracellularBefore: pumpBefore.intracellular,
+        intracellularAfter: pumpAfter.intracellular,
+        atpBefore: pumpBefore.atpUnits,
+        atpAfter: pumpAfter.atpUnits,
+      }),
+    },
+  ];
+
+  return {
+    passed: checks.every((check) => check.passed),
+    checks,
+  };
+}

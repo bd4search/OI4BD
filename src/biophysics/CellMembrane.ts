@@ -18,6 +18,12 @@ import { IonGates, type GateState } from './IonGates';
 import { Mitochondria, type MitochondriaState } from './Mitochondria';
 import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './constants';
 import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
+import { CellularSubstrate } from './CellularSubstrate';
+import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
+import { CalciumChlorideChannels } from './CalciumChlorideChannels';
+import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostasis';
+import { Serca, type SercaResult } from './Serca';
+import { CalciumBuffering, type CalciumBufferingResult } from './CalciumBuffering';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -35,6 +41,12 @@ export interface MembraneStepResult {
   potassiumCurrent: number;  // nA
   atpUnits: number;          // ATP
   isSpiking: boolean;        // V_m > 0 mV
+  pumpResult: NaKAtpaseResult;
+  calciumCurrent: number;
+  chlorideCurrent: number;
+  calciumHomeostasis: CalciumHomeostasisResult;
+  sercaResult: SercaResult;
+  calciumBuffering: CalciumBufferingResult;
 }
 
 export interface MembraneState {
@@ -92,6 +104,18 @@ export class CellMembrane {
   // আয়ন চ্যানেল ও এনার্জি সাব-সিস্টেম
   private ionGates: IonGates;
   private mitochondria: Mitochondria;
+  /** Chemical state shared with the membrane dynamics. */
+  private cellularSubstrate: CellularSubstrate;
+  /** Stoichiometric membrane Na+/K+ pump coupled to the cellular substrate. */
+  private sodiumPotassiumPump: NaKAtpase;
+  private lastPumpResult: NaKAtpaseResult;
+  private calciumChlorideChannels: CalciumChlorideChannels;
+  private calciumHomeostasis: CalciumHomeostasis;
+  private lastCalciumHomeostasisResult: CalciumHomeostasisResult;
+  private serca: Serca;
+  private lastSercaResult: SercaResult;
+  private calciumBuffering: CalciumBuffering;
+  private lastCalciumBufferingResult: CalciumBufferingResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -111,11 +135,31 @@ export class CellMembrane {
     };
 
     this.Vm = this.Vrest_mV;
+    this.cellularSubstrate = new CellularSubstrate({
+      temperatureKelvin: this.config.environment.temperatureKelvin,
+      membraneAreaUm2: this.config.surfaceAreaUm2,
+      restingPotentialMv: this.Vrest_mV,
+      capacitanceNanoFarads: this.Cm_nF,
+    });
+    for (const ion of ['K', 'Na', 'Cl', 'Ca'] as const) {
+      this.cellularSubstrate.setIonConcentration('intracellular', ion, this.config.environment[ion].intracellular);
+      this.cellularSubstrate.setIonConcentration('extracellular', ion, this.config.environment[ion].extracellular);
+    }
     this.ionGates = new IonGates(
       { ENa: this.eNa, gNa: 120.0, EK: this.eK, gK: 36.0 },
       this.Vm
     );
     this.mitochondria = new Mitochondria();
+    this.sodiumPotassiumPump = new NaKAtpase();
+    this.lastPumpResult = this.createEmptyPumpResult();
+    this.calciumChlorideChannels = new CalciumChlorideChannels();
+    this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
+    this.calciumHomeostasis = new CalciumHomeostasis();
+    this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
+    this.serca = new Serca();
+    this.lastSercaResult = this.createEmptySercaResult();
+    this.calciumBuffering = new CalciumBuffering();
+    this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
   }
 
   /**
@@ -137,17 +181,43 @@ export class CellMembrane {
    * তাৎক্ষণিক ভোল্টেজ পরিবর্তন dV/dt (mV/ms) গণনা:
    * dV/dt = (I_inj - I_leak - I_Na - I_K) / C_m
    */
+  private syncDynamicReversalPotentials(): void {
+    const state = this.cellularSubstrate.getState();
+    const env = this.config.environment;
+    const ion = (key: 'K' | 'Na' | 'Cl' | 'Ca') => ({
+      name: key,
+      intracellular: state.intracellular[key],
+      extracellular: state.extracellular[key],
+      valence: env[key].valence,
+    });
+
+    this.eNa = calculateNernstPotential(ion('Na'), env.temperatureKelvin);
+    this.eK = calculateNernstPotential(ion('K'), env.temperatureKelvin);
+    this.eCl = calculateNernstPotential(ion('Cl'), env.temperatureKelvin);
+    this.eCa = calculateNernstPotential(ion('Ca'), env.temperatureKelvin);
+    this.ionGates.setReversalPotentials(this.eNa, this.eK);
+    this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
+  }
+
   public calculateDerivative(v: number, injCurrent: number = this.injectedCurrentNanoAmps): number {
+    this.syncDynamicReversalPotentials();
     const leak = this.calculateLeakCurrent(v);
 
     let iNa = 0;
     let iK = 0;
+    let iCa = 0;
+    let iCl = 0;
+    let iCaHomeostasis = 0;
     if (this.config.activeChannelsEnabled) {
       iNa = this.ionGates.calculateSodiumCurrent(v);
       iK = this.ionGates.calculatePotassiumCurrent(v);
+      iCa = this.calciumChlorideChannels.calculateCalciumCurrent(v);
+      iCl = this.calciumChlorideChannels.calculateChlorideCurrent(v);
+      const homeostasisCurrents = this.calciumHomeostasis.estimateCurrents(this.cellularSubstrate, v);
+      iCaHomeostasis = homeostasisCurrents.pmcaCurrentNa + homeostasisCurrents.ncxCurrentNa;
     }
 
-    const netCurrent = injCurrent - leak - iNa - iK; // nA
+    const netCurrent = injCurrent - leak - iNa - iK - iCa - iCl - iCaHomeostasis; // nA
     return netCurrent / this.Cm_nF;                  // mV/ms
   }
 
@@ -161,8 +231,14 @@ export class CellMembrane {
         leakCurrent: this.calculateLeakCurrent(this.Vm),
         sodiumCurrent: this.ionGates.calculateSodiumCurrent(this.Vm),
         potassiumCurrent: this.ionGates.calculatePotassiumCurrent(this.Vm),
-        atpUnits: this.mitochondria.getState().currentAtp,
+        atpUnits: this.cellularSubstrate.getState().atpUnits,
         isSpiking: this.Vm > 0,
+        pumpResult: this.lastPumpResult,
+        calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
+        chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
+        calciumHomeostasis: this.lastCalciumHomeostasisResult,
+        sercaResult: this.lastSercaResult,
+        calciumBuffering: this.lastCalciumBufferingResult,
       };
     }
 
@@ -187,12 +263,35 @@ export class CellMembrane {
       // ৩. আয়ন গেটগুলোর স্টেট আপডেট (m, h, n)
       if (this.config.activeChannelsEnabled) {
         this.ionGates.step(this.Vm, subDt, kineticFactor);
+        this.calciumChlorideChannels.step(this.Vm, subDt);
       }
 
-      // ৪. মাইটোকনড্রিয়াল এটিপি খরচ ও রিজেনারেশন
+      // ৪. একই electrical currents-কে বাস্তব ionic concentration change-এ রূপান্তর।
       const currentNa = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
       const currentK = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
-      this.mitochondria.step(currentNa, currentK, subDt);
+      const currentCa = this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0;
+      const currentCl = this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0;
+      this.cellularSubstrate.applyCurrentFlux('Na', currentNa, subDt, 1);
+      this.cellularSubstrate.applyCurrentFlux('K', currentK, subDt, 1);
+      this.cellularSubstrate.applyCurrentFlux('Ca', currentCa, subDt, 2);
+      this.cellularSubstrate.applyCurrentFlux('Cl', currentCl, subDt, -1);
+      this.cellularSubstrate.recordCalciumInflux(currentCa, subDt);
+
+      // Na+/K+ ATPase এখন সরাসরি substrate-এর ion state ও ATP ledger-এ কাজ করে।
+      this.lastPumpResult = this.sodiumPotassiumPump.pumpFromIonCurrents(
+        this.cellularSubstrate,
+        currentNa,
+        currentK,
+        subDt,
+      );
+
+      this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
+      this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
+
+      // Legacy current-proportional mitochondrial pump-cost আর authoritative নয়।
+      this.cellularSubstrate.step(subDt);
+      this.cellularSubstrate.setMembranePotential(this.Vm);
 
       this.timeMs += subDt;
     }
@@ -206,8 +305,14 @@ export class CellMembrane {
       leakCurrent,
       sodiumCurrent,
       potassiumCurrent,
-      atpUnits: this.mitochondria.getState().currentAtp,
+      atpUnits: this.cellularSubstrate.getState().atpUnits,
       isSpiking: this.Vm > 0,
+      pumpResult: this.lastPumpResult,
+      calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
+      chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
+      calciumHomeostasis: this.lastCalciumHomeostasisResult,
+      sercaResult: this.lastSercaResult,
+      calciumBuffering: this.lastCalciumBufferingResult,
     };
   }
 
@@ -253,7 +358,7 @@ export class CellMembrane {
       ionicCurrents: {
         kCurrentPa: potassiumCurrent * 1000.0,
         naCurrentPa: sodiumCurrent * 1000.0,
-        clCurrentPa: 0,
+        clCurrentPa: (this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0) * 1000.0,
         totalLeakPa: leakCurrent * 1000.0,
       },
       nernstPotentials: {
@@ -277,6 +382,17 @@ export class CellMembrane {
     }
     this.ionGates.reset(this.Vm);
     this.mitochondria.reset();
+    this.cellularSubstrate.reset();
+    this.lastPumpResult = this.createEmptyPumpResult();
+    this.calciumChlorideChannels.reset();
+    this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
+    this.lastSercaResult = this.createEmptySercaResult();
+    this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
+    this.cellularSubstrate.setMembranePotential(this.Vm);
+  }
+
+  public getCellularSubstrate(): CellularSubstrate {
+    return this.cellularSubstrate;
   }
 
   public getIonGates(): IonGates {
@@ -285,6 +401,82 @@ export class CellMembrane {
 
   public getMitochondria(): Mitochondria {
     return this.mitochondria;
+  }
+
+  public getCalciumChlorideChannels(): CalciumChlorideChannels {
+    return this.calciumChlorideChannels;
+  }
+
+  public getSodiumPotassiumPump(): NaKAtpase {
+    return this.sodiumPotassiumPump;
+  }
+
+  public getCalciumHomeostasis(): CalciumHomeostasis {
+    return this.calciumHomeostasis;
+  }
+
+  public getLastCalciumHomeostasisResult(): CalciumHomeostasisResult {
+    return { ...this.lastCalciumHomeostasisResult };
+  }
+
+  public getCalciumBuffering(): CalciumBuffering {
+    return this.calciumBuffering;
+  }
+
+  public getLastCalciumBufferingResult(): CalciumBufferingResult {
+    return { ...this.lastCalciumBufferingResult };
+  }
+
+  public getSerca(): Serca {
+    return this.serca;
+  }
+
+  public getLastSercaResult(): SercaResult {
+    return { ...this.lastSercaResult };
+  }
+
+  public getLastPumpResult(): NaKAtpaseResult {
+    return { ...this.lastPumpResult };
+  }
+
+  private createEmptyCalciumHomeostasisResult(): CalciumHomeostasisResult {
+    return { pmcaRequestedCycles: 0, pmcaCompletedCycles: 0, pmcaAtpUnitsConsumed: 0, pmcaCalciumExtrudedMolecules: 0, pmcaCalciumIntracellularDeltaMm: 0, ncxRequestedCycles: 0, ncxCompletedCycles: 0, ncxCalciumExtrudedMolecules: 0, ncxSodiumImportedMolecules: 0, ncxCalciumIntracellularDeltaMm: 0, ncxSodiumIntracellularDeltaMm: 0, pmcaCurrentNa: 0, ncxCurrentNa: 0 };
+  }
+
+  private createEmptyCalciumBufferingResult(): CalciumBufferingResult {
+    return {
+      bindingRequestedMm: 0,
+      bindingCompletedMm: 0,
+      unbindingRequestedMm: 0,
+      unbindingCompletedMm: 0,
+      netBoundCalciumDeltaMm: 0,
+      freeCalciumDeltaMm: 0,
+      bufferOccupancyFraction: 0,
+      bufferPowerKappa: 0,
+    };
+  }
+
+  private createEmptySercaResult(): SercaResult {
+    return {
+      requestedCycles: 0,
+      completedCycles: 0,
+      atpUnitsConsumed: 0,
+      calciumSequesteredMolecules: 0,
+      cytosolicCalciumDeltaMm: 0,
+      endoplasmicReticulumCalciumDeltaMm: 0,
+    };
+  }
+
+  private createEmptyPumpResult(): NaKAtpaseResult {
+    return {
+      requestedCycles: 0,
+      completedCycles: 0,
+      atpUnitsConsumed: 0,
+      sodiumExportedMolecules: 0,
+      potassiumImportedMolecules: 0,
+      sodiumIntracellularDeltaMm: 0,
+      potassiumIntracellularDeltaMm: 0,
+    };
   }
 
   public setIonConcentration(

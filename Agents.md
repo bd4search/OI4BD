@@ -166,3 +166,108 @@
 
 
 
+
+
+---
+
+## ৮. Phase 1 — যাচাইকৃত Cellular Substrate অগ্রগতি
+
+### ইতিমধ্যে যাচাইকৃত
+- `CellularSubstrate.ts`: membrane potential, K/Na/Cl/Ca compartment state, ATP ledger এবং time evolution-এর authoritative runtime state।
+- `IonFlux.ts`: Nernst reversal potential ও electrochemical driving-force calculation।
+- `CellMembrane.ts`: Na+/K+ electrical current থেকে Faraday-law অনুযায়ী intracellular/extracellular concentration update এবং dynamic Nernst reversal।
+- `IonGates.ts`: dynamic E_Na ও E_K গ্রহণ করতে পারে।
+- `.github/workflows/phase1-verification.yml`: Bun lockfile-ভিত্তিক CI verification সক্রিয়।
+- `runPhase1Verification.ts` ও `cellularSubstrateVerification.ts`: runnable regression checks।
+
+### নতুন সংযোজন
+- `NaKAtpase.ts`: stoichiometric active transport mechanism।
+  - প্রতি pump cycle: 3 Na+ বাইরে, 2 K+ ভিতরে।
+  - ATP consumption substrate-এর energy ledger থেকে হয়।
+  - Avogadro constant এবং compartment volume ব্যবহার করে molecular turnover → mM concentration change গণনা হয়।
+  - ATP/ion সীমা অতিক্রম করলে completed cycle স্বয়ংক্রিয়ভাবে bounded হয়।
+- Cellular substrate verification-এ Na+/K+ ATPase-এর stoichiometry, ion concentration change এবং ATP consumption পরীক্ষা যুক্ত হয়েছে।
+
+### পরবর্তী সংহতকরণ
+- Na+/K+ ATPase-কে `CellMembrane.step()`-এর continuous physiological pump drive-এর সঙ্গে যুক্ত করা হবে।
+- বর্তমান `Mitochondria.ts`-এর heuristic current-based ATP cost ধাপে ধাপে সরিয়ে substrate ATP + explicit pump turnover-কে authoritative করা হবে।
+- এরপর Ca2+ channel/current, Cl- current এবং compartment-specific geometry যোগ করা হবে।
+
+### বৈজ্ঞানিক সতর্কতা
+বর্তমান কোডের প্রতিটি সমীকরণ/প্যারামিটারকে মানব নিউরনের পূর্ণ জৈবিক সমতুল্য হিসেবে ধরে নেওয়া যাবে না। Phase 1-এ যে mechanism বাস্তবে code ও verification-এ যুক্ত হয়েছে, শুধু সেটিকেই “verified implementation” হিসেবে গণ্য করা হবে; biological fidelity ধাপে ধাপে parameter ও mechanism validation-এর মাধ্যমে উন্নত করা হবে।
+
+### Phase 1 Batch B — Na+/K+ pump integration
+- NaKAtpase.ts এখন standalone test mechanism-এর পাশাপাশি membrane timestep থেকে Na+ influx/K+ efflux নিয়ে continuous pump drive তৈরি করে।
+- Baseline turnover বজায় থাকে এবং সাম্প্রতিক channel-mediated ion load বাড়লে activity-driven recruitment হয়।
+- Pump-এর প্রতি সম্পন্ন cycle-এ 3 Na+ export, 2 K+ import এবং 1 ATP molecule equivalent consumption বজায় থাকে।
+- CellMembrane.step() এখন pump-কে CellularSubstrate-এর ion concentration ও ATP ledger-এর সঙ্গে সরাসরি যুক্ত করে।
+- Legacy current-proportional mitochondrial pump-cost আর membrane ATP result-এর authoritative source নয়।
+- এই batch-এর CI green হওয়ার পর পরবর্তী Ca2+/Cl- mechanism batch শুরু করা হবে।
+
+
+### Phase 1 Batch B — CI failure শেখার নোট
+- Run #12-এ integration test ব্যর্থ হয়েছিল, কিন্তু pump mechanism নিজে stoichiometricভাবে ভুল ছিল না।
+- ব্যর্থ assertionটি channel current-এর net ion change-কে pump-এর একক transport effect হিসেবে যাচাই করছিল। একই timestep-এ Na+ channel influx এবং K+ channel efflux pump transport-এর বিপরীত দিকে কাজ করতে পারে; তাই timestep শেষে মোট intracellular Na/K অবশ্যই pump-এর দিকেই যাবে—এমন assertion বৈজ্ঞানিকভাবে অতিরিক্ত শক্ত ছিল।
+- সমাধান: CellMembrane.step() এখন শেষ pump operation-এর explicit NaKAtpaseResult ফেরত দেয়। Verification সরাসরি pump-এর completed cycles, 3 Na+ export/2 K+ import-এর দিক, এবং ATP consumption পরীক্ষা করে; পাশাপাশি substrate ATP ledger কমেছে কি না যাচাই করে।
+- ভবিষ্যৎ regression test-এ “net state change” এবং “mechanism-specific causal effect” আলাদা করে পরীক্ষা করতে হবে।
+
+### Phase 1 Batch C — Ca2+/Cl- membrane mechanism
+- CalciumChlorideChannels.ts যুক্ত হয়েছে: voltage-dependent Ca2+ activation এবং passive Cl- conductance।
+- CellMembrane.calculateDerivative() এখন Na+/K+ এর পাশাপাশি Ca2+ ও Cl- current অন্তর্ভুক্ত করে।
+- membrane current একই timestep-এ CellularSubstrate-এর Ca2+/Cl- concentration-এ Faraday-law coupling করে।
+- inward Ca2+ charge আলাদা calciumLoadPicoCoulombs হিসেবে track হয়; এটিকে সরাসরি ATP consumption বলা হয়নি। পরবর্তী energy/homeostasis batch-এ এই load-এর ATP cost mechanistically যুক্ত হবে।
+- Ca2+ এবং Cl- reversal potential substrate concentration থেকে dynamic থাকে।
+- Verification-এ mechanism-specific current, reversal potential, Ca2+ influx এবং metabolic-load signal পরীক্ষা যুক্ত হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+- Voltage-gated Ca2+ channels depolarization-এর সঙ্গে Ca2+ entry এবং downstream intracellular signaling-এর সঙ্গে যুক্ত; তাই membrane-to-Ca2+ coupling এই batch-এর মূল mechanism।
+- Ca2+ current-কে conductance × activation × (V - ECa) আকারে এবং Cl- current-কে ohmic conductance × (V - ECl) আকারে রাখা হয়েছে। এগুলো HH-ধরনের computational formulation; নির্দিষ্ট মানব neuronal channel isoform-এর পূর্ণ kinetic reconstruction হিসেবে গণ্য করা যাবে না।
+
+## ৮. Phase 1 Batch D — Ca2+ Homeostasis
+
+- `CalciumHomeostasis.ts`-এ PMCA ও NCX forward-mode runtime mechanism যুক্ত হয়েছে।
+- PMCA: 1 Ca2+ out / 1 ATP; NCX: 3 Na+ in / 1 Ca2+ out।
+- Ion movement CellularSubstrate-এর concentration state-এ molecular turnover হিসেবে coupled।
+- PMCA ATP ledger-এ শক্তি খরচ করে; NCX সরাসরি ATP খরচ করে না।
+- Transporter current membrane derivative-এ coupled।
+- Mechanism-specific causal verification ও stoichiometry verification যুক্ত।
+- Kinetic rates aggregate model parameters; নির্দিষ্ট human isoform-এর measured kinetic constants হিসেবে এগুলো দাবি করা হয় না।
+
+- **Run #15 CI failure:** নতুন Ca2+ extrusion যুক্ত হওয়ার পর পুরোনো test net intracellular Ca বৃদ্ধিকে Ca2+ influx-এর প্রমাণ হিসেবে ব্যবহার করছিল। PMCA/NCX একই timestep-এ Ca2+ সরিয়ে দেওয়ায় এটি causal test ছিল না। সংশোধন: channel-specific inward Ca current এবং calcium-load signal আলাদাভাবে যাচাই করা হয়; net Ca state-কে influx-এর একমাত্র প্রমাণ হিসেবে ব্যবহার করা হয় না।
+
+
+## Phase 1 Batch E — SERCA intracellular Ca2+ reuptake
+
+- `Serca.ts` যুক্ত হয়েছে এবং SERCA-কে cytosol → ER active Ca2+ transport হিসেবে আলাদা cellular mechanism করা হয়েছে।
+- প্রতি completed SERCA cycle-এ 2 Ca2+ cytosol থেকে ER-এ স্থানান্তর এবং 1 ATP equivalent consumption করা হয়।
+- ER calcium এখন `CellularSubstrate`-এর authoritative compartment state: `endoplasmicReticulumCalciumMm`।
+- ER volume আলাদা model parameter হিসেবে রাখা হয়েছে; cytosolic Ca2+ কমে এবং ER luminal Ca2+ একই molecular transfer-এর conservation অনুযায়ী বাড়ে।
+- SERCA plasma membrane transporter নয়, তাই এর জন্য membrane voltage derivative-এ কোনো artificial plasma current যোগ করা হয়নি।
+- ATP সীমা ও cytosolic Ca2+ availability অনুযায়ী completed cycles bounded থাকে।
+- Verification-এ mechanism-specific SERCA cycle, 2:1 Ca2+/ATP stoichiometry, cytosolic Ca2+ sequestration, ER Ca2+ বৃদ্ধি এবং ATP consumption পরীক্ষা যুক্ত হয়েছে।
+- SERCA kinetic rate/half-activation aggregate model parameters; এগুলো নির্দিষ্ট human SERCA isoform-এর measured kinetic constants হিসেবে দাবি করা হয় না।
+- বৈজ্ঞানিক ভিত্তি: SERCA cytosolic Ca2+ ER/SR lumen-এ ATP-driven active transport করে; প্রচলিত stoichiometry প্রতি ATP-তে 2 Ca2+। citeturn0search4turn0search9
+
+
+- **Run #17 CI failure:** SERCA batch-এর প্রথম commit-এ `CellularSubstrate.sequesterCalciumToEndoplasmicReticulum()`-এর molecular conversion-এ ব্যবহৃত `AVOGADRO` এবং `FEMTOLITER_TO_LITER` constants একই ফাইলে declare করা হয়নি। Type-check এই missing symbols ধরেছে; runtime verification শুরু হওয়ার আগেই workflow থেমেছে।
+- **Root cause:** নতুন compartment-transfer helper-এর local unit-conversion dependency সম্পূর্ণভাবে encapsulate করা হয়নি।
+- **Design lesson:** কোনো নতুন biochemical state-transfer method যোগ করলে তার সব physical conversion constants একই authoritative module-এ explicit থাকতে হবে; অন্য module-এর একই নামের constants-এর উপর implicit নির্ভরতা রাখা যাবে না।
+- **Regression protection:** repair commit-এ constants সরাসরি `CellularSubstrate.ts`-এ যুক্ত করা হয়েছে; পরবর্তী CI-তে TypeScript compilation এবং Phase 1 verification দুটোই পুনরায় চালানো হবে।
+
+
+## Phase 1 Batch F — Cytosolic Ca2+ buffering
+
+- `CalciumBuffering.ts` যুক্ত হয়েছে: `Ca2+ + B <-> CaB` reversible binding/unbinding mechanism।
+- Buffer free Ca2+ concentration কমায়, কিন্তু Ca2+ তৈরি/ধ্বংস করে না; free + bound cytosolic Ca2+ conservation বজায় থাকে।
+- Binding kinetics-এ explicit (k_on), (k_off), (K_d), এবং total buffer-site concentration রাখা হয়েছে।
+- Buffer occupancy ও differential buffering power (kappa = [B]_{Tot}K_d/(Ca+K_d)^2) runtime result-এ দেওয়া হয়েছে।
+- `CellularSubstrate`-এ bound cytosolic Ca2+ state authoritativeভাবে রাখা হয়েছে।
+- Membrane Ca2+ influx-এর পরে এবং PMCA/NCX ও SERCA-এর আগে buffering step চলে, ফলে extrusion/sequestration free Ca2+ state-এর উপর কাজ করে।
+- Verification-এ reversible binding, free-Ca decrease, bound-Ca increase এবং free+bound Ca2+ conservation পরীক্ষা যুক্ত হয়েছে।
+- Parameters aggregate buffer model; এগুলো কোনো একক neuronal calcium-binding protein-এর measured human kinetic constants হিসেবে দাবি করা হয় না।
+- বৈজ্ঞানিক ভিত্তি: neuronal cytosolic Ca2+ buffering Ca2+ signal-এর amplitude ও time-course নিয়ন্ত্রণ করে; buffer kinetics-এ (k_on/k_off) এবং affinity গুরুত্বপূর্ণ। citeturn0search0turn1search0
+
+
+
+- **Run #19 CI failure:** buffering mechanism-এর নিজস্ব free↔bound Ca2+ transfer সঠিক ছিল, কিন্তু verification পুরো membrane timestep-এর শুরু/শেষে free+bound Ca2+ অপরিবর্তিত থাকার assertion ব্যবহার করেছিল। একই timestep-এ PMCA/NCX এবং SERCA অতিরিক্তভাবে cytosolic Ca2+ সরিয়ে দেয়; তাই global before/after conservation assertion buffer mechanism-এর একক causal effect যাচাই করছিল না।
+- **Correction:** verification এখন `CalciumBufferingResult.freeCalciumDeltaMm + netBoundCalciumDeltaMm = 0` সরাসরি পরীক্ষা করে। এতে buffer-এর নিজস্ব mass-transfer conservation এবং পুরো-cell net Ca2+ balance আলাদা থাকে।

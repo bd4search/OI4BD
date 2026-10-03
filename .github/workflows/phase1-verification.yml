@@ -1,0 +1,32 @@
+name: OI4BD Phase 1 Verification
+
+on:
+  push:
+    branches:
+      - main
+      - bio-reconstruction/phase1-cellular-substrate
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify-phase1:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Type-check
+        run: bun run lint
+
+      - name: Phase 1 cellular verification
+        run: bunx tsx src/biophysics/runPhase1Verification.ts
