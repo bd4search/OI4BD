@@ -349,3 +349,41 @@ Phase 3-এ mechanism-specific causal tests আলাদা রাখা হয�
 - **Root cause:** subsystem integration শুধু state declaration নয়; setter → runtime step execution → result publication → verification—পুরো causal path সম্পূর্ণ করতে হয়।
 - **Design lesson:** নতুন biological mechanism-এর জন্য একটি integration checklist বাধ্যতামূলক: constructor initialization → external control input → timestep execution → authoritative substrate mutation → downstream consumer → step result → reset path → regression assertion।
 - **Repair:** PLC execution-কে প্রতিটি membrane sub-step-এ IP3R-এর ঠিক আগে চালানো হয়েছে; এরপর Run #31-এ TypeScript এবং পুরো cellular verification suite সফল হয়েছে।
+
+
+---
+
+## Phase 4 — DAG → conventional PKC activation → protein phosphorylation
+
+### সম্পন্ন
+- `src/biophysics/ProteinKinaseC.ts` যোগ হয়েছে।
+- Phase 3-এর authoritative DAG state এবং cytosolic Ca2+ state থেকে conventional PKC (cPKC)-এর aggregate activation model যুক্ত হয়েছে।
+- Ca2+ occupancy-কে membrane recruitment signal এবং DAG occupancy-কে activation/unmasking signal হিসেবে model করা হয়েছে।
+- PKC activation-এর পরে ATP-নির্ভর Ser/Thr phosphorylation chemistry-কে abstract cellular substrate-site pool-এ coupled করা হয়েছে।
+- `CellularSubstrate`-এ `pkcPhosphorylatedSubstrateSites` authoritative biochemical state হিসেবে রাখা হয়েছে।
+- PKC catalytic events-এর জন্য ATP `CellularSubstrate.consumeAtp()`-এর মাধ্যমে খরচ হয়।
+- `CellMembrane.step()`-এ causal order:
+  PLC → IP3R → PKC → Ca2+ buffering → PMCA/NCX/SERCA-এর downstream state handling।
+- Mechanism-specific verification যুক্ত হয়েছে:
+  - Ca2+ ও DAG-নির্ভর PKC activation
+  - membrane recruitment signal
+  - ATP-dependent phosphorylation
+  - phosphorylation-event/ATP coupling
+  - integrated membrane PKC activity
+
+### বৈজ্ঞানিক ভিত্তি
+- Conventional PKC isoforms Ca2+ এবং DAG—উভয়ের উপর নির্ভর করে; Ca2+-sensitive C2 domain membrane recruitment-এ এবং DAG-sensitive C1 domain activation-এ গুরুত্বপূর্ণ ভূমিকা রাখে। citeturn3search0turn3search2
+- PKC একটি Ser/Thr protein kinase; kinase reaction-এ ATP-এর gamma-phosphate protein substrate-এ স্থানান্তরিত হয়। citeturn1search0turn1search4
+- Phase 3 PLC-এর PIP2 hydrolysis থেকে DAG এবং IP3 তৈরি হয়; IP3-mediated Ca2+ mobilization এবং DAG একসঙ্গে conventional PKC signaling-এ feed করতে পারে। citeturn3search0turn3search8
+
+### ডিজাইন সীমা
+- এটি PKC-alpha/beta/gamma-এর পূর্ণ isoform-specific molecular state-space নয়।
+- PKC-এর constitutive maturation/priming phosphorylation এবং detailed C1/C2 molecular binding states aggregate occupancy terms-এ collapse করা হয়েছে।
+- `pkcPhosphorylatedSubstrateSites` একটি abstract substrate pool; কোনো নির্দিষ্ট neuronal protein যেমন MARCKS, GAP43, tau বা ion-channel-এর molecular sequence/stoichiometry দাবি করা হয়নি।
+- Protein phosphatase-mediated dephosphorylation এই batch-এর অংশ নয়; তাই phosphorylation state এখন monotonic substrate-site pool হিসেবে রাখা হয়েছে। পরবর্তী আলাদা phosphatase mechanism batch-এ reversible phosphorylation cycle করা যাবে।
+- PKC catalytic rate ও half-activation parameters aggregate computational parameters; নির্দিষ্ট human PKC isoform-এর measured kinetic constants হিসেবে এগুলো দাবি করা হয় না।
+
+### Regression protection
+- PKC verification-এ downstream membrane state-কে একমাত্র activation proof হিসেবে ব্যবহার করা হয়নি।
+- প্রথমে Ca2+/DAG occupancy, তারপর catalytic event, তারপর ATP consumption এবং শেষে authoritative phosphorylation state—এই causal chain আলাদাভাবে পরীক্ষা করা হয়েছে।
+- Integrated membrane test-এ preloaded Ca2+/DAG signal ব্যবহার করা হয়েছে, যাতে PLC/IP3R/PMCA/SERCA-এর একই timestep-এর net effects PKC-এর নিজস্ব causal test-কে ঢেকে না দেয়।
