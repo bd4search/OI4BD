@@ -18,6 +18,7 @@
  */
 
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
+import { BiologicalMemorySubstrateEngine, type MemorySubstrateState } from './BiologicalMemorySubstrateEngine';
 
 export interface HippocampusState {
   timeMs: number;
@@ -30,6 +31,7 @@ export interface HippocampusState {
   mismatchScore: number;
   storedMemoriesCount: number;
   oscillatorState: OscillatorState;
+  memorySubstrate: MemorySubstrateState;
 }
 
 export class HippocampusCircuit {
@@ -53,6 +55,7 @@ export class HippocampusCircuit {
 
   // ব্রেন ওয়েভ অসিলেটর (থিটা-গামা সমন্বয়)
   private oscillator: NeuralOscillator;
+  private memorySubstrate: BiologicalMemorySubstrateEngine;
 
   constructor() {
     this.ecActivity = new Array(this.vectorSize).fill(0);
@@ -67,6 +70,7 @@ export class HippocampusCircuit {
     );
 
     this.oscillator = new NeuralOscillator();
+    this.memorySubstrate = new BiologicalMemorySubstrateEngine();
   }
 
   /**
@@ -114,6 +118,7 @@ export class HippocampusCircuit {
     this.subiculumOutput = [...this.ca1Activity];
 
     this.memoryLibrary.push([...pattern]);
+    this.memorySubstrate.encode(`pattern-${this.memoryLibrary.length}`, Math.min(1, this.ca3Activity.reduce((a,b)=>a+b,0)/this.vectorSize));
     this.lastAccuracy = 100.0;
     this.mismatchScore = 0.0;
 
@@ -173,6 +178,7 @@ export class HippocampusCircuit {
     }
 
     this.lastAccuracy = this.memoryLibrary.length > 0 ? bestMatchAccuracy : 75.0;
+    if (this.memoryLibrary.length > 0) this.memorySubstrate.retrieve(`pattern-${Math.max(1, Math.min(this.memoryLibrary.length, 1))}`);
     this.ca1Activity = [...this.ca3Activity];
     this.subiculumOutput = [...this.ca1Activity];
 
@@ -189,6 +195,7 @@ export class HippocampusCircuit {
   public step(dt: number): HippocampusState {
     this.timeMs += dt;
     const oscState = this.oscillator.step(dt, 1.2);
+    const memorySubstrate = this.memorySubstrate.step(dt, this.oscillator.getState().mode === 'slowWaveSleep', 0.65);
 
     return {
       timeMs: this.timeMs,
@@ -201,6 +208,7 @@ export class HippocampusCircuit {
       mismatchScore: this.mismatchScore,
       storedMemoriesCount: this.memoryLibrary.length,
       oscillatorState: oscState,
+      memorySubstrate,
     };
   }
 
@@ -263,5 +271,6 @@ export class HippocampusCircuit {
       new Array(this.vectorSize).fill(0)
     );
     this.oscillator.reset();
+    this.memorySubstrate.reset();
   }
 }
