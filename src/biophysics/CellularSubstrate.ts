@@ -52,6 +52,9 @@ export interface CellularSubstrateState {
   gpcrLigandConcentrationUm: number;
   gpcrLigandOccupancyFraction: number;
   gpcrActiveFraction: number;
+  gpcrPhosphorylationFraction: number;
+  gpcrArrestinBoundFraction: number;
+  gpcrGProteinCouplingFraction: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -77,6 +80,9 @@ export class CellularSubstrate {
   private gpcrLigandConcentrationUm = 0;
   private gpcrLigandOccupancyFraction = 0;
   private gpcrActiveFraction = 0;
+  private gpcrPhosphorylationFraction = 0;
+  private gpcrArrestinBoundFraction = 0;
+  private gpcrGProteinCouplingFraction = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -150,6 +156,9 @@ export class CellularSubstrate {
       gpcrLigandConcentrationUm: this.gpcrLigandConcentrationUm,
       gpcrLigandOccupancyFraction: this.gpcrLigandOccupancyFraction,
       gpcrActiveFraction: this.gpcrActiveFraction,
+      gpcrPhosphorylationFraction: this.gpcrPhosphorylationFraction,
+      gpcrArrestinBoundFraction: this.gpcrArrestinBoundFraction,
+      gpcrGProteinCouplingFraction: this.gpcrGProteinCouplingFraction,
     };
   }
 
@@ -400,6 +409,27 @@ export class CellularSubstrate {
     return this.gpcrActiveFraction;
   }
 
+  public setGpcrPhosphorylationFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('GPCR phosphorylation fraction must be between 0 and 1');
+    }
+    this.gpcrPhosphorylationFraction = value;
+  }
+
+  public setGpcrArrestinBoundFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('GPCR arrestin-bound fraction must be between 0 and 1');
+    }
+    this.gpcrArrestinBoundFraction = value;
+  }
+
+  public setGpcrGProteinCouplingFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('GPCR G-protein coupling fraction must be between 0 and 1');
+    }
+    this.gpcrGProteinCouplingFraction = value;
+  }
+
   public setGqActiveFraction(value: number): void {
     if (!Number.isFinite(value) || value < 0 || value > 1) {
       throw new Error('Gq active fraction must be between 0 and 1');
@@ -524,5 +554,8 @@ export class CellularSubstrate {
     this.gpcrLigandConcentrationUm = 0;
     this.gpcrLigandOccupancyFraction = 0;
     this.gpcrActiveFraction = 0;
+    this.gpcrPhosphorylationFraction = 0;
+    this.gpcrArrestinBoundFraction = 0;
+    this.gpcrGProteinCouplingFraction = 0;
   }
 }
