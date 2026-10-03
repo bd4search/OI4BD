@@ -545,7 +545,7 @@ export class NeuralCircuit {
       dtMs: dt,
       sensorySalience: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive) / 3),
       threatCue: Math.max(somatosensory.thermalFeatureDrive, somatosensory.proprioceptiveFeatureDrive * 0.25),
-      rewardCue: Math.max(0, basalGanglia.actionSelection),
+      rewardCue: Math.min(1, brainStateControl.learningGate + Math.max(0, neuromodLevels.dopamineUm - 0.05)),
       uncertainty: olfactory.noveltyDrive,
       hippocampalContext: Math.min(1, microcircuitState.netDrive),
       olfactoryAssociation: olfactory.limbicAssociationDrive,
