@@ -1060,3 +1060,43 @@ Hypothalamic networks integrate metabolic, osmotic and thermal signals to coordi
   - Root cause: homeostasis naturally looks like a control-system abstraction.
   - Design lesson: Phase 45 converts explicit internal-state errors into bounded autonomic/endocrine drives while preserving existing metabolic and brain-state owners.
   - Regression protection: disturbance-response tests plus integrated circuit checks.
+
+
+## Phase 46–48 — Executive control, interoceptive salience, brainstem autonomic integration
+
+### Dependency map
+- Phase 46 consumes multimodal sensory state, attention/brain-state control, recurrent cortical state and authoritative dopamine levels to model distributed prefrontal executive control, working-state maintenance, distractor suppression and action bias.
+- Phase 47 consumes Phase 45 hypothalamic error, Phase 44 amygdala salience, somatosensory/energy-derived bodily signals and attention to model insula/ACC interoceptive salience.
+- Phase 48 consumes hypothalamic autonomic output, interoceptive state, amygdala defense, arousal/sleep and internal error signals to model NTS/parabrachial/medullary autonomic integration and bounded sympathetic/parasympathetic outputs.
+- NeuralCircuit remains connectivity owner; NeuromodulatorSystem remains the dopamine/NE/serotonin concentration owner; HypothalamicHomeostasisEngine remains homeostatic error owner.
+
+### বৈজ্ঞানিক ভিত্তি
+Prefrontal networks support cognitive control, goal-directed behavior, working-memory updating, response inhibition and flexible set shifting; current reviews emphasize distributed PFC networks rather than a single executive center (PMID 34408280; PMID 34408276). Dopamine can modulate sensory gating, working-memory maintenance/manipulation and motor-command-related cognitive control in PFC (PMID 30711326).
+The cortical autonomic network includes insular and anterior cingulate regions and communicates bidirectionally with subcortical/brainstem autonomic circuits (PMID 30058352). Brainstem NTS, parabrachial and medullary circuits integrate visceral information and coordinate arousal, sleep-wake and autonomic outputs (PMID 42008604; PMID 36994768).
+
+### Implementation boundaries
+- PrefrontalExecutiveControlEngine is a reduced-order population/state model; it does not claim a complete six-network PFC anatomical reconstruction or individual PFC neuron working-memory mechanism.
+- InteroceptiveSalienceNetworkEngine models insula/ACC population-level transformation of bodily prediction error and salience; it does not simulate individual vagal afferents, baroreceptors or insular microcolumns.
+- BrainstemAutonomicIntegrationEngine models NTS/PBN/medullary state and bounded autonomic outputs; it does not own heart, lungs, gastrointestinal organs, spinal autonomic neurons or peripheral endocrine organs.
+- No duplicate synaptic graph, ATP ledger, neuromodulator concentration store or external database was introduced.
+
+### Verification and regression protection
+- Phase 46 verifies goal/attention-supported cognitive control and distractor suppression.
+- Phase 47 verifies stronger bodily/limbic error increases salience and action urgency.
+- Phase 48 verifies visceral/stress drive increases sympathetic output and NTS state.
+- Integrated NeuralCircuit tests confirm all three states and reset behavior.
+- CI extends the historical regression suite through Phase 46–48.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: treating PFC as a single universal executive module.
+  - Root cause: executive function is often summarized as one "controller".
+  - Design lesson: expose separable maintenance, inhibition, shifting, suppression and action-bias states while keeping connectivity elsewhere.
+  - Regression protection: component-level response tests and integration checks.
+- Failure risk: duplicating autonomic/homeostatic ownership.
+  - Root cause: insula, hypothalamus and brainstem all participate in homeostasis.
+  - Design lesson: preserve directional ownership: hypothalamic error/control → interoceptive salience → brainstem autonomic integration.
+  - Regression protection: explicit inputs and reset tests for each layer.
+- Failure risk: treating sympathetic/parasympathetic outputs as literal peripheral physiology.
+  - Root cause: bounded control variables can look like organ-level simulation.
+  - Design lesson: document these as neural drive states only; peripheral organ dynamics remain future dependent modules.
+  - Regression protection: no peripheral organ state is created in Phase 48.
