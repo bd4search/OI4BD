@@ -247,3 +247,9 @@
 - Verification-এ mechanism-specific SERCA cycle, 2:1 Ca2+/ATP stoichiometry, cytosolic Ca2+ sequestration, ER Ca2+ বৃদ্ধি এবং ATP consumption পরীক্ষা যুক্ত হয়েছে।
 - SERCA kinetic rate/half-activation aggregate model parameters; এগুলো নির্দিষ্ট human SERCA isoform-এর measured kinetic constants হিসেবে দাবি করা হয় না।
 - বৈজ্ঞানিক ভিত্তি: SERCA cytosolic Ca2+ ER/SR lumen-এ ATP-driven active transport করে; প্রচলিত stoichiometry প্রতি ATP-তে 2 Ca2+। citeturn0search4turn0search9
+
+
+- **Run #17 CI failure:** SERCA batch-এর প্রথম commit-এ `CellularSubstrate.sequesterCalciumToEndoplasmicReticulum()`-এর molecular conversion-এ ব্যবহৃত `AVOGADRO` এবং `FEMTOLITER_TO_LITER` constants একই ফাইলে declare করা হয়নি। Type-check এই missing symbols ধরেছে; runtime verification শুরু হওয়ার আগেই workflow থেমেছে।
+- **Root cause:** নতুন compartment-transfer helper-এর local unit-conversion dependency সম্পূর্ণভাবে encapsulate করা হয়নি।
+- **Design lesson:** কোনো নতুন biochemical state-transfer method যোগ করলে তার সব physical conversion constants একই authoritative module-এ explicit থাকতে হবে; অন্য module-এর একই নামের constants-এর উপর implicit নির্ভরতা রাখা যাবে না।
+- **Regression protection:** repair commit-এ constants সরাসরি `CellularSubstrate.ts`-এ যুক্ত করা হয়েছে; পরবর্তী CI-তে TypeScript compilation এবং Phase 1 verification দুটোই পুনরায় চালানো হবে।

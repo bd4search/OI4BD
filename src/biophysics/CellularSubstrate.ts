@@ -43,6 +43,8 @@ export interface CellularSubstrateState {
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
+const AVOGADRO = 6.02214076e23;
+const FEMTOLITER_TO_LITER = 1e-15;
 
 export class CellularSubstrate {
   private readonly config: CellularSubstrateConfig;
