@@ -4,6 +4,7 @@ import { CellMembrane } from '../CellMembrane';
 import { Ip3Receptor } from '../Ip3Receptor';
 import { PhospholipaseC } from '../PhospholipaseC';
 import { ProteinKinaseC } from '../ProteinKinaseC';
+import { ProteinPhosphatase } from '../ProteinPhosphatase';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -80,6 +81,29 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const integratedPkcBefore = integratedPkcMembrane.getCellularSubstrate().getState();
   const integratedPkcStep = integratedPkcMembrane.step(0.02);
   const integratedPkcAfter = integratedPkcMembrane.getCellularSubstrate().getState();
+
+  const phosphataseCell = new CellularSubstrate();
+  phosphataseCell.recordProteinKinaseCPhosphorylation(100);
+  const phosphataseBefore = phosphataseCell.getState();
+  const phosphatase = new ProteinPhosphatase({ maxDephosphorylationCyclesPerMs: 10 });
+  const phosphataseResult = phosphatase.step(phosphataseCell, 1);
+  const phosphataseAfter = phosphataseCell.getState();
+
+  const integratedPhosphataseMembrane = new CellMembrane();
+  integratedPhosphataseMembrane.getCellularSubstrate().recordProteinKinaseCPhosphorylation(100);
+  integratedPhosphataseMembrane.setProteinPhosphataseActivity(1);
+  integratedPhosphataseMembrane.getProteinKinaseC().reset();
+  integratedPhosphataseMembrane.getCellularSubstrate().setIonConcentration(
+    'intracellular',
+    'Ca',
+    0,
+  );
+  integratedPhosphataseMembrane.getCellularSubstrate().setDagConcentrationUm(0);
+  const integratedPhosphataseBefore =
+    integratedPhosphataseMembrane.getCellularSubstrate().getState();
+  const integratedPhosphataseStep = integratedPhosphataseMembrane.step(0.02);
+  const integratedPhosphataseAfter =
+    integratedPhosphataseMembrane.getCellularSubstrate().getState();
 
   const checks = [
     {
@@ -300,6 +324,56 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       }),
     },
     {
+      name: 'Protein phosphatase removes phosphate from phosphorylated substrate sites',
+      passed:
+        phosphataseResult.dephosphorylationEvents > 0 &&
+        phosphataseResult.completedDephosphorylationCycles > 0 &&
+        phosphataseAfter.pkcPhosphorylatedSubstrateSites <
+          phosphataseBefore.pkcPhosphorylatedSubstrateSites &&
+        phosphataseResult.phosphorylatedSubstrateSites ===
+          phosphataseAfter.pkcPhosphorylatedSubstrateSites,
+      actual: JSON.stringify({
+        result: phosphataseResult,
+        phosphorylatedSitesBefore:
+          phosphataseBefore.pkcPhosphorylatedSubstrateSites,
+        phosphorylatedSitesAfter:
+          phosphataseAfter.pkcPhosphorylatedSubstrateSites,
+      }),
+    },
+    {
+      name: 'Protein phosphatase dephosphorylation does not consume ATP',
+      passed:
+        phosphataseAfter.atpUnits === phosphataseBefore.atpUnits,
+      actual: `${phosphataseBefore.atpUnits} -> ${phosphataseAfter.atpUnits}`,
+    },
+    {
+      name: 'Phosphorylation state is reversible under kinase/phosphatase opposition',
+      passed: (() => {
+        const reversibleCell = new CellularSubstrate();
+        reversibleCell.recordProteinKinaseCPhosphorylation(25);
+        const kinase = new ProteinKinaseC({ maxCatalyticCyclesPerMs: 1 });
+        reversibleCell.setIonConcentration('intracellular', 'Ca', 0.001);
+        reversibleCell.setDagConcentrationUm(2);
+        kinase.step(reversibleCell, 1);
+        const beforeDephosphorylation =
+          reversibleCell.getState().pkcPhosphorylatedSubstrateSites;
+        const phosphataseAgain = new ProteinPhosphatase({
+          maxDephosphorylationCyclesPerMs: 100,
+        });
+        phosphataseAgain.step(reversibleCell, 1);
+        const afterDephosphorylation =
+          reversibleCell.getState().pkcPhosphorylatedSubstrateSites;
+        return (
+          beforeDephosphorylation > 25 &&
+          afterDephosphorylation < beforeDephosphorylation
+        );
+      })(),
+      actual: JSON.stringify({
+        initialSites: 25,
+        kinaseAndPhosphataseCycle: true,
+      }),
+    },
+    {
       name: 'Integrated membrane exposes DAG/Ca2+-driven PKC activity',
       passed:
         integratedPkcStep.proteinKinaseC.activeFraction > 0 &&
@@ -311,6 +385,20 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         pkc: integratedPkcStep.proteinKinaseC,
         phosphorylatedSites:
           integratedPkcAfter.pkcPhosphorylatedSubstrateSites,
+      }),
+    },
+    {
+      name: 'Integrated membrane exposes protein phosphatase dephosphorylation',
+      passed:
+        integratedPhosphataseStep.proteinPhosphatase.dephosphorylationEvents > 0 &&
+        integratedPhosphataseAfter.pkcPhosphorylatedSubstrateSites <
+          integratedPhosphataseBefore.pkcPhosphorylatedSubstrateSites,
+      actual: JSON.stringify({
+        phosphatase: integratedPhosphataseStep.proteinPhosphatase,
+        phosphorylatedSitesBefore:
+          integratedPhosphataseBefore.pkcPhosphorylatedSubstrateSites,
+        phosphorylatedSitesAfter:
+          integratedPhosphataseAfter.pkcPhosphorylatedSubstrateSites,
       }),
     },
     {

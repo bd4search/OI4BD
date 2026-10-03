@@ -372,6 +372,18 @@ export class CellularSubstrate {
     return completed;
   }
 
+  public dephosphorylateProteinKinaseCSubstrates(events: number): number {
+    if (!Number.isFinite(events) || events < 0) {
+      throw new Error('protein dephosphorylation events must be finite and non-negative');
+    }
+    const completed = Math.min(
+      Math.max(0, events),
+      this.pkcPhosphorylatedSubstrateSites,
+    );
+    this.pkcPhosphorylatedSubstrateSites -= completed;
+    return completed;
+  }
+
   public bindCytosolicCalciumToBuffer(calciumMm: number): number {
     if (!Number.isFinite(calciumMm) || calciumMm < 0) {
       throw new Error('calcium buffer binding must be finite and non-negative');

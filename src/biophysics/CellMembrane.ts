@@ -27,6 +27,7 @@ import { CalciumBuffering, type CalciumBufferingResult } from './CalciumBufferin
 import { Ip3Receptor, type Ip3ReceptorResult } from './Ip3Receptor';
 import { PhospholipaseC, type PhospholipaseCResult } from './PhospholipaseC';
 import { ProteinKinaseC, type ProteinKinaseCResult } from './ProteinKinaseC';
+import { ProteinPhosphatase, type ProteinPhosphataseResult } from './ProteinPhosphatase';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -53,6 +54,7 @@ export interface MembraneStepResult {
   ip3Receptor: Ip3ReceptorResult;
   phospholipaseC: PhospholipaseCResult;
   proteinKinaseC: ProteinKinaseCResult;
+  proteinPhosphatase: ProteinPhosphataseResult;
 }
 
 export interface MembraneState {
@@ -128,6 +130,8 @@ export class CellMembrane {
   private lastPhospholipaseCResult: PhospholipaseCResult;
   private proteinKinaseC: ProteinKinaseC;
   private lastProteinKinaseCResult: ProteinKinaseCResult;
+  private proteinPhosphatase: ProteinPhosphatase;
+  private lastProteinPhosphataseResult: ProteinPhosphataseResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -178,6 +182,8 @@ export class CellMembrane {
     this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
     this.proteinKinaseC = new ProteinKinaseC();
     this.lastProteinKinaseCResult = this.createEmptyProteinKinaseCResult();
+    this.proteinPhosphatase = new ProteinPhosphatase();
+    this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
   }
 
   /**
@@ -209,6 +215,18 @@ export class CellMembrane {
 
   public getLastProteinKinaseCResult(): ProteinKinaseCResult {
     return { ...this.lastProteinKinaseCResult };
+  }
+
+  public getProteinPhosphatase(): ProteinPhosphatase {
+    return this.proteinPhosphatase;
+  }
+
+  public getLastProteinPhosphataseResult(): ProteinPhosphataseResult {
+    return { ...this.lastProteinPhosphataseResult };
+  }
+
+  public setProteinPhosphataseActivity(signal: number): void {
+    this.proteinPhosphatase.setActivitySignal(signal);
   }
 
   public calculateLeakCurrent(v: number = this.Vm): number {
@@ -280,6 +298,7 @@ export class CellMembrane {
         ip3Receptor: this.lastIp3ReceptorResult,
         phospholipaseC: this.lastPhospholipaseCResult,
         proteinKinaseC: this.lastProteinKinaseCResult,
+        proteinPhosphatase: this.lastProteinPhosphataseResult,
       };
     }
 
@@ -330,6 +349,7 @@ export class CellMembrane {
       this.lastPhospholipaseCResult = this.phospholipaseC.step(this.cellularSubstrate, subDt);
       this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
       this.lastProteinKinaseCResult = this.proteinKinaseC.step(this.cellularSubstrate, subDt);
+      this.lastProteinPhosphataseResult = this.proteinPhosphatase.step(this.cellularSubstrate, subDt);
       this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
       this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
@@ -360,6 +380,7 @@ export class CellMembrane {
       ip3Receptor: this.lastIp3ReceptorResult,
         phospholipaseC: this.lastPhospholipaseCResult,
       proteinKinaseC: this.lastProteinKinaseCResult,
+      proteinPhosphatase: this.lastProteinPhosphataseResult,
     };
   }
 
@@ -441,6 +462,8 @@ export class CellMembrane {
     this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
     this.proteinKinaseC.reset();
     this.lastProteinKinaseCResult = this.createEmptyProteinKinaseCResult();
+    this.proteinPhosphatase.reset();
+    this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -519,6 +542,17 @@ export class CellMembrane {
       completedCatalyticCycles: 0,
       phosphorylationEvents: 0,
       atpUnitsConsumed: 0,
+      phosphorylatedSubstrateSites: 0,
+    };
+  }
+
+  private createEmptyProteinPhosphataseResult(): ProteinPhosphataseResult {
+    return {
+      activitySignal: 1,
+      activeFraction: 0,
+      requestedDephosphorylationCycles: 0,
+      completedDephosphorylationCycles: 0,
+      dephosphorylationEvents: 0,
       phosphorylatedSubstrateSites: 0,
     };
   }
