@@ -27,6 +27,9 @@ import { AxonTract } from './AxonTract';
 import { DendriticArbor, type ArborState } from './DendriticArbor';
 import { GlymphaticEngine, type GlymphaticState } from './GlymphaticEngine';
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
+import { DendriticComputationEngine, type DendriticComputationState } from './DendriticComputationEngine';
+import { AxonInitialSegmentEngine, type AxonInitialSegmentResult } from './AxonInitialSegmentEngine';
+import { NeuronSubtypeEngine, type NeuronSubtype, type NeuronSubtypeProfile } from './NeuronSubtypeEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -54,11 +57,17 @@ export interface CircuitState {
   csf: CSFState;
   glymphatic: GlymphaticState;
   oscillator: OscillatorState;
+  dendriticComputations: Record<string, DendriticComputationState>;
+  axonInitialSegments: Record<string, AxonInitialSegmentResult>;
+  neuronSubtypes: Record<string, NeuronSubtypeProfile>;
 }
 
 export class NeuralCircuit {
   private neurons: Map<string, CellMembrane> = new Map();
   private arbors: Map<string, DendriticArbor> = new Map();
+  private dendriticComputations: Map<string, DendriticComputationEngine> = new Map();
+  private axonInitialSegments: Map<string, AxonInitialSegmentEngine> = new Map();
+  private neuronSubtypes: Map<string, NeuronSubtypeEngine> = new Map();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -80,11 +89,17 @@ export class NeuralCircuit {
     this.oscillator = new NeuralOscillator();
   }
 
-  public addNeuron(id: string, isExcitatory: boolean = true): CellMembrane {
+  public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
     const neuron = new CellMembrane({ activeChannelsEnabled: true });
+    const resolvedSubtype = subtype ?? (isExcitatory ? 'Pyramidal' : 'PVInterneuron');
     const arbor = new DendriticArbor();
     this.neurons.set(id, neuron);
     this.arbors.set(id, arbor);
+    this.dendriticComputations.set(id, new DendriticComputationEngine());
+    this.axonInitialSegments.set(id, new AxonInitialSegmentEngine({
+      baseThresholdMv: new NeuronSubtypeEngine(resolvedSubtype).getThresholdMv(),
+    }));
+    this.neuronSubtypes.set(id, new NeuronSubtypeEngine(resolvedSubtype));
     this.previousVoltages.set(id, -65.0);
     return neuron;
   }
@@ -244,30 +259,49 @@ export class NeuralCircuit {
     const neuronVoltages: Record<string, number> = {};
     const neuronAtpLevels: Record<string, number> = {};
     const dendriticStates: Record<string, ArborState> = {};
+    const dendriticComputations: Record<string, DendriticComputationState> = {};
+    const axonInitialSegments: Record<string, AxonInitialSegmentResult> = {};
+    const neuronSubtypes: Record<string, NeuronSubtypeProfile> = {};
     let totalSpikesThisStep = 0;
 
     this.neurons.forEach((neuron, id) => {
       const extInj = externalInjections.get(id) ?? 0;
       const synInj = targetSynapticCurrents.get(id) ?? 0;
       const totalInj = extInj + synInj;
+      const arbor = this.arbors.get(id);
+      const dendriticEngine = this.dendriticComputations.get(id);
+      const subtypeEngine = this.neuronSubtypes.get(id);
+      const bapFraction = arbor ? arbor.getState().bapIntensity : 0;
+      const dendriticComputation = dendriticEngine?.step([
+        { branch: 'basal', amplitudePa: Math.max(0, synInj * 1000), dtMs: dt, glutamateFraction: synInj > 0 ? 1 : 0, bAPFraction: bapFraction },
+        { branch: 'tuft', amplitudePa: Math.max(0, extInj * 1000), dtMs: dt, glutamateFraction: extInj > 0 ? 1 : 0, bAPFraction: bapFraction },
+      ]);
+      if (dendriticComputation) dendriticComputations[id] = dendriticComputation;
+      if (subtypeEngine) neuronSubtypes[id] = subtypeEngine.getProfile();
+      const dendriticNonlinearity = dendriticComputation?.nonlinearOutput ?? 0;
+      const dendriticGain = subtypeEngine?.getDendriticGain(1) ?? 1;
+      const effectiveInj = totalInj + dendriticNonlinearity * dendriticGain * 0.5;
 
       const vmBefore = preVoltages.get(id) ?? -65.0;
-      neuron.injectCurrent(totalInj);
+      neuron.injectCurrent(effectiveInj);
       neuron.step(dt);
 
       const vm = neuron.getState().membranePotentialMv;
       neuronVoltages[id] = vm;
       neuronAtpLevels[id] = neuron.getMitochondria().getState().atpPercentage;
 
-      if (vmBefore <= -15.0 && vm > 0) {
+      const ais = this.axonInitialSegments.get(id);
+      const aisState = ais?.step(vm, dt, subtypeEngine?.getAxonalGain(excitabilityGain) ?? excitabilityGain);
+      if (aisState) axonInitialSegments[id] = aisState;
+      const apInitiated = aisState?.actionPotential ?? (vmBefore <= -15.0 && vm > 0);
+      if (apInitiated) {
         totalSpikesThisStep++;
         this.connections.forEach((conn) => {
-          if (conn.sourceId === id) {
-            conn.plasticity?.registerPreSpike(this.timeMs, plasticityMultiplier);
-          }
-          if (conn.targetId === id) {
-            conn.plasticity?.registerPostSpike(this.timeMs, plasticityMultiplier);
-          }
+          if (conn.sourceId === id) conn.axon.driveFromSomaVoltage(35.0);
+        });
+        this.connections.forEach((conn) => {
+          if (conn.sourceId === id) conn.plasticity?.registerPreSpike(this.timeMs, plasticityMultiplier);
+          if (conn.targetId === id) conn.plasticity?.registerPostSpike(this.timeMs, plasticityMultiplier);
         });
       }
 
@@ -318,6 +352,9 @@ export class NeuralCircuit {
       csf: csfState,
       glymphatic: glymphaticState,
       oscillator: oscState,
+      dendriticComputations,
+      axonInitialSegments,
+      neuronSubtypes,
     };
   }
 
@@ -327,6 +364,18 @@ export class NeuralCircuit {
 
   public getArbor(id: string): DendriticArbor | undefined {
     return this.arbors.get(id);
+  }
+
+  public getDendriticComputation(id: string): DendriticComputationEngine | undefined {
+    return this.dendriticComputations.get(id);
+  }
+
+  public getAxonInitialSegment(id: string): AxonInitialSegmentEngine | undefined {
+    return this.axonInitialSegments.get(id);
+  }
+
+  public getNeuronSubtype(id: string): NeuronSubtypeEngine | undefined {
+    return this.neuronSubtypes.get(id);
   }
 
   public getConnection(id: string): SynapticConnection | undefined {
@@ -361,6 +410,9 @@ export class NeuralCircuit {
     this.timeMs = 0;
     this.neurons.forEach((n) => n.reset());
     this.arbors.forEach((a) => a.reset());
+    this.dendriticComputations.forEach((d) => d.reset());
+    this.axonInitialSegments.forEach((a) => a.reset());
+    this.neuronSubtypes.forEach((s) => s.reset());
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
