@@ -1,13 +1,10 @@
 /**
  * OI4BD Phase 1 — Biological Cellular Substrate
  *
- * উদ্দেশ্য:
- * - একটি কোষের chemical, electrical, energetic এবং structural state-কে
- *   একই state vector-এর অংশ করা।
- * - ভবিষ্যৎ channel, transporter, receptor, metabolism এবং plasticity
- *   module-গুলোর জন্য একটি নিরপেক্ষ ভিত্তি তৈরি করা।
+ * Chemical, electrical and energetic state-এর একটি authoritative runtime model।
  *
- * এটি কোনো external memory store নয়। এটি জীবন্ত cell-state-এর runtime model।
+ * current → charge → ion amount → concentration পরিবর্তন
+ * Faraday law এবং compartment volume দিয়ে নির্ধারিত হয়।
  */
 
 export type IonName = 'K' | 'Na' | 'Cl' | 'Ca';
@@ -41,14 +38,8 @@ export interface CellularSubstrateState {
   totalChargePicoCoulombs: number;
 }
 
-/**
- * কোষের রাসায়নিক-তড়িৎ-শক্তি state-এর মূল container।
- *
- * গুরুত্বপূর্ণ নীতি:
- * - concentration এবং membrane voltage একই cellular state-এর অংশ।
- * - পরবর্তী পর্যায়ে ion flux এই দুইটিকেই একসঙ্গে পরিবর্তন করবে।
- * - ATP state ion pumping/metabolism-এর সঙ্গে যুক্ত হবে।
- */
+const FARADAY_C_PER_MOL = 96485.33212;
+
 export class CellularSubstrate {
   private readonly config: CellularSubstrateConfig;
   private timeMs = 0;
@@ -142,6 +133,60 @@ export class CellularSubstrate {
 
     this.intracellular[ion] = nextIn;
     this.extracellular[ion] = nextOut;
+  }
+
+  /**
+   * Membrane current থেকে Faraday law অনুযায়ী ion concentration change।
+   *
+   * Positive conventional current = positive charge leaving the cell.
+   * তাই positive-valence ion-এর intracellular concentration কমে।
+   */
+  public applyCurrentFlux(
+    ion: IonName,
+    currentNanoAmps: number,
+    dtMs: number,
+    valence: number,
+  ): number {
+    if (!Number.isFinite(currentNanoAmps) || !Number.isFinite(dtMs)) {
+      throw new Error('current and dt must be finite');
+    }
+    if (dtMs < 0 || valence === 0) {
+      throw new Error('dt must be non-negative and valence must be non-zero');
+    }
+
+    const concentrationChangeMm =
+      -(currentNanoAmps * dtMs * 1e6) /
+      (valence *
+        FARADAY_C_PER_MOL *
+        this.config.intracellularVolumeFemtoliters);
+
+    const intracellularNext =
+      this.intracellular[ion] + concentrationChangeMm;
+
+    if (intracellularNext < 0) {
+      throw new Error(
+        `current flux would make intracellular ${ion} concentration negative`,
+      );
+    }
+
+    const extracellularChangeMm =
+      -concentrationChangeMm *
+      (this.config.intracellularVolumeFemtoliters /
+        this.config.extracellularVolumeFemtoliters);
+
+    const extracellularNext =
+      this.extracellular[ion] + extracellularChangeMm;
+
+    if (extracellularNext < 0) {
+      throw new Error(
+        `current flux would make extracellular ${ion} concentration negative`,
+      );
+    }
+
+    this.intracellular[ion] = intracellularNext;
+    this.extracellular[ion] = extracellularNext;
+
+    return concentrationChangeMm;
   }
 
   public consumeAtp(units: number): number {
