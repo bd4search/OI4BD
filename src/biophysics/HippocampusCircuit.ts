@@ -19,6 +19,7 @@
 
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
 import { BiologicalMemorySubstrateEngine, type MemorySubstrateState } from './BiologicalMemorySubstrateEngine';
+import { HippocampalCorticalIntegrationEngine, type HippocampalCorticalState } from './HippocampalCorticalIntegrationEngine';
 
 export interface HippocampusState {
   timeMs: number;
@@ -32,6 +33,7 @@ export interface HippocampusState {
   storedMemoriesCount: number;
   oscillatorState: OscillatorState;
   memorySubstrate: MemorySubstrateState;
+  hippocampalCorticalIntegration: HippocampalCorticalState;
 }
 
 export class HippocampusCircuit {
@@ -56,6 +58,7 @@ export class HippocampusCircuit {
   // ব্রেন ওয়েভ অসিলেটর (থিটা-গামা সমন্বয়)
   private oscillator: NeuralOscillator;
   private memorySubstrate: BiologicalMemorySubstrateEngine;
+  private hippocampalCorticalIntegration: HippocampalCorticalIntegrationEngine;
 
   constructor() {
     this.ecActivity = new Array(this.vectorSize).fill(0);
@@ -71,6 +74,7 @@ export class HippocampusCircuit {
 
     this.oscillator = new NeuralOscillator();
     this.memorySubstrate = new BiologicalMemorySubstrateEngine();
+    this.hippocampalCorticalIntegration = new HippocampalCorticalIntegrationEngine();
   }
 
   /**
@@ -195,7 +199,17 @@ export class HippocampusCircuit {
   public step(dt: number): HippocampusState {
     this.timeMs += dt;
     const oscState = this.oscillator.step(dt, 1.2);
-    const memorySubstrate = this.memorySubstrate.step(dt, oscState.currentBand === 'Delta (2Hz)' || oscState.currentBand === 'SWR (200Hz)', 0.65);
+    const sleeping = oscState.currentBand === 'Delta (2Hz)' || oscState.currentBand === 'SWR (200Hz)';
+    const memorySubstrate = this.memorySubstrate.step(dt, sleeping, 0.65);
+    const hippocampalCorticalIntegration = this.hippocampalCorticalIntegration.step({
+      dtMs: dt,
+      hippocampalActivity: Math.min(1, this.ca3Activity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize)),
+      corticalActivity: Math.min(1, this.ca1Activity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize)),
+      replayDrive: sleeping ? oscState.thetaPower : 0.15 * oscState.gammaPower,
+      attentionGate: sleeping ? 0.2 : 0.7,
+      consolidationDrive: memorySubstrate.consolidationFraction,
+      sensoryContext: Math.min(1, this.ecActivity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize)),
+    });
 
     return {
       timeMs: this.timeMs,
@@ -209,6 +223,7 @@ export class HippocampusCircuit {
       storedMemoriesCount: this.memoryLibrary.length,
       oscillatorState: oscState,
       memorySubstrate,
+      hippocampalCorticalIntegration,
     };
   }
 
@@ -229,6 +244,7 @@ export class HippocampusCircuit {
       storedMemoriesCount: this.memoryLibrary.length,
       oscillatorState: this.oscillator.step(0),
       memorySubstrate: this.memorySubstrate.getState(),
+      hippocampalCorticalIntegration: this.hippocampalCorticalIntegration.getState(),
     };
   }
 
@@ -273,5 +289,6 @@ export class HippocampusCircuit {
     );
     this.oscillator.reset();
     this.memorySubstrate.reset();
+    this.hippocampalCorticalIntegration.reset();
   }
 }

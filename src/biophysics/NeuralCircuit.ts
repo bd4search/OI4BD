@@ -38,6 +38,8 @@ import { BloodBrainBarrier, type BBBState } from './BloodBrainBarrier';
 import { ExtracellularMatrix, type ECMState } from './ExtracellularMatrix';
 import { CellularEnergyIntegrationEngine, type CellularEnergyState } from './CellularEnergyIntegrationEngine';
 import { CorticalMicrocircuitEngine, type CorticalMicrocircuitState } from './CorticalMicrocircuitEngine';
+import { ThalamocorticalRelayEngine, type ThalamocorticalState } from './ThalamocorticalRelayEngine';
+import { BrainStateControlEngine, type BrainStateControlState } from './BrainStateControlEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -76,6 +78,8 @@ export interface CircuitState {
   extracellularMatrix: ECMState;
   cellularEnergy: CellularEnergyState;
   corticalMicrocircuit: CorticalMicrocircuitState;
+  thalamocortical: ThalamocorticalState;
+  brainStateControl: BrainStateControlState;
 }
 
 export class NeuralCircuit {
@@ -92,6 +96,8 @@ export class NeuralCircuit {
   private extracellularMatrix = new ExtracellularMatrix();
   private cellularEnergy = new CellularEnergyIntegrationEngine();
   private corticalMicrocircuit = new CorticalMicrocircuitEngine();
+  private thalamocortical = new ThalamocorticalRelayEngine();
+  private brainStateControl = new BrainStateControlEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -113,6 +119,8 @@ export class NeuralCircuit {
     this.oscillator = new NeuralOscillator();
     this.cellularEnergy = new CellularEnergyIntegrationEngine();
     this.corticalMicrocircuit = new CorticalMicrocircuitEngine();
+    this.thalamocortical = new ThalamocorticalRelayEngine();
+    this.brainStateControl = new BrainStateControlEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -420,6 +428,27 @@ export class NeuralCircuit {
       synapticWeights[conn.id] = conn.plasticity ? conn.plasticity.getWeight() : 1.0;
     });
 
+    const sleepFraction = this.glymphatic.getState().isSleeping ? 1 : 0;
+    const neuromodLevels = this.neuromodulators.getLevels();
+    const brainStateControl = this.brainStateControl.step({
+      dtMs: dt,
+      dopamineUm: neuromodLevels.dopamineUm,
+      serotoninUm: neuromodLevels.serotoninUm,
+      acetylcholineUm: neuromodLevels.acetylcholineUm,
+      norepinephrineUm: neuromodLevels.norepinephrineUm,
+      thetaPower: oscState.thetaPower,
+      gammaPower: oscState.gammaPower,
+      sleepFraction,
+    });
+    const thalamocortical = this.thalamocortical.step({
+      dtMs: dt,
+      sensoryDrive: Math.min(1, Math.max(0, externalInjections.size ? Array.from(externalInjections.values()).reduce((s,v)=>s+Math.max(0,v),0) / Math.max(1, externalInjections.size * 10) : 0)),
+      corticothalamicFeedback: microcircuitState.netDrive,
+      neuromodulatoryGain: brainStateControl.signalToNoiseGain,
+      sleepFraction,
+      membranePotentialMv: this.neurons.size ? Array.from(this.neurons.values()).reduce((s,n)=>s+n.getState().membranePotentialMv,0)/this.neurons.size : -65,
+    });
+
     return {
       timeMs: this.timeMs,
       neuronVoltages,
@@ -443,6 +472,8 @@ export class NeuralCircuit {
       extracellularMatrix: ecmState,
       cellularEnergy: energyState,
       corticalMicrocircuit: microcircuitState,
+      thalamocortical,
+      brainStateControl,
     };
   }
 
@@ -502,6 +533,8 @@ export class NeuralCircuit {
   public getExtracellularMatrix(): ExtracellularMatrix { return this.extracellularMatrix; }
   public getCellularEnergy(): CellularEnergyIntegrationEngine { return this.cellularEnergy; }
   public getCorticalMicrocircuit(): CorticalMicrocircuitEngine { return this.corticalMicrocircuit; }
+  public getThalamocorticalRelay(): ThalamocorticalRelayEngine { return this.thalamocortical; }
+  public getBrainStateControl(): BrainStateControlEngine { return this.brainStateControl; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -518,6 +551,8 @@ export class NeuralCircuit {
     this.extracellularMatrix.reset();
     this.cellularEnergy.reset();
     this.corticalMicrocircuit.reset();
+    this.thalamocortical.reset();
+    this.brainStateControl.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
