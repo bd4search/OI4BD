@@ -48,6 +48,9 @@ import { MotorSystemIntegrationEngine, type MotorSystemState } from './MotorSyst
 import { VisualSensoryProcessingEngine, type VisualSensoryState } from './VisualSensoryProcessingEngine';
 import { AuditorySensoryProcessingEngine, type AuditorySensoryState } from './AuditorySensoryProcessingEngine';
 import { SomatosensoryProcessingEngine, type SomatosensoryState } from './SomatosensoryProcessingEngine';
+import { OlfactoryProcessingEngine, type OlfactoryState } from './OlfactoryProcessingEngine';
+import { AmygdalaValenceSalienceEngine, type AmygdalaState } from './AmygdalaValenceSalienceEngine';
+import { HypothalamicHomeostasisEngine, type HypothalamicHomeostasisState } from './HypothalamicHomeostasisEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -96,6 +99,9 @@ export interface CircuitState {
   visualSensory: VisualSensoryState;
   auditorySensory: AuditorySensoryState;
   somatosensory: SomatosensoryState;
+  olfactory: OlfactoryState;
+  amygdala: AmygdalaState;
+  hypothalamicHomeostasis: HypothalamicHomeostasisState;
 }
 
 export class NeuralCircuit {
@@ -122,6 +128,9 @@ export class NeuralCircuit {
   private visualSensory = new VisualSensoryProcessingEngine();
   private auditorySensory = new AuditorySensoryProcessingEngine();
   private somatosensory = new SomatosensoryProcessingEngine();
+  private olfactory = new OlfactoryProcessingEngine();
+  private amygdala = new AmygdalaValenceSalienceEngine();
+  private hypothalamicHomeostasis = new HypothalamicHomeostasisEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -153,6 +162,9 @@ export class NeuralCircuit {
     this.visualSensory = new VisualSensoryProcessingEngine();
     this.auditorySensory = new AuditorySensoryProcessingEngine();
     this.somatosensory = new SomatosensoryProcessingEngine();
+    this.olfactory = new OlfactoryProcessingEngine();
+    this.amygdala = new AmygdalaValenceSalienceEngine();
+    this.hypothalamicHomeostasis = new HypothalamicHomeostasisEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -516,6 +528,45 @@ export class NeuralCircuit {
     const auditorySensory = this.auditorySensory.step({dtMs:dt,soundIntensity:0.5,frequency:0.5,temporalModulation:0.5,spatialCue:0.5,corticalFeedback:microcircuitState.netDrive,attentionGain});
     const somatosensory = this.somatosensory.step({dtMs:dt,touch:0.5,proprioception:0.4,temperature:0.3,nociceptiveDrive:0.05,bodyLocation:0.5,attentionGain});
 
+    // Phase 43: olfactory bulb -> anterior olfactory/piriform association.
+    const olfactory = this.olfactory.step({
+      dtMs: dt,
+      odorIntensity: 0.5,
+      molecularComplexity: 0.55,
+      concentration: 0.45,
+      familiarity: 0.5,
+      trigeminalComponent: 0.08,
+      attentionGain,
+    });
+
+    // Phase 44: limbic valence/salience couples sensory novelty, hippocampal context,
+    // and authoritative neuromodulator levels into amygdala output state.
+    const amygdala = this.amygdala.step({
+      dtMs: dt,
+      sensorySalience: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive) / 3),
+      threatCue: Math.max(somatosensory.thermalFeatureDrive, somatosensory.proprioceptiveFeatureDrive * 0.25),
+      rewardCue: Math.min(1, brainStateControl.learningGate + Math.max(0, neuromodLevels.dopamineUm - 0.05)),
+      uncertainty: olfactory.noveltyDrive,
+      hippocampalContext: Math.min(1, microcircuitState.netDrive),
+      olfactoryAssociation: olfactory.limbicAssociationDrive,
+      dopamineUm: neuromodLevels.dopamineUm,
+      norepinephrineUm: neuromodLevels.norepinephrineUm,
+      serotoninUm: neuromodLevels.serotoninUm,
+    });
+
+    // Phase 45: hypothalamic homeostasis converts internal metabolic/thermal/osmotic
+    // errors into bounded autonomic and endocrine control signals.
+    const hypothalamicHomeostasis = this.hypothalamicHomeostasis.step({
+      dtMs: dt,
+      energyAvailability: energyState.supplyDemandBalance,
+      glucoseAvailability: Math.max(0, 1 - energyState.stressFraction * 0.35),
+      osmolarityFraction: Math.min(1, Math.max(0, this.astrocyte.getExtracellularKMm() / 12)),
+      coreTemperatureFraction: 0.5,
+      sleepFraction,
+      stressDrive: Math.max(amygdala.autonomicDefenseDrive, energyState.stressFraction),
+      arousal: brainStateControl.arousal,
+    });
+
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
@@ -581,6 +632,9 @@ export class NeuralCircuit {
       visualSensory,
       auditorySensory,
       somatosensory,
+      olfactory,
+      amygdala,
+      hypothalamicHomeostasis,
     };
   }
 
@@ -650,6 +704,9 @@ export class NeuralCircuit {
   public getVisualSensory(): VisualSensoryProcessingEngine { return this.visualSensory; }
   public getAuditorySensory(): AuditorySensoryProcessingEngine { return this.auditorySensory; }
   public getSomatosensory(): SomatosensoryProcessingEngine { return this.somatosensory; }
+  public getOlfactory(): OlfactoryProcessingEngine { return this.olfactory; }
+  public getAmygdala(): AmygdalaValenceSalienceEngine { return this.amygdala; }
+  public getHypothalamicHomeostasis(): HypothalamicHomeostasisEngine { return this.hypothalamicHomeostasis; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -676,6 +733,9 @@ export class NeuralCircuit {
     this.visualSensory.reset();
     this.auditorySensory.reset();
     this.somatosensory.reset();
+    this.olfactory.reset();
+    this.amygdala.reset();
+    this.hypothalamicHomeostasis.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();

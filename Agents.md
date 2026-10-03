@@ -1019,3 +1019,44 @@ Somatosensory information is organized by modality and somatotopy in dorsal-colu
 - Failure risk: bypassing the existing thalamocortical controller. Root cause: visual/auditory/somatosensory pathways each contain a thalamic relay. Design lesson: modality-specific relay state is exposed separately while generic gating remains owned by ThalamocorticalRelayEngine.
 - Failure risk: claiming full peripheral organ reconstruction. Root cause: pathway-level variables can look more complete than they are. Design lesson: implementation boundaries explicitly distinguish reduced-order pathway dynamics from cellular receptor/hair-cell/retinal reconstructions.
 - Regression protection: direct Phase 40–42 verification, integrated circuit exposure/reset checks, and the historical CI suite.
+
+
+## Phase 43–45 — Olfactory processing, amygdala valence/salience, hypothalamic homeostasis
+
+### Dependency map
+- Phase 43 consumes attention/state control and sensory context to model olfactory receptor drive → olfactory bulb → mitral/tufted output → anterior olfactory/piriform association.
+- Phase 44 consumes multimodal sensory salience, olfactory association, hippocampal/cortical context and the authoritative NeuromodulatorSystem to model basolateral amygdala association and central-amygdala output.
+- Phase 45 consumes existing cellular-energy/metabolic state, astrocytic extracellular context, sleep/arousal and Phase 44 stress drive to model hypothalamic energy, thirst and thermoregulatory control.
+- NeuralCircuit remains the connectivity owner; NeuromodulatorSystem remains the chemical concentration owner; hippocampal memory remains owned by HippocampusCircuit/BiologicalMemorySubstrateEngine.
+
+### বৈজ্ঞানিক ভিত্তি
+Olfactory bulb, anterior olfactory areas and piriform cortex progressively transform odor features into associative representations, with reciprocal connections to limbic and contextual regions (PMID 11418502).
+Amygdala circuitry participates in valence and salience processing and can couple salient sensory inputs to preparatory autonomic responses (PMID 33989728). Limbic, hypothalamic and brainstem circuits jointly coordinate autonomic/endocrine responses to stress and homeostatic challenges (PMID 19469025).
+Hypothalamic networks integrate metabolic, osmotic and thermal signals to coordinate energy balance, thirst, thermoregulation and autonomic/endocrine outputs (PMID 26089260; PMID 28638120; PMID 42507111). Recent work also emphasizes bidirectional communication between hypothalamic circuits and peripheral metabolic organs rather than a one-way controller (PMID 42613859).
+
+### Implementation boundaries
+- OlfactoryProcessingEngine is a reduced-order pathway model; it does not reconstruct individual olfactory receptor neurons, glomerular maps, mitral-cell dendritic microcircuits or molecular odorant-receptor binding.
+- AmygdalaValenceSalienceEngine is a population/state layer; it does not create a second synaptic graph or claim full basolateral/central amygdala cell-type anatomy.
+- HypothalamicHomeostasisEngine is a bounded homeostatic controller/state layer; it does not replace endocrine organs, autonomic nerves, blood chemistry or peripheral metabolic tissues.
+- No external database/file-backed biological state was introduced.
+
+### Verification and regression protection
+- Phase 43 verifies stronger/unfamiliar odor input increases bulb and novelty states and reset clears them.
+- Phase 44 verifies threat/salience increases threat and autonomic-defense output and reset clears it.
+- Phase 45 verifies metabolic/osmotic/thermal disturbance increases hunger, thirst and homeostatic error and reset clears it.
+- Integrated NeuralCircuit verification confirms all three states are live and resettable.
+- The CI workflow now runs the historical suites through Phase 42 plus Phase 43–45 verification.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: treating olfactory pathway labels as a new hidden connectivity graph.
+  - Root cause: anatomical pathway descriptions can encourage duplicated connection ownership.
+  - Design lesson: Phase 43 stores only transformed population state; NeuralCircuit remains authoritative for connectivity.
+  - Regression protection: direct transformation tests and integrated state exposure.
+- Failure risk: letting amygdala output become an independent neuromodulator source.
+  - Root cause: salience and arousal are often described alongside neuromodulatory systems.
+  - Design lesson: Phase 44 consumes, but does not own, dopamine/norepinephrine/serotonin concentrations.
+  - Regression protection: inputs are explicit and reset is isolated.
+- Failure risk: making hypothalamic state an artificial global controller detached from biology.
+  - Root cause: homeostasis naturally looks like a control-system abstraction.
+  - Design lesson: Phase 45 converts explicit internal-state errors into bounded autonomic/endocrine drives while preserving existing metabolic and brain-state owners.
+  - Regression protection: disturbance-response tests plus integrated circuit checks.
