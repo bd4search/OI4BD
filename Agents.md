@@ -166,3 +166,32 @@
 
 
 
+
+
+---
+
+## ৮. Phase 1 — যাচাইকৃত Cellular Substrate অগ্রগতি
+
+### ইতিমধ্যে যাচাইকৃত
+- `CellularSubstrate.ts`: membrane potential, K/Na/Cl/Ca compartment state, ATP ledger এবং time evolution-এর authoritative runtime state।
+- `IonFlux.ts`: Nernst reversal potential ও electrochemical driving-force calculation।
+- `CellMembrane.ts`: Na+/K+ electrical current থেকে Faraday-law অনুযায়ী intracellular/extracellular concentration update এবং dynamic Nernst reversal।
+- `IonGates.ts`: dynamic E_Na ও E_K গ্রহণ করতে পারে।
+- `.github/workflows/phase1-verification.yml`: Bun lockfile-ভিত্তিক CI verification সক্রিয়।
+- `runPhase1Verification.ts` ও `cellularSubstrateVerification.ts`: runnable regression checks।
+
+### নতুন সংযোজন
+- `NaKAtpase.ts`: stoichiometric active transport mechanism।
+  - প্রতি pump cycle: 3 Na+ বাইরে, 2 K+ ভিতরে।
+  - ATP consumption substrate-এর energy ledger থেকে হয়।
+  - Avogadro constant এবং compartment volume ব্যবহার করে molecular turnover → mM concentration change গণনা হয়।
+  - ATP/ion সীমা অতিক্রম করলে completed cycle স্বয়ংক্রিয়ভাবে bounded হয়।
+- Cellular substrate verification-এ Na+/K+ ATPase-এর stoichiometry, ion concentration change এবং ATP consumption পরীক্ষা যুক্ত হয়েছে।
+
+### পরবর্তী সংহতকরণ
+- Na+/K+ ATPase-কে `CellMembrane.step()`-এর continuous physiological pump drive-এর সঙ্গে যুক্ত করা হবে।
+- বর্তমান `Mitochondria.ts`-এর heuristic current-based ATP cost ধাপে ধাপে সরিয়ে substrate ATP + explicit pump turnover-কে authoritative করা হবে।
+- এরপর Ca2+ channel/current, Cl- current এবং compartment-specific geometry যোগ করা হবে।
+
+### বৈজ্ঞানিক সতর্কতা
+বর্তমান কোডের প্রতিটি সমীকরণ/প্যারামিটারকে মানব নিউরনের পূর্ণ জৈবিক সমতুল্য হিসেবে ধরে নেওয়া যাবে না। Phase 1-এ যে mechanism বাস্তবে code ও verification-এ যুক্ত হয়েছে, শুধু সেটিকেই “verified implementation” হিসেবে গণ্য করা হবে; biological fidelity ধাপে ধাপে parameter ও mechanism validation-এর মাধ্যমে উন্নত করা হবে।
