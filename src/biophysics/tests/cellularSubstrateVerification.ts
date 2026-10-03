@@ -72,6 +72,8 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const pkcAfter = pkcCell.getState();
 
   const integratedPkcMembrane = new CellMembrane();
+  // PKC-র causal effect আলাদা করে মাপতে এই test-এ downstream phosphatase বন্ধ রাখা হয়।
+  integratedPkcMembrane.setProteinPhosphataseActivity(0);
   integratedPkcMembrane.getCellularSubstrate().setDagConcentrationUm(2);
   integratedPkcMembrane.getCellularSubstrate().setIonConcentration(
     'intracellular',
