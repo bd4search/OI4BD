@@ -363,6 +363,8 @@ export class NeuralCircuit {
     if (totalSpikesThisStep > 0 || totalVesiclesReleased > 0) {
       this.glymphatic.depositMetabolicWaste(totalSpikesThisStep * 0.08 + totalVesiclesReleased * 0.015);
     }
+    this.glymphatic.coupleToCSF(csfState.csfFlowRateMlPerMin);
+    this.glymphatic.setAquaporin4Polarization(Math.min(1, 0.6 + 0.4 * (astroState.totalLactateDelivered > 0 ? 1 : 0.8)));
     this.glymphatic.step(dt);
     const glymphaticState = this.glymphatic.getState();
 
