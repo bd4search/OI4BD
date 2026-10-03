@@ -42,6 +42,9 @@ import { ThalamocorticalRelayEngine, type ThalamocorticalState } from './Thalamo
 import { BrainStateControlEngine, type BrainStateControlState } from './BrainStateControlEngine';
 import { MitochondrialQualityControlEngine, type MitochondrialQualityControlState } from './MitochondrialQualityControlEngine';
 import { MetabolicFailureRecoveryEngine, type MetabolicFailureRecoveryState } from './MetabolicFailureRecoveryEngine';
+import { BasalGangliaActionSelectionEngine, type BasalGangliaState } from './BasalGangliaActionSelectionEngine';
+import { CerebellarMotorLearningEngine, type CerebellarMotorState } from './CerebellarMotorLearningEngine';
+import { MotorSystemIntegrationEngine, type MotorSystemState } from './MotorSystemIntegrationEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -84,6 +87,9 @@ export interface CircuitState {
   brainStateControl: BrainStateControlState;
   mitochondrialQualityControl: MitochondrialQualityControlState;
   metabolicFailureRecovery: MetabolicFailureRecoveryState;
+  basalGanglia: BasalGangliaState;
+  cerebellarMotor: CerebellarMotorState;
+  motorSystem: MotorSystemState;
 }
 
 export class NeuralCircuit {
@@ -104,6 +110,9 @@ export class NeuralCircuit {
   private brainStateControl = new BrainStateControlEngine();
   private mitochondrialQualityControl = new MitochondrialQualityControlEngine();
   private metabolicFailureRecovery = new MetabolicFailureRecoveryEngine();
+  private basalGanglia = new BasalGangliaActionSelectionEngine();
+  private cerebellarMotor = new CerebellarMotorLearningEngine();
+  private motorSystem = new MotorSystemIntegrationEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -129,6 +138,9 @@ export class NeuralCircuit {
     this.brainStateControl = new BrainStateControlEngine();
     this.mitochondrialQualityControl = new MitochondrialQualityControlEngine();
     this.metabolicFailureRecovery = new MetabolicFailureRecoveryEngine();
+    this.basalGanglia = new BasalGangliaActionSelectionEngine();
+    this.cerebellarMotor = new CerebellarMotorLearningEngine();
+    this.motorSystem = new MotorSystemIntegrationEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -486,6 +498,38 @@ export class NeuralCircuit {
       membranePotentialMv: this.neurons.size ? Array.from(this.neurons.values()).reduce((s,n)=>s+n.getState().membranePotentialMv,0)/this.neurons.size : -65,
     });
 
+    // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
+    const basalGanglia = this.basalGanglia.step({
+      dtMs: dt,
+      corticalDrive: Math.min(1, Math.max(0, microcircuitState.netDrive)),
+      thalamicDrive: thalamocortical.tonicTransmission,
+      dopamineUm: neuromodLevels.dopamineUm,
+      competingActionLoad: Math.min(1, microcircuitState.recurrentAmplification * 0.6),
+    });
+
+    // Phase 38: cerebellar prediction/error correction consumes motor context and sensory mismatch.
+    const motorContext = Math.min(1, Math.max(0, microcircuitState.excitatoryDrive));
+    const sensoryPrediction = Math.min(1, Math.max(0, thalamocortical.relayDrive));
+    const sensoryFeedback = Math.min(1, Math.max(0, 1 - metabolicFailureRecovery.failureFraction));
+    const cerebellarMotor = this.cerebellarMotor.step({
+      dtMs: dt,
+      motorContext,
+      sensoryPrediction,
+      sensoryFeedback,
+      actionDrive: basalGanglia.actionSelection,
+      learningRate: brainStateControl.learningGate * 0.12,
+    });
+
+    // Phase 39: final motor-command integration; neuronal/axon dynamics remain authoritative.
+    const motorSystem = this.motorSystem.step({
+      dtMs: dt,
+      corticalMotorDrive: microcircuitState.excitatoryDrive,
+      thalamicRelay: thalamocortical.tonicTransmission,
+      basalGanglia,
+      cerebellum: cerebellarMotor,
+      arousalGain: brainStateControl.arousal,
+    });
+
     return {
       timeMs: this.timeMs,
       neuronVoltages,
@@ -513,6 +557,9 @@ export class NeuralCircuit {
       brainStateControl,
       mitochondrialQualityControl,
       metabolicFailureRecovery,
+      basalGanglia,
+      cerebellarMotor,
+      motorSystem,
     };
   }
 
@@ -576,6 +623,9 @@ export class NeuralCircuit {
   public getBrainStateControl(): BrainStateControlEngine { return this.brainStateControl; }
   public getMitochondrialQualityControl(): MitochondrialQualityControlEngine { return this.mitochondrialQualityControl; }
   public getMetabolicFailureRecovery(): MetabolicFailureRecoveryEngine { return this.metabolicFailureRecovery; }
+  public getBasalGanglia(): BasalGangliaActionSelectionEngine { return this.basalGanglia; }
+  public getCerebellarMotor(): CerebellarMotorLearningEngine { return this.cerebellarMotor; }
+  public getMotorSystem(): MotorSystemIntegrationEngine { return this.motorSystem; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -596,6 +646,9 @@ export class NeuralCircuit {
     this.brainStateControl.reset();
     this.mitochondrialQualityControl.reset();
     this.metabolicFailureRecovery.reset();
+    this.basalGanglia.reset();
+    this.cerebellarMotor.reset();
+    this.motorSystem.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
