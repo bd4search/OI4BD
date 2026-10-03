@@ -36,6 +36,8 @@ import { ComplementSynapseSurveillance, type ComplementSynapseState } from './Co
 import { EpendymalCellLayer, type EpendymalState } from './EpendymalCellLayer';
 import { BloodBrainBarrier, type BBBState } from './BloodBrainBarrier';
 import { ExtracellularMatrix, type ECMState } from './ExtracellularMatrix';
+import { CellularEnergyIntegrationEngine, type CellularEnergyState } from './CellularEnergyIntegrationEngine';
+import { CorticalMicrocircuitEngine, type CorticalMicrocircuitState } from './CorticalMicrocircuitEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -72,6 +74,8 @@ export interface CircuitState {
   ependymal: EpendymalState;
   bloodBrainBarrier: BBBState;
   extracellularMatrix: ECMState;
+  cellularEnergy: CellularEnergyState;
+  corticalMicrocircuit: CorticalMicrocircuitState;
 }
 
 export class NeuralCircuit {
@@ -86,6 +90,8 @@ export class NeuralCircuit {
   private ependymal = new EpendymalCellLayer();
   private bloodBrainBarrier = new BloodBrainBarrier();
   private extracellularMatrix = new ExtracellularMatrix();
+  private cellularEnergy = new CellularEnergyIntegrationEngine();
+  private corticalMicrocircuit = new CorticalMicrocircuitEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -105,6 +111,8 @@ export class NeuralCircuit {
     this.csf = new CerebrospinalFluid();
     this.glymphatic = new GlymphaticEngine();
     this.oscillator = new NeuralOscillator();
+    this.cellularEnergy = new CellularEnergyIntegrationEngine();
+    this.corticalMicrocircuit = new CorticalMicrocircuitEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -368,7 +376,40 @@ export class NeuralCircuit {
     this.glymphatic.step(dt);
     const glymphaticState = this.glymphatic.getState();
 
-    // ৭. ফিল্ড পটেনশিয়াল ও ৪০ Hz গামা অসিলেশন সমাধান
+    // ৭. Phase 28: cellular energy integration; per-neuron mitochondria remains authoritative.
+    const avgAtpForEnergy = this.neurons.size ? Array.from(this.neurons.values()).reduce((sum,n)=>sum+n.getMitochondria().getState().atpPercentage,0)/this.neurons.size : 100;
+    const energyState = this.cellularEnergy.step({
+      dtMs: dt,
+      spikeRateHz: totalSpikesThisStep / Math.max(dt / 1000, 0.001),
+      synapticReleaseEvents: totalVesiclesReleased,
+      calciumLoad: totalVesiclesReleased,
+      atpPercentage: avgAtpForEnergy,
+      lactateSupport: astroState.totalLactateDelivered > 0 ? 1 : 0,
+    });
+
+    // ৮. Phase 30: subtype-aware cortical E/I microcircuit state.
+    let pyramidalActivity = 0, pvActivity = 0, sstActivity = 0, vipActivity = 0, subtypeCount = 0;
+    this.neuronSubtypes.forEach((engine) => {
+      const p = engine.getProfile();
+      const v = neuronVoltages[Array.from(this.neuronSubtypes.entries()).find(([,e])=>e===engine)?.[0] ?? ''] ?? -65;
+      const a = Math.max(0, Math.min(1, (v - p.baselineThresholdMv) / 80));
+      if (p.subtype === 'Pyramidal') pyramidalActivity += a;
+      else if (p.subtype === 'PVInterneuron') pvActivity += a;
+      else if (p.subtype === 'SSTInterneuron') sstActivity += a;
+      else if (p.subtype === 'VIPInterneuron') vipActivity += a;
+      subtypeCount++;
+    });
+    const normalizer = Math.max(1, subtypeCount);
+    const microcircuitState = this.corticalMicrocircuit.step({
+      dtMs: dt,
+      pyramidalActivity: pyramidalActivity / normalizer,
+      pvActivity: pvActivity / normalizer,
+      sstActivity: sstActivity / normalizer,
+      vipActivity: vipActivity / normalizer,
+      recurrentExcitation: Math.min(1, totalSpikesThisStep / Math.max(1, this.neurons.size)),
+    });
+
+    // ৯. ফিল্ড পটেনশিয়াল ও ৪০ Hz গামা অসিলেশন সমাধান
     const oscState = this.oscillator.step(dt, excitabilityGain);
 
     this.timeMs += dt;
@@ -400,6 +441,8 @@ export class NeuralCircuit {
       ependymal: ependymalState,
       bloodBrainBarrier: bbbState,
       extracellularMatrix: ecmState,
+      cellularEnergy: energyState,
+      corticalMicrocircuit: microcircuitState,
     };
   }
 
@@ -457,6 +500,8 @@ export class NeuralCircuit {
   public getEpendymal(): EpendymalCellLayer { return this.ependymal; }
   public getBloodBrainBarrier(): BloodBrainBarrier { return this.bloodBrainBarrier; }
   public getExtracellularMatrix(): ExtracellularMatrix { return this.extracellularMatrix; }
+  public getCellularEnergy(): CellularEnergyIntegrationEngine { return this.cellularEnergy; }
+  public getCorticalMicrocircuit(): CorticalMicrocircuitEngine { return this.corticalMicrocircuit; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -471,6 +516,8 @@ export class NeuralCircuit {
     this.ependymal.reset();
     this.bloodBrainBarrier.reset();
     this.extracellularMatrix.reset();
+    this.cellularEnergy.reset();
+    this.corticalMicrocircuit.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
