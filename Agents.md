@@ -870,3 +870,43 @@ BBB-তে endothelial tight junction, selective transport এবং astrocytic 
   - Root cause: population models can drift away from authoritative connection state.
   - Design lesson: Phase 30 consumes subtype/activity signals and leaves connectivity in NeuralCircuit.
   - Regression protection: integrated circuit verification checks the exposed microcircuit state while existing synapse tests remain unchanged.
+
+## Phase 31–33: Thalamocortical relay, brain-state control, hippocampal-cortical integration
+
+### Dependency map
+- Phase 31: existing NeuralCircuit sensory/external drive + cortical microcircuit feedback → ThalamocorticalRelayEngine.
+- Phase 32: existing NeuromodulatorSystem + NeuralOscillator + glymphatic sleep state → BrainStateControlEngine.
+- Phase 33: existing HippocampusCircuit memory/oscillation state + cortical activity/control state → HippocampalCorticalIntegrationEngine.
+- NeuralCircuit exposes Phase 31–32 state without replacing authoritative synapses, ion channels, neuromodulators or oscillator dynamics.
+- HippocampusCircuit exposes Phase 33 integration while keeping CA3 recurrent weights and BiologicalMemorySubstrateEngine as the memory owners.
+
+### Scientific basis
+- Thalamic relay neurons can operate in tonic and burst firing modes, with membrane polarization and corticothalamic/neuromodulatory context influencing transmission.
+- Brain state is jointly shaped by neuromodulators and population oscillations; acetylcholine, norepinephrine, dopamine and serotonin have distinct but interacting effects on arousal, attention and plasticity.
+- Hippocampal-cortical interactions support encoding, retrieval and offline replay/consolidation; the implementation therefore models coupling rather than moving memory ownership out of hippocampal/engram engines.
+
+### Implementation boundaries
+- ThalamocorticalRelayEngine is a reduced-order population relay/gating model; it is not a full thalamic nucleus atlas, individual relay-cell ion-channel reconstruction or corticothalamic anatomical graph.
+- BrainStateControlEngine is a state-integration layer; NeuromodulatorSystem remains the chemical concentration owner and NeuralOscillator remains the oscillation owner.
+- HippocampalCorticalIntegrationEngine is a coupling/state layer; CA3 weights, engram traces and cortical synaptic connectivity remain owned by their existing engines.
+- No external database or file-backed biological state was introduced.
+
+### Verification and regression protection
+- Phase 31 verifies sensory gating, tonic transmission, and hyperpolarization/sleep-associated burst probability.
+- Phase 32 verifies neuromodulatory attention/learning gating and increased consolidation drive during sleep.
+- Phase 33 verifies replay coupling, pattern-completion support, integrated NeuralCircuit exposure and HippocampusCircuit reset behavior.
+- All prior phase verification suites remain in the same CI workflow.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: letting a new thalamic model become a second synaptic graph.
+  - Root cause: relay gating can be confused with anatomical connectivity.
+  - Design lesson: Phase 31 owns only population relay state; NeuralCircuit remains the connectivity owner.
+  - Regression protection: direct relay tests plus integrated circuit state checks.
+- Failure risk: duplicating neuromodulator concentrations inside the brain-state controller.
+  - Root cause: state-control logic needs chemical inputs but should not own their kinetics.
+  - Design lesson: Phase 32 consumes NeuromodulatorSystem levels and NeuralOscillator power.
+  - Regression protection: reset tests and integrated exposure checks.
+- Failure risk: moving hippocampal memory ownership into a cortical bridge.
+  - Root cause: coupling logic can accidentally become a second memory store.
+  - Design lesson: Phase 33 contains no independent memory library; it only couples existing hippocampal/cortical activity and consolidation signals.
+  - Regression protection: HippocampusCircuit encode/reset and integration-state verification.
