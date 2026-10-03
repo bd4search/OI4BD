@@ -8,7 +8,8 @@ import { ProteinPhosphatase } from '../ProteinPhosphatase';
 import { GqProtein } from '../GqProtein';
 import { GpcrReceptor } from '../GpcrReceptor';
 import { GpcrDesensitization } from '../GpcrDesensitization';
-import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';\nimport { SynapticVesicleRecyclingEngine } from '../SynapticVesicleRecyclingEngine';
+import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';
+import { SynapticVesicleRecyclingEngine } from '../SynapticVesicleRecyclingEngine';
 import { SynapticJunction } from '../SynapticJunction';
 
 export interface CellularSubstrateVerification {
@@ -25,7 +26,21 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const presynapticRest = presynapticRelease.step(-65, 0.1);
   const presynapticSpike = presynapticRelease.step(30, 0.5);
   const integratedSynapse = new SynapticJunction('Glutamate');
-  const integratedSynapseState = integratedSynapse.step(30, 0.5);\n\n  const recycling = new SynapticVesicleRecyclingEngine({\n    endocytosisTauMs: 2,\n    scissionTauMs: 1,\n    uncoatingTauMs: 2,\n    refillingTauMs: 3,\n  });\n  recycling.registerFusion(10);\n  const recyclingLowAtp = recycling.step(2, 0.2);\n  const recyclingMid = recycling.step(10, 1);\n  const recycledReady = recycling.consumeReadyVesicles();\n  const recyclingResetBefore = recycling.getState();\n  recycling.reset();\n  const recyclingResetAfter = recycling.getState();
+  const integratedSynapseState = integratedSynapse.step(30, 0.5);
+
+  const recycling = new SynapticVesicleRecyclingEngine({
+    endocytosisTauMs: 2,
+    scissionTauMs: 1,
+    uncoatingTauMs: 2,
+    refillingTauMs: 3,
+  });
+  recycling.registerFusion(10);
+  const recyclingLowAtp = recycling.step(2, 0.2);
+  const recyclingMid = recycling.step(10, 1);
+  const recycledReady = recycling.consumeReadyVesicles();
+  const recyclingResetBefore = recycling.getState();
+  recycling.reset();
+  const recyclingResetAfter = recycling.getState();
 
   const cell = new CellularSubstrate();
 
@@ -709,6 +724,8 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       }),
     },
   ];
+
+  checks.push(...phase10Checks);
 
   return {
     passed: checks.every((check) => check.passed),

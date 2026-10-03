@@ -32,6 +32,8 @@ export class NeurotransmitterPool {
   private rrp: number;
   private reserve: number;
   private lastReleasedVesicles: number = 0;
+  private recycledVesicles: number = 0;
+  private reserveMobilizedVesicles: number = 0;
 
   constructor(customConfig?: Partial<NeurotransmitterPoolConfig>) {
     this.config = {
@@ -126,6 +128,8 @@ export class NeurotransmitterPool {
       totalVesicles: Math.round(this.rrp + this.reserve),
       depletionRatio,
       lastReleasedVesicles: this.lastReleasedVesicles,
+      recycledVesicles: this.recycledVesicles,
+      reserveMobilizedVesicles: this.reserveMobilizedVesicles,
     };
   }
 
@@ -133,5 +137,7 @@ export class NeurotransmitterPool {
     this.rrp = this.config.maxRRP;
     this.reserve = this.config.maxReserve;
     this.lastReleasedVesicles = 0;
+    this.recycledVesicles = 0;
+    this.reserveMobilizedVesicles = 0;
   }
 }
