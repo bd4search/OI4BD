@@ -35,6 +35,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneStep = membrane.step(0.02);
   const membraneAfter = membrane.getCellularSubstrate().getState();
   const membranePump = membraneStep.pumpResult;
+  const membraneCalciumHomeostasis = membraneStep.calciumHomeostasis;
   const membraneState = membrane.getState();
 
   const checks = [
@@ -100,6 +101,25 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       name: 'Ca2+ influx changes intracellular calcium and records load',
       passed: membraneAfter.intracellular.Ca >= membraneBefore.intracellular.Ca && membraneAfter.calciumLoadPicoCoulombs >= 0,
       actual: JSON.stringify({ calciumBefore: membraneBefore.intracellular.Ca, calciumAfter: membraneAfter.intracellular.Ca, calciumLoadPicoCoulombs: membraneAfter.calciumLoadPicoCoulombs }),
+    },
+    {
+      name: 'Ca2+ homeostasis actively extrudes calcium',
+      passed:
+        membraneCalciumHomeostasis.pmcaCompletedCycles > 0 &&
+        membraneCalciumHomeostasis.pmcaCalciumIntracellularDeltaMm < 0 &&
+        membraneCalciumHomeostasis.pmcaAtpUnitsConsumed > 0 &&
+        membraneCalciumHomeostasis.ncxCompletedCycles >= 0 &&
+        membraneCalciumHomeostasis.ncxCalciumIntracellularDeltaMm <= 0 &&
+        membraneCalciumHomeostasis.ncxSodiumIntracellularDeltaMm >= 0,
+      actual: JSON.stringify(membraneCalciumHomeostasis),
+    },
+    {
+      name: 'PMCA and NCX preserve transport stoichiometry',
+      passed:
+        membraneCalciumHomeostasis.pmcaCalciumExtrudedMolecules === membraneCalciumHomeostasis.pmcaCompletedCycles &&
+        membraneCalciumHomeostasis.ncxCalciumExtrudedMolecules === membraneCalciumHomeostasis.ncxCompletedCycles &&
+        membraneCalciumHomeostasis.ncxSodiumImportedMolecules === membraneCalciumHomeostasis.ncxCompletedCycles * 3,
+      actual: JSON.stringify(membraneCalciumHomeostasis),
     },
     {
       name: 'Na+/K+ ATPase changes substrate concentrations and consumes ATP',

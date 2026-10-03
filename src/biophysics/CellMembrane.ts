@@ -21,6 +21,7 @@ import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING
 import { CellularSubstrate } from './CellularSubstrate';
 import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
 import { CalciumChlorideChannels } from './CalciumChlorideChannels';
+import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostasis';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -41,6 +42,7 @@ export interface MembraneStepResult {
   pumpResult: NaKAtpaseResult;
   calciumCurrent: number;
   chlorideCurrent: number;
+  calciumHomeostasis: CalciumHomeostasisResult;
 }
 
 export interface MembraneState {
@@ -104,6 +106,8 @@ export class CellMembrane {
   private sodiumPotassiumPump: NaKAtpase;
   private lastPumpResult: NaKAtpaseResult;
   private calciumChlorideChannels: CalciumChlorideChannels;
+  private calciumHomeostasis: CalciumHomeostasis;
+  private lastCalciumHomeostasisResult: CalciumHomeostasisResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -142,6 +146,8 @@ export class CellMembrane {
     this.lastPumpResult = this.createEmptyPumpResult();
     this.calciumChlorideChannels = new CalciumChlorideChannels();
     this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
+    this.calciumHomeostasis = new CalciumHomeostasis();
+    this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
   }
 
   /**
@@ -189,14 +195,17 @@ export class CellMembrane {
     let iK = 0;
     let iCa = 0;
     let iCl = 0;
+    let iCaHomeostasis = 0;
     if (this.config.activeChannelsEnabled) {
       iNa = this.ionGates.calculateSodiumCurrent(v);
       iK = this.ionGates.calculatePotassiumCurrent(v);
       iCa = this.calciumChlorideChannels.calculateCalciumCurrent(v);
       iCl = this.calciumChlorideChannels.calculateChlorideCurrent(v);
+      const homeostasisCurrents = this.calciumHomeostasis.estimateCurrents(this.cellularSubstrate, v);
+      iCaHomeostasis = homeostasisCurrents.pmcaCurrentNa + homeostasisCurrents.ncxCurrentNa;
     }
 
-    const netCurrent = injCurrent - leak - iNa - iK - iCa - iCl; // nA
+    const netCurrent = injCurrent - leak - iNa - iK - iCa - iCl - iCaHomeostasis; // nA
     return netCurrent / this.Cm_nF;                  // mV/ms
   }
 
@@ -215,6 +224,7 @@ export class CellMembrane {
         pumpResult: this.lastPumpResult,
         calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
         chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
+        calciumHomeostasis: this.lastCalciumHomeostasisResult,
       };
     }
 
@@ -261,6 +271,8 @@ export class CellMembrane {
         subDt,
       );
 
+      this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+
       // Legacy current-proportional mitochondrial pump-cost আর authoritative নয়।
       this.cellularSubstrate.step(subDt);
       this.cellularSubstrate.setMembranePotential(this.Vm);
@@ -282,6 +294,7 @@ export class CellMembrane {
       pumpResult: this.lastPumpResult,
       calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
       chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
+      calciumHomeostasis: this.lastCalciumHomeostasisResult,
     };
   }
 
@@ -354,6 +367,7 @@ export class CellMembrane {
     this.cellularSubstrate.reset();
     this.lastPumpResult = this.createEmptyPumpResult();
     this.calciumChlorideChannels.reset();
+    this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -377,8 +391,20 @@ export class CellMembrane {
     return this.sodiumPotassiumPump;
   }
 
+  public getCalciumHomeostasis(): CalciumHomeostasis {
+    return this.calciumHomeostasis;
+  }
+
+  public getLastCalciumHomeostasisResult(): CalciumHomeostasisResult {
+    return { ...this.lastCalciumHomeostasisResult };
+  }
+
   public getLastPumpResult(): NaKAtpaseResult {
     return { ...this.lastPumpResult };
+  }
+
+  private createEmptyCalciumHomeostasisResult(): CalciumHomeostasisResult {
+    return { pmcaRequestedCycles: 0, pmcaCompletedCycles: 0, pmcaAtpUnitsConsumed: 0, pmcaCalciumExtrudedMolecules: 0, pmcaCalciumIntracellularDeltaMm: 0, ncxRequestedCycles: 0, ncxCompletedCycles: 0, ncxCalciumExtrudedMolecules: 0, ncxSodiumImportedMolecules: 0, ncxCalciumIntracellularDeltaMm: 0, ncxSodiumIntracellularDeltaMm: 0, pmcaCurrentNa: 0, ncxCurrentNa: 0 };
   }
 
   private createEmptyPumpResult(): NaKAtpaseResult {

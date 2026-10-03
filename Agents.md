@@ -222,3 +222,13 @@
 ### বৈজ্ঞানিক ভিত্তি
 - Voltage-gated Ca2+ channels depolarization-এর সঙ্গে Ca2+ entry এবং downstream intracellular signaling-এর সঙ্গে যুক্ত; তাই membrane-to-Ca2+ coupling এই batch-এর মূল mechanism।
 - Ca2+ current-কে conductance × activation × (V - ECa) আকারে এবং Cl- current-কে ohmic conductance × (V - ECl) আকারে রাখা হয়েছে। এগুলো HH-ধরনের computational formulation; নির্দিষ্ট মানব neuronal channel isoform-এর পূর্ণ kinetic reconstruction হিসেবে গণ্য করা যাবে না।
+
+## ৮. Phase 1 Batch D — Ca2+ Homeostasis
+
+- `CalciumHomeostasis.ts`-এ PMCA ও NCX forward-mode runtime mechanism যুক্ত হয়েছে।
+- PMCA: 1 Ca2+ out / 1 ATP; NCX: 3 Na+ in / 1 Ca2+ out।
+- Ion movement CellularSubstrate-এর concentration state-এ molecular turnover হিসেবে coupled।
+- PMCA ATP ledger-এ শক্তি খরচ করে; NCX সরাসরি ATP খরচ করে না।
+- Transporter current membrane derivative-এ coupled।
+- Mechanism-specific causal verification ও stoichiometry verification যুক্ত।
+- Kinetic rates aggregate model parameters; নির্দিষ্ট human isoform-এর measured kinetic constants হিসেবে এগুলো দাবি করা হয় না।
