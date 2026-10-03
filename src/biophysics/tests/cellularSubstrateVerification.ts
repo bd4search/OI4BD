@@ -1,4 +1,5 @@
 import { CellularSubstrate } from '../CellularSubstrate';
+import { NaKAtpase } from '../NaKAtpase';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -20,7 +21,10 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   cell.setMembranePotential(-55);
   cell.step(0.1);
 
-  const after = cell.getState();
+  const pump = new NaKAtpase({ atpMoleculesPerUnit: 1000, maxCyclesPerMs: 100000 });
+  const pumpBefore = cell.getState();
+  const pumpResult = pump.pump(cell, 100, 0.001);
+  const pumpAfter = cell.getState();
 
   const checks = [
     {
@@ -52,6 +56,26 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       name: 'Time advances',
       passed: after.timeMs > initial.timeMs,
       actual: `${after.timeMs} ms`,
+    },
+    {
+      name: 'Na+/K+ ATPase obeys 3 Na+ : 2 K+ stoichiometry',
+      passed:
+        pumpResult.sodiumExportedMolecules === pumpResult.completedCycles * 3 &&
+        pumpResult.potassiumImportedMolecules === pumpResult.completedCycles * 2,
+      actual: `${pumpResult.sodiumExportedMolecules} Na+ out / ${pumpResult.potassiumImportedMolecules} K+ in for ${pumpResult.completedCycles} cycles`,
+    },
+    {
+      name: 'Na+/K+ ATPase changes substrate concentrations and consumes ATP',
+      passed:
+        pumpAfter.intracellular.Na < pumpBefore.intracellular.Na &&
+        pumpAfter.intracellular.K > pumpBefore.intracellular.K &&
+        pumpAfter.atpUnits < pumpBefore.atpUnits,
+      actual: JSON.stringify({
+        intracellularBefore: pumpBefore.intracellular,
+        intracellularAfter: pumpAfter.intracellular,
+        atpBefore: pumpBefore.atpUnits,
+        atpAfter: pumpAfter.atpUnits,
+      }),
     },
   ];
 
