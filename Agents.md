@@ -711,3 +711,41 @@ Glutamate ও GABA vesicular loading, synaptic release, plasma-membrane uptake �
 - persistent high activity → continued downscaling
 - integrated NMDA synapse → plasticity state exposure
 - reset → retrograde/plasticity/homeostatic states cleared
+
+
+## Phase 18–20 — dendritic computation, axon initial segment ও neuron subtypes
+
+### Dependency map
+- বিদ্যমান `DendriticArbor` spatial cable/bAP substrate-এর ওপর `DendriticComputationEngine` temporal integration, basal–tuft spatial coincidence, NMDA-like coincidence, local Ca2+ plateau এবং bAP facilitation-এর computational state owner।
+- `AxonInitialSegmentEngine` soma output থেকে পৃথক AIS initiation gate, Na_v/K_v-like activation, absolute refractory interval এবং activity-dependent threshold adaptation প্রদান করে।
+- `NeuronSubtypeEngine` Pyramidal, PV, SST, VIP, Granule ও Purkinje functional profiles canonical করে; subtype profile থেকে dendritic/axonal gain ও baseline AIS threshold আসে।
+- `NeuralCircuit` এখন neuron প্রতি এই তিনটি engine register করে এবং state/verification surface-এ তাদের ফল প্রকাশ করে। বিদ্যমান `DendriticArbor` ও `AxonTract` authoritative spatial substrates হিসেবে বজায় থাকে।
+
+### বৈজ্ঞানিক ভিত্তি
+Dendrites passive cable-এর পাশাপাশি active conductances, regenerative dendritic spikes এবং nonlinear synaptic integration করতে পারে; NMDA-dependent dendritic spikes coincidence-sensitive computation ও plasticity-তে ভূমিকা রাখে। PMID 16033324, PMID 16816965, PMID 20544831, PMID 23841837। citeturn0search14turn0search8turn0search12turn0search17
+Action potential সাধারণত axon initial segment-এ initiate হয় এবং AIS-এ Na+ ও K+ channel density/organization excitability ও spike initiation নিয়ন্ত্রণ করে। PMID 18801432, PMID 22443507, PMID 22284179। citeturn0search0turn0search1turn0search6
+
+### Implementation boundary
+- `DendriticComputationEngine` branch-level aggregate current ও normalized state ব্যবহার করে; এটি individual dendritic spine, full morphology বা molecular pore simulation নয়।
+- NMDA coincidence ও Ca2+ plateau reduced-order computational state; atomic receptor kinetics বা exact calcium microdomain concentration দাবি করা হয় না।
+- `AxonInitialSegmentEngine` explicit AP initiation/refractory gate; এটি existing Hodgkin–Huxley `CellMembrane`-এর বিকল্প নয় এবং `AxonTract`-এর spatial propagation model-কে প্রতিস্থাপন করে না।
+- neuron subtype parameters functional priors; এগুলো human transcriptomic taxonomy-এর পূর্ণ পরিচয় বা প্রতিটি neuron-এর exact firing phenotype নয়।
+- subtype-dependent gains integration boundary-তে ব্যবহৃত হলেও বিদ্যমান Phase 1–17 state owners অক্ষুণ্ণ থাকে।
+
+### Failure → root cause → design lesson → regression protection
+- নতুন dendritic layer-কে পুরোনো `DendriticArbor`-এর বিকল্প করলে validated cable/bAP behavior হারানোর ঝুঁকি থাকত। Design lesson: Phase 18-এ computation layer এবং spatial cable layer আলাদা owner।
+- AP detection শুধু soma voltage threshold-এ রাখলে AIS-specific refractory/adaptation state অনুপস্থিত থাকত। Design lesson: Phase 19-এ explicit AIS initiation gate; existing axon propagation remains separate.
+- subtype logic circuit code-এর scattered conditionals করলে subtype behavior অনিয়ন্ত্রিত হতো। Design lesson: Phase 20-এ immutable profile registry এবং explicit gain/threshold API।
+- integrated circuit-এ নতুন nonlinear current legacy spike behavior অতিরিক্ত বদলে দিতে পারে। Regression protection: dendritic/AIS/subtype direct tests এবং existing Phase 1–17 CI suite একই workflow-এ চালু রাখা হয়েছে।
+
+### Verification
+- basal + tuft coincidence → spatial coincidence বৃদ্ধি
+- strong glutamatergic coincidence → NMDA-like state ও Ca2+ plateau
+- dendritic reset → plateau state clear
+- AIS suprathreshold voltage → AP initiation
+- AIS refractory interval → immediate retrigger block
+- AIS recovery → AP re-initiation
+- subtype neurotransmitter/excitatory identity
+- subtype-specific dendritic specialization
+- integrated NeuralCircuit state exposure
+- reset-এর পর neuron engine registration অক্ষুণ্ণ থাকা
