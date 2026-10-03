@@ -30,3 +30,6 @@ jobs:
 
       - name: Phase 1 cellular verification
         run: bunx tsx src/biophysics/runPhase1Verification.ts
+
+      - name: Phase 12-14 synaptic loop verification
+        run: bunx tsx src/biophysics/tests/phase12To14Verification.ts
