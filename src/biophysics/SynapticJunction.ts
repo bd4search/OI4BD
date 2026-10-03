@@ -146,6 +146,7 @@ export class SynapticJunction {
     dt: number,
     atpMultiplier = 1,
     postsynapticFiringRateHz = 0,
+    structuralStability = 0.1,
   ): SynapseState {
     if (!Number.isFinite(presynapticVm)) {
       throw new Error('presynapticVm must be finite');
@@ -158,6 +159,9 @@ export class SynapticJunction {
     }
     if (!Number.isFinite(postsynapticFiringRateHz) || postsynapticFiringRateHz < 0) {
       throw new Error('postsynapticFiringRateHz must be finite and non-negative');
+    }
+    if (!Number.isFinite(structuralStability) || structuralStability < 0 || structuralStability > 1) {
+      throw new Error('structuralStability must be between 0 and 1');
     }
 
     this.presynapticVoltage = presynapticVm;
@@ -266,7 +270,7 @@ export class SynapticJunction {
       synapticWeight: synapticPlasticity.weight,
       baselineWeight: 1,
       proteinSynthesisFraction: synapticPlasticity.proteinSynthesisFraction,
-      pnnStability: this.synapticStateMemory.getState().structuralStability,
+      pnnStability: structuralStability,
       recentActivity: Math.min(1, Math.abs(receptorFraction) + (releasedMolecules > 0 ? 0.4 : 0)),
     });
 
