@@ -165,6 +165,19 @@ export class VesicleDockingPrimingEngine {
     this.superPrimedFraction = this.clamp01(
       this.superPrimedFraction * (1 - fraction),
     );
+
+    const fusionCompetence = this.clamp01(
+      0.2 * this.dockedFraction +
+      0.6 * this.primedFraction +
+      0.2 * this.superPrimedFraction,
+    );
+
+    this.lastResult = {
+      ...this.lastResult,
+      primedFraction: this.primedFraction,
+      superPrimedFraction: this.superPrimedFraction,
+      fusionCompetence,
+    };
   }
 
   public reset(): void {
