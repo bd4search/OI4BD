@@ -509,3 +509,30 @@ Activated GPCR সাধারণত GRK-mediated phosphorylation-এর পর�
 - direct test phosphorylation → arrestin binding → reduced G-protein coupling যাচাই করে।
 - integrated test ligand-driven receptor activation থেকে phosphorylation/arrestin recruitment এবং attenuated Gq coupling পর্যন্ত causal chain যাচাই করে।
 - সব নতুন state/result field constructor, zero-duration return, normal timestep return এবং reset path-এ wired রাখা হয়েছে।
+
+
+---
+
+## Phase 9 — presynaptic CaV → Ca2+ nanodomain → Synaptotagmin/SNARE fusion
+
+### সম্পন্ন
+- `src/biophysics/PresynapticCalciumReleaseEngine.ts` যোগ হয়েছে।
+- presynaptic depolarization থেকে voltage-gated CaV opening, Ca2+ inward current এবং active-zone calcium nanodomain state আলাদা করা হয়েছে।
+- Synaptotagmin-like Ca2+ sensor-কে steep cooperative bounded occupancy হিসেবে model করা হয়েছে।
+- SNARE priming/readiness এবং fusion-trigger gate যুক্ত হয়েছে; fusion-এর পরে readiness কমে এবং সময়ের সঙ্গে পুনরায় priming হয়।
+- `SynapticJunction` এখন নতুন engine ব্যবহার করে এবং `NeurotransmitterPool`-এর actual vesicle release-এর সঙ্গে fusion state coupled করে।
+- authoritative synaptic result-এ CaV open fraction, calcium nanodomain, Synaptotagmin binding, SNARE readiness এবং fusion state প্রকাশিত হয়।
+
+### বৈজ্ঞানিক ভিত্তি
+Presynaptic CaV2-family channels action-potential depolarizationকে Ca2+ influx-এ রূপান্তর করে এবং active zone-এ vesicle release trigger করে। Synaptotagmin হলো fast Ca2+ sensor এবং SNARE machinery (syntaxin, SNAP-25, synaptobrevin/VAMP) membrane fusion-এর core apparatus। Ca2+–synaptotagmin activation SNARE-dependent fusion-এর দিকে transition ঘটায়। citeturn0search0turn0search1turn1search3
+
+### ডিজাইন সীমা
+- এটি নির্দিষ্ট CaV2.1 বনাম CaV2.2 isoform, auxiliary subunit, active-zone scaffold বা exact nanometer channel-vesicle geometry-এর পূর্ণ molecular model নয়।
+- Synaptotagmin-1/2-এর বহু C2-domain Ca2+ binding sites-কে একটি cooperative occupancy variable-এ aggregate করা হয়েছে।
+- SNARE zippering, Complexin, Munc13, Munc18 এবং NSF-এর পৃথক molecular states এখনো আলাদা করা হয়নি; readiness variable এই machinery-র aggregate state।
+- calcium nanodomain spatial diffusion PDE নয়; এটি localized concentration state-এর reduced-order kinetic representation।
+
+### Regression protection
+- depolarized বনাম resting voltage-এ CaV opening, Ca2+ influx এবং sensor activation সরাসরি পরীক্ষা করা হয়েছে।
+- integrated SynapticJunction test actual vesicle release এবং SNARE readiness depletion যাচাই করে।
+- reset path-এ নতুন presynaptic engine state পুনরায় baseline-এ নেওয়া হয়।
