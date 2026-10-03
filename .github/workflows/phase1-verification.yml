@@ -51,3 +51,6 @@ jobs:
 
       - name: Phase 31-33 thalamocortical state memory verification
         run: bunx tsx src/biophysics/tests/phase31To33Verification.ts
+
+      - name: Phase 34-36 mitochondrial quality and synaptic memory verification
+        run: bunx tsx src/biophysics/tests/phase34To36Verification.ts
