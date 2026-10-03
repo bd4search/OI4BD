@@ -19,6 +19,7 @@
 
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
 import { BiologicalMemorySubstrateEngine, type MemorySubstrateState } from './BiologicalMemorySubstrateEngine';
+import { HippocampalCorticalIntegrationEngine, type HippocampalCorticalState } from './HippocampalCorticalIntegrationEngine';
 
 export interface HippocampusState {
   timeMs: number;
@@ -57,6 +58,7 @@ export class HippocampusCircuit {
   // ব্রেন ওয়েভ অসিলেটর (থিটা-গামা সমন্বয়)
   private oscillator: NeuralOscillator;
   private memorySubstrate: BiologicalMemorySubstrateEngine;
+  private hippocampalCorticalIntegration: HippocampalCorticalIntegrationEngine;
 
   constructor() {
     this.ecActivity = new Array(this.vectorSize).fill(0);
@@ -72,6 +74,7 @@ export class HippocampusCircuit {
 
     this.oscillator = new NeuralOscillator();
     this.memorySubstrate = new BiologicalMemorySubstrateEngine();
+    this.hippocampalCorticalIntegration = new HippocampalCorticalIntegrationEngine();
   }
 
   /**
