@@ -30,6 +30,9 @@ import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
 import { DendriticComputationEngine, type DendriticComputationState } from './DendriticComputationEngine';
 import { AxonInitialSegmentEngine, type AxonInitialSegmentResult } from './AxonInitialSegmentEngine';
 import { NeuronSubtypeEngine, type NeuronSubtype, type NeuronSubtypeProfile } from './NeuronSubtypeEngine';
+import { Oligodendrocyte, type OligodendrocyteState } from './Oligodendrocyte';
+import { GlialMetabolicInteractionEngine, type GlialMetabolicState } from './GlialMetabolicInteractionEngine';
+import { ComplementSynapseSurveillance, type ComplementSynapseState } from './ComplementSynapseSurveillance';
 
 export interface SynapticConnection {
   id: string;
@@ -60,6 +63,9 @@ export interface CircuitState {
   dendriticComputations: Record<string, DendriticComputationState>;
   axonInitialSegments: Record<string, AxonInitialSegmentResult>;
   neuronSubtypes: Record<string, NeuronSubtypeProfile>;
+  oligodendrocytes: Record<string, OligodendrocyteState>;
+  glialMetabolism: GlialMetabolicState;
+  complementSurveillance: Record<string, ComplementSynapseState>;
 }
 
 export class NeuralCircuit {
@@ -68,6 +74,9 @@ export class NeuralCircuit {
   private dendriticComputations: Map<string, DendriticComputationEngine> = new Map();
   private axonInitialSegments: Map<string, AxonInitialSegmentEngine> = new Map();
   private neuronSubtypes: Map<string, NeuronSubtypeEngine> = new Map();
+  private oligodendrocytes: Map<string, Oligodendrocyte> = new Map();
+  private glialMetabolism = new GlialMetabolicInteractionEngine();
+  private complementSurveillance = new ComplementSynapseSurveillance();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -100,6 +109,7 @@ export class NeuralCircuit {
       baseThresholdMv: new NeuronSubtypeEngine(resolvedSubtype).getThresholdMv(),
     }));
     this.neuronSubtypes.set(id, new NeuronSubtypeEngine(resolvedSubtype));
+    this.oligodendrocytes.set(id, new Oligodendrocyte());
     this.previousVoltages.set(id, -65.0);
     return neuron;
   }
@@ -262,6 +272,8 @@ export class NeuralCircuit {
     const dendriticComputations: Record<string, DendriticComputationState> = {};
     const axonInitialSegments: Record<string, AxonInitialSegmentResult> = {};
     const neuronSubtypes: Record<string, NeuronSubtypeProfile> = {};
+    const oligodendrocytes: Record<string, OligodendrocyteState> = {};
+    const complementSurveillance: Record<string, ComplementSynapseState> = {};
     let totalSpikesThisStep = 0;
 
     this.neurons.forEach((neuron, id) => {
@@ -278,6 +290,7 @@ export class NeuralCircuit {
       ]);
       if (dendriticComputation) dendriticComputations[id] = dendriticComputation;
       if (subtypeEngine) neuronSubtypes[id] = subtypeEngine.getProfile();
+      const oligodendrocyte = this.oligodendrocytes.get(id);
       const dendriticNonlinearity = dendriticComputation?.nonlinearOutput ?? 0;
       const dendriticGain = subtypeEngine?.getDendriticGain(1) ?? 1;
       const effectiveInj = totalInj + dendriticNonlinearity * dendriticGain * 0.5;
@@ -294,6 +307,8 @@ export class NeuralCircuit {
       const aisState = ais?.step(vm, dt, subtypeEngine?.getAxonalGain(excitabilityGain) ?? excitabilityGain);
       if (aisState) axonInitialSegments[id] = aisState;
       const apInitiated = aisState?.actionPotential ?? (vmBefore <= -15.0 && vm > 0);
+      const oligoState = oligodendrocyte?.step(dt, apInitiated ? 1 : 0, neuron.getMitochondria().getState().atpPercentage / 100);
+      if (oligoState) oligodendrocytes[id] = oligoState;
       if (apInitiated) {
         totalSpikesThisStep++;
         this.connections.forEach((conn) => {
@@ -318,7 +333,17 @@ export class NeuralCircuit {
     this.neurons.forEach((neuron) => {
       this.astrocyte.shuttleLactateToNeuron(neuron.getMitochondria(), dt);
     });
+    const astroState = this.astrocyte.getState();
+    this.connections.forEach((conn) => {
+      const record = this.microglia.getTrackedSynapses().find((r) => r.id === conn.id);
+      const age = record ? this.timeMs - record.lastActiveTimeMs : 0;
+      const protection = conn.pnn?.isProtectedFromPruning() ? 1 : 0;
+      complementSurveillance[conn.id] = this.complementSurveillance.update(conn.id, record?.totalTransmissions ? Math.min(1, record.totalTransmissions / 10) : 0, age, protection);
+    });
     this.microglia.step(this.timeMs, dt);
+    const avgAtp = this.neurons.size ? Array.from(this.neurons.values()).reduce((sum,n)=>sum+n.getMitochondria().getState().atpPercentage,0)/this.neurons.size : 100;
+    const avgOligo = Object.values(oligodendrocytes).length ? Object.values(oligodendrocytes).reduce((sum,o)=>sum+o.axonalAtpSupport,0)/Object.values(oligodendrocytes).length : 0;
+    const glialMetabolism = this.glialMetabolism.step({dtMs:dt,spikeRateHz:totalSpikesThisStep/Math.max(dt/1000,0.001),atpPercentage:avgAtp,astrocyteLactateSupport:astroState.totalLactateDelivered>0?1:0,oligodendrocyteSupport:avgOligo,glutamateMm:astroState.totalGlutamateAbsorbed,extracellularKMm:astroState.extracellularKMm});
     const csfState = this.csf.step(0, dt);
 
     // ৬. গ্লিম্ফ্যাটিক বর্জ্য সঞ্চয় ও নিষ্কাশন (মেটাবলিক ক্লোজড-লুপ)
@@ -354,6 +379,9 @@ export class NeuralCircuit {
       dendriticComputations,
       axonInitialSegments,
       neuronSubtypes,
+      oligodendrocytes,
+      glialMetabolism,
+      complementSurveillance,
     };
   }
 
@@ -405,6 +433,10 @@ export class NeuralCircuit {
     return this.oscillator;
   }
 
+  public getOligodendrocyte(id: string): Oligodendrocyte | undefined { return this.oligodendrocytes.get(id); }
+  public getGlialMetabolism(): GlialMetabolicInteractionEngine { return this.glialMetabolism; }
+  public getComplementSurveillance(): ComplementSynapseSurveillance { return this.complementSurveillance; }
+
   public reset(): void {
     this.timeMs = 0;
     this.neurons.forEach((n) => n.reset());
@@ -412,6 +444,9 @@ export class NeuralCircuit {
     this.dendriticComputations.forEach((d) => d.reset());
     this.axonInitialSegments.forEach((a) => a.reset());
     this.neuronSubtypes.forEach((s) => s.reset());
+    this.oligodendrocytes.forEach((o) => o.reset());
+    this.glialMetabolism.reset();
+    this.complementSurveillance.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
