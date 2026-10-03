@@ -985,3 +985,37 @@ Cerebellar computation is strongly associated with predictive control and error-
 - Failure risk: treating the cerebellum as a standalone memory database. Root cause: motor adaptation requires persistent state. Design lesson: adaptation is kept as bounded cellular/population state within the engine; no external persistence is introduced.
 - Failure risk: allowing motor integration to bypass biological dynamics. Root cause: a system-level command can look like an artificial controller. Design lesson: Phase 39 only combines upstream biological states; neuron/axon dynamics remain authoritative execution substrates.
 - Regression protection: direct phase verification plus integrated NeuralCircuit checks and the full historical CI suite.
+
+
+## Phase 40–42 — Visual, auditory and somatosensory processing
+
+### Dependency map
+- Phase 40: visual peripheral drive → retinal ganglion population → LGN parallel streams → V1 feature state, with optional cortical feedback.
+- Phase 41: cochlear drive → auditory nerve → cochlear nucleus/superior olive → inferior colliculus → MGB → auditory cortex.
+- Phase 42: peripheral touch/proprioception/temperature → dorsal-column/gracile-cuneate pathway → VPL → S1 feature state.
+- All three engines are reduced-order sensory population layers. NeuralCircuit remains the authoritative synaptic/connectivity owner and ThalamocorticalRelayEngine remains the generic thalamocortical gating owner.
+
+### Scientific basis
+Visual processing includes retinal ganglion output to LGN and parallel magnocellular/parvocellular/koniocellular streams, followed by V1 feature extraction; contemporary work also emphasizes recurrent/top-down influences rather than a purely feedforward chain (PMID 33832683; PMID 42127645; PMID 32112444).
+The ascending auditory pathway includes cochlea, cochlear nuclei, superior olivary/inferior colliculus processing, MGB and auditory cortex, with spectral, temporal and spatial information progressively integrated (PMID 25726260; PMID 22728130).
+Somatosensory information is organized by modality and somatotopy in dorsal-column nuclei and relayed toward thalamic/cortical targets; these nuclei also participate in sensorimotor integration (PMID 32374027).
+
+### Implementation boundaries
+- VisualSensoryProcessingEngine does not simulate individual rods/cones, retinal microcircuits, LGN laminae or cortical orientation columns at cellular resolution.
+- AuditorySensoryProcessingEngine does not simulate individual hair-cell mechanics, auditory nerve fibers or full brainstem nuclei.
+- SomatosensoryProcessingEngine does not simulate every receptor class, spinal interneuron or full cortical homunculus.
+- Sensory engines do not create external persistence, duplicate neurotransmitter stores, or replace the existing thalamocortical relay.
+- The current NeuralCircuit integration uses bounded synthetic baseline sensory drives so the engines participate in the live circuit even when no dedicated peripheral sensor object exists yet; future peripheral input APIs can replace those inputs without changing sensory-engine ownership.
+
+### Verification and regression protection
+- Phase 40 verifies contrast/luminance/motion/detail changes propagate through LGN/V1 state and reset.
+- Phase 41 verifies sound intensity propagates through auditory nerve/MGB/cortex state and reset.
+- Phase 42 verifies touch/proprioception propagate through dorsal-column/S1 state and reset.
+- Integrated NeuralCircuit checks all three sensory states and reset.
+- All previous phase verification suites remain mandatory.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: treating a sensory pathway engine as a second synaptic graph. Root cause: anatomical pathway names can encourage hidden connectivity ownership. Design lesson: each engine stores population-level transformation state only.
+- Failure risk: bypassing the existing thalamocortical controller. Root cause: visual/auditory/somatosensory pathways each contain a thalamic relay. Design lesson: modality-specific relay state is exposed separately while generic gating remains owned by ThalamocorticalRelayEngine.
+- Failure risk: claiming full peripheral organ reconstruction. Root cause: pathway-level variables can look more complete than they are. Design lesson: implementation boundaries explicitly distinguish reduced-order pathway dynamics from cellular receptor/hair-cell/retinal reconstructions.
+- Regression protection: direct Phase 40–42 verification, integrated circuit exposure/reset checks, and the historical CI suite.
