@@ -48,7 +48,7 @@ export class BrainStateControlEngine {
     const signalToNoiseGain = 0.8 + 0.7 * ne + 0.25 * serotonin;
     const consolidationDrive = clamp(0.65 * sleep + 0.2 * theta + 0.15 * serotonin);
 
-    const state: BrainStateControlState =
+    const state: BrainStateControlState['state'] =
       sleep > 0.65 ? 'sleep' :
       arousal > 0.72 ? 'aroused' :
       exploration > 0.62 ? 'exploratory' : 'focused';
