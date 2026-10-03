@@ -25,6 +25,8 @@ export interface PoolState {
   totalVesicles: number;
   depletionRatio: number; // 0 (পূর্ণ) থেকে 1 (সম্পূর্ণ নিঃশেষ)
   lastReleasedVesicles: number;
+  recycledVesicles: number;
+  reserveMobilizedVesicles: number;
 }
 
 export class NeurotransmitterPool {
@@ -69,7 +71,7 @@ export class NeurotransmitterPool {
   }
 
   /**
-   * সময় অতিবাহিত হওয়ার সাথে সাথে ভেসিকল রিসাইক্লিং ও RRP পুনঃপূরণ (এটিপি-নির্ভর)
+   * সময় অতিবাহিত হওয়ার সাথে সাথে reserve pool থেকে RRP পুনঃপূরণ (এটিপি-নির্ভর)
    * @param dtMs সময় ব্যবধান (ms)
    * @param atpMultiplier এটিপি অনুপাত (0.1 থেকে 1.0)
    */
