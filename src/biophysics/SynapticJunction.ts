@@ -47,6 +47,7 @@ import {
   HomeostaticSynapticScalingEngine,
   type HomeostaticSynapticScalingResult,
 } from './HomeostaticSynapticScalingEngine';
+import { SynapticStateMemoryEngine, type SynapticStateMemoryState } from './SynapticStateMemoryEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -271,7 +272,7 @@ export class SynapticJunction {
       baselineWeight: 1,
       proteinSynthesisFraction: synapticPlasticity.proteinSynthesisFraction,
       pnnStability: structuralStability,
-      recentActivity: Math.min(1, Math.abs(receptorFraction) + (releasedMolecules > 0 ? 0.4 : 0)),
+      recentActivity: Math.min(1, Math.abs(this.receptorFraction) + (releasedMolecules > 0 ? 0.4 : 0)),
     });
 
     const effectiveSynapticGain =
