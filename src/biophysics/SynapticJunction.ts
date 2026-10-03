@@ -1,17 +1,11 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * 
- * Module 4: SynapticJunction — ২০ ন্যানোমিটার কেমিক্যাল সিন্যাপ্স ও Ca²⁺ গেটিং
- * 
- * প্রি-সিন্যাপ্টিক অ্যাক্সন টার্মিনালকে পোস্ট-সিন্যাপ্টিক ডেনড্রাইটিক স্পাইনের সাথে যুক্ত করে।
- * মেকানিজম:
- *   ১. অ্যাকশন পটেনশিয়াল শীর্ষে পৌঁছালে Caᵥ চ্যানেল উন্মুক্ত হয়ে Ca²⁺ ইনফ্লাক্স ঘটায়।
- *   ২. সিন্যাপটোট্যাগমিনে ৪টি Ca²⁺ আয়ন যুক্ত হয়ে ভেসিকল ফিউশন ট্রিগার করে।
- *   ৩. ২০nm সিন্যাপ্টিক ক্লেফটে গ্লুটামেট বা GABA ক্ষরিত হয়।
- *   ৪. পোস্ট-সিন্যাপ্টিক AMPA রিসেপ্টরে বাইন্ড করে EPSP (ডিপোলারাইজেশন)
- *      অথবা GABA-A রিসেপ্টরে বাইন্ড করে IPSP (হাইপারপোলারাইজেশন) উৎপন্ন করে।
- *   ৫. রিয়াপটেক ট্রান্সপোর্টার ১-২ মিলিসেকেন্ডের মধ্যে ক্লেফট ক্লিয়ার করে।
+ *
+ * Phase 12–14: closed-loop chemical synapse.
+ *
+ * Phase 9–11 engines remain authoritative for their own physical domains;
+ * Phase 12 adds one authoritative integrated release decision.
  */
 
 import { CellMembrane } from './CellMembrane';
@@ -28,20 +22,34 @@ import {
   VesicleDockingPrimingEngine,
   type VesicleDockingPrimingResult,
 } from './VesicleDockingPrimingEngine';
+import {
+  PresynapticReleaseMachineryEngine,
+  type PresynapticReleaseMachineryResult,
+} from './PresynapticReleaseMachineryEngine';
+import {
+  PostsynapticReceptorEngine,
+  type PostsynapticReceptorResult,
+  type PostsynapticReceptorType,
+} from './PostsynapticReceptorEngine';
+import {
+  NeurotransmitterLifecycleEngine,
+  type NeurotransmitterLifecycleResult,
+} from './NeurotransmitterLifecycleEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
 export interface SynapseConfig {
   type: NeurotransmitterType;
-  cleftWidthNm: number;          // প্রমিত: 20 nm
-  gCa_uS: number;                // Caᵥ কন্ডাকট্যান্স (μS) - প্রমিত: 15.0 μS
-  ECa_mV: number;                // Ca²⁺ রিভার্সাল বিভব (mV) - প্রমিত: +120.0 mV
-  gReceptor_uS: number;          // পোস্ট-সিন্যাপ্টিক রিসেপ্টর কন্ডাকট্যান্স (AMPA: 0.18, GABA: 0.15 μS)
-  clearanceTimeConstantMs: number;// ক্লেফট ক্লিয়ারেন্স সময় (ms) - প্রমিত: 1.2 ms
+  receptorType: PostsynapticReceptorType;
+  cleftWidthNm: number;
+  gCa_uS: number;
+  ECa_mV: number;
+  gReceptor_uS: number;
 }
 
 export interface SynapseState {
   type: NeurotransmitterType;
+  receptorType: PostsynapticReceptorType;
   presynapticVoltageMv: number;
   calciumCurrentNa: number;
   intracellularCalciumMicroMolar: number;
@@ -55,45 +63,42 @@ export interface SynapseState {
   presynapticRelease: PresynapticCalciumReleaseResult;
   vesicleRecycling: SynapticVesicleRecyclingResult;
   vesicleDockingPriming: VesicleDockingPrimingResult;
+  releaseMachinery: PresynapticReleaseMachineryResult;
+  postsynapticReceptor: PostsynapticReceptorResult;
+  neurotransmitterLifecycle: NeurotransmitterLifecycleResult;
 }
 
 export class SynapticJunction {
-  private config: SynapseConfig;
-  private postsynapticSpine: CellMembrane;
-  private vesiclePool: NeurotransmitterPool;
-  private presynapticRelease: PresynapticCalciumReleaseEngine;
-  private vesicleRecycling: SynapticVesicleRecyclingEngine;
-  private vesicleDockingPriming: VesicleDockingPrimingEngine;
+  private readonly config: SynapseConfig;
+  private readonly postsynapticSpine: CellMembrane;
+  private readonly vesiclePool: NeurotransmitterPool;
+  private readonly presynapticRelease: PresynapticCalciumReleaseEngine;
+  private readonly vesicleRecycling: SynapticVesicleRecyclingEngine;
+  private readonly vesicleDockingPriming: VesicleDockingPrimingEngine;
+  private readonly releaseMachinery: PresynapticReleaseMachineryEngine;
+  private readonly postsynapticReceptor: PostsynapticReceptorEngine;
+  private readonly neurotransmitterLifecycle: NeurotransmitterLifecycleEngine;
 
-  // গতিশীল বায়োকেমিক্যাল স্টেট
-  private presynapticVoltage: number = -65.0;
-  private mCa: number = 0;              // Ca_v অ্যাক্টিভেশন গেট
-  private calciumCurrentNa: number = 0; // I_Ca (nA)
-  private calciumConcUm: number = 0.1;  // বেসলাইন 100 nM = 0.1 μM
-  private cleftTransmitterMm: number = 0;// ক্লেফটে ট্রান্সমিটার ঘনত্ব (mM)
-  private receptorFraction: number = 0; // রিসেপ্টর উন্মুক্ত অনুপাত s (0 থেকে 1)
-
-  // রিসেপ্টর রিভার্সাল বিভব
-  private readonly Erev_mV: number;
+  private presynapticVoltage = -65;
+  private calciumCurrentNa = 0;
+  private calciumConcUm = 0.1;
+  private receptorFraction = 0;
+  private lastReleasedMolecules = 0;
 
   constructor(
     type: NeurotransmitterType = 'Glutamate',
-    customConfig?: Partial<SynapseConfig>
+    customConfig?: Partial<SynapseConfig>,
   ) {
     this.config = {
       type,
-      cleftWidthNm: 20.0,
-      gCa_uS: 15.0,
-      ECa_mV: 120.0,
+      receptorType: type === 'Glutamate' ? 'AMPA' : 'GABA-A',
+      cleftWidthNm: 20,
+      gCa_uS: 15,
+      ECa_mV: 120,
       gReceptor_uS: type === 'Glutamate' ? 0.18 : 0.15,
-      clearanceTimeConstantMs: 1.2,
       ...customConfig,
     };
 
-    // AMPA: Na+/K+ মিক্সড রিভার্সাল 0 mV | GABA-A: Cl- রিভার্সাল -70 mV
-    this.Erev_mV = this.config.type === 'Glutamate' ? 0.0 : -70.0;
-
-    // পোস্ট-সিন্যাপ্টিক ডেনড্রাইটিক স্পাইন
     this.postsynapticSpine = new CellMembrane();
     this.vesiclePool = new NeurotransmitterPool();
     this.presynapticRelease = new PresynapticCalciumReleaseEngine({
@@ -102,112 +107,137 @@ export class SynapticJunction {
     });
     this.vesicleRecycling = new SynapticVesicleRecyclingEngine();
     this.vesicleDockingPriming = new VesicleDockingPrimingEngine();
+    this.releaseMachinery = new PresynapticReleaseMachineryEngine();
+    this.postsynapticReceptor = new PostsynapticReceptorEngine(
+      this.config.receptorType,
+      this.config.receptorType === 'AMPA' || this.config.receptorType === 'GABA-A'
+        ? { maxConductanceUs: this.config.gReceptor_uS }
+        : undefined,
+    );
+    this.neurotransmitterLifecycle = new NeurotransmitterLifecycleEngine(type);
   }
 
-  /**
-   * প্রি-সিন্যাপ্টিক ভোল্টেজ ও এটিপি অবস্থা সাপেক্ষে এক টাইম স্টেপ dt (ms) সিমুলেশন
-   * 
-   * @param presynapticVm অ্যাক্সন টার্মিনালের তাৎক্ষণিক ভোল্টেজ (mV)
-   * @param dt টাইম স্টেপ (ms)
-   * @param atpMultiplier এটিপি অনুপাত (0.1 থেকে 1.0)
-   */
-  public step(presynapticVm: number, dt: number, atpMultiplier: number = 1.0): SynapseState {
+  public step(
+    presynapticVm: number,
+    dt: number,
+    atpMultiplier = 1,
+  ): SynapseState {
+    if (!Number.isFinite(presynapticVm)) {
+      throw new Error('presynapticVm must be finite');
+    }
+    if (!Number.isFinite(dt) || dt < 0) {
+      throw new Error('dt must be finite and non-negative');
+    }
+    if (!Number.isFinite(atpMultiplier) || atpMultiplier < 0) {
+      throw new Error('atpMultiplier must be finite and non-negative');
+    }
+
     this.presynapticVoltage = presynapticVm;
 
-    // ১-৩. CaV activation → presynaptic Ca²⁺ nanodomain → Synaptotagmin/SNARE fusion gate
     const presynapticRelease = this.presynapticRelease.step(
       presynapticVm,
       dt,
       atpMultiplier,
     );
-    this.mCa = presynapticRelease.calciumChannelOpenFraction;
     this.calciumCurrentNa = presynapticRelease.calciumCurrentNa;
     this.calciumConcUm = presynapticRelease.calciumNanodomainMicroMolar;
-    const dockingPriming = this.vesicleDockingPriming.step(this.vesiclePool.getState().rrp, dt, atpMultiplier);
-    const fusionProbability = presynapticRelease.fusionProbability * dockingPriming.fusionCompetence;
 
-    // ৪. কোয়ান্টাল রিলিজ ও ক্লেফটে ট্রান্সমিটার ব্যাপন (mM)
+    const dockingPriming = this.vesicleDockingPriming.step(
+      this.vesiclePool.getState().rrp,
+      dt,
+      atpMultiplier,
+    );
+
+    const releaseMachinery = this.releaseMachinery.step({
+      calciumMicroMolar: this.calciumConcUm,
+      dockedFraction: dockingPriming.dockedFraction,
+      primedFraction: dockingPriming.primedFraction,
+      superPrimedFraction: dockingPriming.superPrimedFraction,
+      atpMultiplier,
+      dtMs: dt,
+      fusionRequested: presynapticRelease.fusionTriggered,
+    });
+
     let releasedMolecules = 0;
-    if (presynapticRelease.fusionTriggered) {
-      releasedMolecules = this.vesiclePool.triggerRelease(fusionProbability);
-      if (releasedMolecules > 0) {
-        const releasedVesicles = releasedMolecules / this.vesiclePool.getMoleculesPerVesicle();
-        this.presynapticRelease.registerFusion(Math.min(1, releasedVesicles / 30));
-        this.vesicleDockingPriming.registerFusion(releasedVesicles);
-      }
-    }
-    if (releasedMolecules > 0) {
-      this.vesicleRecycling.registerFusion(
-        releasedMolecules / this.vesiclePool.getMoleculesPerVesicle(),
+    if (releaseMachinery.fusionTriggered) {
+      releasedMolecules = this.vesiclePool.triggerRelease(
+        releaseMachinery.releaseProbability,
       );
+      this.lastReleasedMolecules = releasedMolecules;
+
+      if (releasedMolecules > 0) {
+        const releasedVesicles =
+          releasedMolecules / this.vesiclePool.getMoleculesPerVesicle();
+        const releasedFraction = Math.min(1, releasedVesicles / 30);
+        this.presynapticRelease.registerFusion(releasedFraction);
+        this.vesicleDockingPriming.registerFusion(releasedVesicles);
+        this.releaseMachinery.registerFusion(releasedFraction);
+        this.vesicleRecycling.registerFusion(releasedVesicles);
+      }
+    } else {
+      this.lastReleasedMolecules = 0;
     }
 
-    // ৫. ফিউশন → endocytosis → dynamin-like scission → uncoating → refilling।
     const vesicleRecycling = this.vesicleRecycling.step(dt, atpMultiplier);
     const recycledVesicles = this.vesicleRecycling.consumeReadyVesicles();
     this.vesiclePool.acceptRecycledVesicles(recycledVesicles);
     this.vesiclePool.mobilizeReserveToRrp(dt, atpMultiplier);
 
-    // ২০nm ক্লেফটে ট্রান্সমিটার ঘনত্ব বৃদ্ধি (যেমন প্রতি ভেসিকলে ~০.০৮ mM পিক)
-    const addedTransmitterMm = (releasedMolecules / 3000) * 0.08;
-    this.cleftTransmitterMm += addedTransmitterMm;
+    const neurotransmitterLifecycle = this.neurotransmitterLifecycle.step(
+      dt,
+      releasedMolecules,
+      atpMultiplier,
+    );
 
-    // ক্লেফট ক্লিয়ারেন্স (রিআপটেক ট্রান্সপোর্টার দ্বারা পুনঃশোষণ): τ_clear = 1.2 ms
-    const clearRate = this.cleftTransmitterMm / this.config.clearanceTimeConstantMs;
-    this.cleftTransmitterMm = Math.max(0, this.cleftTransmitterMm - clearRate * dt);
-
-    // ৫. পোস্ট-সিন্যাপ্টিক রিসেপ্টর বাইন্ডিং ও ওপেনিং ফ্র্যাকশন s
-    // ds/dt = α * [NT] * (1 - s) - β * s
-    // α = 5.0 mM^-1 ms^-1, β = 0.5 ms^-1
-    const alpha = 5.0;
-    const beta = 0.5;
-    const ds = (alpha * this.cleftTransmitterMm * (1.0 - this.receptorFraction) - beta * this.receptorFraction) * dt;
-    this.receptorFraction = Math.max(0, Math.min(1.0, this.receptorFraction + ds));
-
-    // ৬. পোস্ট-সিন্যাপ্টিক সিন্যাপ্টিক কারেন্ট:
-    // I_syn = g_receptor * s * (V_post - E_rev)
     const vPost = this.postsynapticSpine.getState().membranePotentialMv;
-    const iSyn = this.config.gReceptor_uS * this.receptorFraction * (vPost - this.Erev_mV);
+    const postsynapticReceptor = this.postsynapticReceptor.step(
+      neurotransmitterLifecycle.cleftConcentrationMm,
+      vPost,
+      dt,
+    );
+    this.receptorFraction = postsynapticReceptor.openingFraction;
 
-    // ৭. পোস্ট-সিন্যাপ্টিক নিউরনে কারেন্ট প্রয়োগ:
-    // মেমব্রেন ডিফারেনশিয়ালে ইনজেক্টেড কারেন্ট = -I_syn
-    this.postsynapticSpine.injectCurrent(-iSyn);
+    if (postsynapticReceptor.synapticCurrentNa !== 0) {
+      this.postsynapticSpine.injectCurrent(-postsynapticReceptor.synapticCurrentNa);
+    }
     this.postsynapticSpine.step(dt);
 
     return {
       type: this.config.type,
+      receptorType: this.config.receptorType,
       presynapticVoltageMv: this.presynapticVoltage,
       calciumCurrentNa: this.calciumCurrentNa,
       intracellularCalciumMicroMolar: this.calciumConcUm,
-      fusionProbability,
-      cleftTransmitterMm: this.cleftTransmitterMm,
+      fusionProbability: releaseMachinery.releaseProbability,
+      cleftTransmitterMm: neurotransmitterLifecycle.cleftConcentrationMm,
       receptorOpenFraction: this.receptorFraction,
-      synapticCurrentNa: iSyn,
+      synapticCurrentNa: postsynapticReceptor.synapticCurrentNa,
       postsynapticVoltageMv: this.postsynapticSpine.getState().membranePotentialMv,
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules,
-      presynapticRelease: this.presynapticRelease.getState(),
+      presynapticRelease,
       vesicleRecycling,
       vesicleDockingPriming: dockingPriming,
+      releaseMachinery,
+      postsynapticReceptor,
+      neurotransmitterLifecycle,
     };
   }
 
   public getState(): SynapseState {
-    const vPost = this.postsynapticSpine.getState().membranePotentialMv;
-    const iSyn = this.config.gReceptor_uS * this.receptorFraction * (vPost - this.Erev_mV);
-
     return {
       type: this.config.type,
+      receptorType: this.config.receptorType,
       presynapticVoltageMv: this.presynapticVoltage,
       calciumCurrentNa: this.calciumCurrentNa,
       intracellularCalciumMicroMolar: this.calciumConcUm,
-      fusionProbability: Math.pow(this.calciumConcUm / (this.calciumConcUm + 12.0), 4),
-      cleftTransmitterMm: this.cleftTransmitterMm,
+      fusionProbability: this.releaseMachinery.getState().releaseProbability,
+      cleftTransmitterMm: this.neurotransmitterLifecycle.getState().cleftConcentrationMm,
       receptorOpenFraction: this.receptorFraction,
-      synapticCurrentNa: iSyn,
-      postsynapticVoltageMv: vPost,
+      synapticCurrentNa: this.postsynapticReceptor.getState().synapticCurrentNa,
+      postsynapticVoltageMv: this.postsynapticSpine.getState().membranePotentialMv,
       vesiclePool: this.vesiclePool.getState(),
-      releasedMolecules: 0,
+      releasedMolecules: this.lastReleasedMolecules,
       presynapticRelease: this.presynapticRelease.getState(),
       vesicleRecycling: {
         ...this.vesicleRecycling.getState(),
@@ -219,40 +249,34 @@ export class SynapticJunction {
         refilledVesicles: 0,
       },
       vesicleDockingPriming: this.vesicleDockingPriming.getState(),
+      releaseMachinery: this.releaseMachinery.getState(),
+      postsynapticReceptor: this.postsynapticReceptor.getState(),
+      neurotransmitterLifecycle: this.neurotransmitterLifecycle.getState(),
     };
   }
 
-  public getPostsynapticSpine(): CellMembrane {
-    return this.postsynapticSpine;
-  }
-
-  public getVesiclePool(): NeurotransmitterPool {
-    return this.vesiclePool;
-  }
-
-  public getPresynapticReleaseEngine(): PresynapticCalciumReleaseEngine {
-    return this.presynapticRelease;
-  }
-
-  public getVesicleRecyclingEngine(): SynapticVesicleRecyclingEngine {
-    return this.vesicleRecycling;
-  }
-
-  public getVesicleDockingPrimingEngine(): VesicleDockingPrimingEngine {
-    return this.vesicleDockingPriming;
-  }
+  public getPostsynapticSpine(): CellMembrane { return this.postsynapticSpine; }
+  public getVesiclePool(): NeurotransmitterPool { return this.vesiclePool; }
+  public getPresynapticReleaseEngine(): PresynapticCalciumReleaseEngine { return this.presynapticRelease; }
+  public getVesicleRecyclingEngine(): SynapticVesicleRecyclingEngine { return this.vesicleRecycling; }
+  public getVesicleDockingPrimingEngine(): VesicleDockingPrimingEngine { return this.vesicleDockingPriming; }
+  public getReleaseMachineryEngine(): PresynapticReleaseMachineryEngine { return this.releaseMachinery; }
+  public getPostsynapticReceptorEngine(): PostsynapticReceptorEngine { return this.postsynapticReceptor; }
+  public getNeurotransmitterLifecycleEngine(): NeurotransmitterLifecycleEngine { return this.neurotransmitterLifecycle; }
 
   public reset(): void {
-    this.presynapticVoltage = -65.0;
-    this.mCa = 0;
+    this.presynapticVoltage = -65;
     this.calciumCurrentNa = 0;
     this.calciumConcUm = 0.1;
-    this.cleftTransmitterMm = 0;
     this.receptorFraction = 0;
+    this.lastReleasedMolecules = 0;
     this.vesiclePool.reset();
     this.presynapticRelease.reset();
     this.vesicleRecycling.reset();
     this.vesicleDockingPriming.reset();
+    this.releaseMachinery.reset();
+    this.postsynapticReceptor.reset();
+    this.neurotransmitterLifecycle.reset();
     this.postsynapticSpine.reset();
   }
 }

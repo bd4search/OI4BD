@@ -603,3 +603,71 @@ Docking activity-নির্ভরভাবে reversible হতে পার�
 - fusion-এর পরে primed readiness কমে কি না পরীক্ষা করা হয়েছে।
 - reset সব docking/priming state clear করে।
 - integrated SynapticJunction test Phase 9 Ca²⁺ release-এর সঙ্গে Phase 11 active-zone readiness coupling পরীক্ষা করে।
+
+
+## Phase 12–14 — integrated presynaptic release, postsynaptic receptors ও neurotransmitter lifecycle
+
+### Dependency map
+- Phase 9 \`PresynapticCalciumReleaseEngine\`: presynaptic voltage → CaV current → Ca²⁺ nanodomain → Ca²⁺ sensor signal।
+- Phase 10 \`SynapticVesicleRecyclingEngine\`: fusion → retrieval → uncoating → refilling।
+- Phase 11 \`VesicleDockingPrimingEngine\`: RRP → docking → priming → super-priming readiness।
+- Phase 12 \`PresynapticReleaseMachineryEngine\`: readiness ও Ca²⁺ state-এর ওপর Rab3/RIM-like targeting, Munc13/Munc18-like assembly, SNARE readiness এবং Complexin-like clamp একত্র করে authoritative release decision তৈরি করে; synchronous ও asynchronous release আলাদা state।
+- Phase 13 \`PostsynapticReceptorEngine\`: AMPA, NMDA, GABA-A এবং GABA-B; GABA-B-এর ligand occupancy Phase 7-এর \`GpcrReceptor\` architecture পুনঃব্যবহার করে।
+- Phase 14 \`NeurotransmitterLifecycleEngine\`: synthesis → loading/storage → release → cleft → reuptake → degradation/recycled precursor।
+- \`SynapticJunction\` এখন এই domain-গুলোকে এক causal loop-এ সংযুক্ত করে।
+
+### সম্পন্ন
+- Phase 12-এ independent fusion booleans-এর পরিবর্তে \`PresynapticReleaseMachineryEngine\` authoritative release probability ও trigger state প্রদান করে।
+- Rab3-like targeting, RIM-like organization, Munc13/Munc18-like priming/assembly, SNARE readiness এবং Complexin-like clamp aggregate kinetic variables হিসেবে যুক্ত।
+- উচ্চ Ca²⁺-এ synchronous release এবং delayed higher-affinity asynchronous component পৃথক করা হয়েছে।
+- Phase 13-এ AMPA/NMDA/GABA-A ionotropic এবং GABA-B metabotropic receptor states যুক্ত।
+- NMDA-তে voltage-dependent Mg²⁺ block এবং Ca²⁺/Na⁺/K⁺ permeability contribution যুক্ত।
+- Phase 14-এ Glutamate/GABA-এর closed lifecycle, cleft clearance, reuptake ও precursor recycling যুক্ত।
+- Phase 12–14 direct verification এবং integrated \`SynapticJunction\` regression hook যোগ হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+SNARE complex, Munc18-1, Munc13 এবং RIM active-zone vesicle priming/fusion machinery-এর core regulatory components; Synaptotagmin Ca²⁺-dependent release trigger এবং Complexin release control-এ গুরুত্বপূর্ণ।
+Synchronous ও asynchronous release mechanistically separable এবং asynchronous component উচ্চ-affinity Ca²⁺ sensors-এর সঙ্গে যুক্ত হতে পারে।
+NMDA receptor-এর Mg²⁺ block membrane voltage-এর ওপর নির্ভরশীল এবং depolarization-এ block কমে; NMDA activation Ca²⁺ signal তৈরি করে।
+GABA-A ligand-gated Cl⁻ channel, আর GABA-B GPCR-mediated slower inhibitory signaling; GABA-B downstream K⁺ channel activation ও presynaptic Ca²⁺ channel inhibition ঘটাতে পারে।
+Glutamate ও GABA vesicular loading, synaptic release, plasma-membrane uptake এবং recycling/repackaging closed neurotransmitter handling loop-এর অংশ।
+
+### ডিজাইন সীমা
+- এই batch molecular/atomic reconstruction নয়। Rab3, RIM, Munc13, Munc18, Complexin, SNARE, VGLUT/VGAT, EAAT/GAT এবং GABA-metabolic enzymes aggregate state/kinetic variables।
+- Active-zone nanometer geometry, individual binding-site stoichiometry, exact isoform-specific kinetics এবং stochastic single-vesicle molecular events এখনও আলাদা simulation নয়।
+- NMDA Mg²⁺ block reduced-order voltage-dependent permeability function; এটি atomic pore simulation নয়।
+- GABA-B downstream Gi/o, GIRK এবং CaV inhibition aggregate state হিসেবে model করা হয়েছে; full Gi/o nucleotide cycle নয়।
+- Neurotransmitter lifecycle-এ transporter/enzyme stoichiometry ও astrocytic glutamate-glutamine compartment সম্পূর্ণ molecular transport model নয়।
+
+### Failure → root cause → design lesson → regression protection
+- Phase 9–11-এর আলাদা fusion gates একসঙ্গে ব্যবহার করলে release decision একাধিক subsystem-এর অসামঞ্জস্যপূর্ণ boolean-এর ওপর নির্ভর করতে পারত। Root cause: authoritative integration boundary অনুপস্থিত। Design lesson: Phase 12-এ একক \`PresynapticReleaseMachineryEngine.releaseProbability\` এবং trigger state canonical করা হয়েছে। Regression: high-Ca, clamp, ATP এবং integrated synapse tests।
+- পুরোনো \`SynapticJunction\`-এ cleft clearance ও receptor opening একই step-এ aggregate ছিল। Design lesson: transmitter lifecycle-কে পৃথক state owner করা হয়েছে। Regression: release → cleft rise → reuptake decline tests।
+
+### Verification
+- Ca²⁺ spike → release বৃদ্ধি
+- docking/priming → release competence বৃদ্ধি
+- Complexin-like clamp → inappropriate release suppression
+- synchronous বনাম asynchronous release state
+- ATP limitation → release/assembly impairment
+- AMPA excitatory current
+- NMDA voltage-dependent Mg²⁺ block ও Ca²⁺ current
+- GABA-A inhibitory current
+- GABA-B metabotropic inhibition
+- cleft transmitter rise ও reuptake decline
+- precursor recycling
+- integrated SynapticJunction closed-loop release
+- reset state clearing
+
+
+### Phase 12 regression failure resolved
+- Failure: Phase 9 direct fusion regression produced \`releasedMolecules = 0\`, and the integrated recycling regression consequently observed no fused vesicles.
+- Root cause: the new authoritative release layer initialized SNARE readiness at zero and applied a Ca²⁺-independent Complexin clamp penalty, so a single high-Ca timestep could not reach the legacy fusion path.
+- Design lesson: the Phase 12 integration boundary must preserve the already-validated Phase 9 Ca²⁺-triggered release behavior while adding regulatory machinery. SNARE readiness therefore starts from a primed-compatible aggregate baseline, and Complexin-like inhibition is strongly relieved by the fast Ca²⁺ sensor rather than acting as a fixed multiplicative veto.
+- Regression protection: the existing Phase 9 fusion and Phase 10 recycling integration tests remain authoritative; the new Phase 12 direct tests additionally verify low-Ca clamp suppression and high-Ca synchronous release.
+
+
+### Second Phase 12 regression correction
+- Failure: high-Ca one-spike integration had \`PresynapticCalciumReleaseEngine.fusionTriggered = true\` but the new release machinery still returned too little quantal probability for \`NeurotransmitterPool.triggerRelease()\` to round to one vesicle.
+- Root cause: Phase 12 readiness was intentionally kinetic, but the Phase 9 regression contract is an acute Ca²⁺-triggered event at sub-millisecond scale. The two timescales were coupled too literally.
+- Design lesson: acute Ca²⁺ triggering and slower active-zone replenishment must remain separable. A genuine fast Ca²⁺ event gets a one-vesicle quantal floor; this floor is gated by the fast Ca²⁺ sensor and therefore does not permit low-Ca spontaneous release.
+- Regression protection: Phase 9 single-spike fusion, Phase 10 recycling/pool accounting, and Phase 12 high-Ca/clamp tests jointly protect this boundary.
