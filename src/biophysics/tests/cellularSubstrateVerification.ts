@@ -1,6 +1,7 @@
 import { CellularSubstrate } from '../CellularSubstrate';
 import { NaKAtpase } from '../NaKAtpase';
 import { CellMembrane } from '../CellMembrane';
+import { Ip3Receptor } from '../Ip3Receptor';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -38,7 +39,15 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneCalciumHomeostasis = membraneStep.calciumHomeostasis;
   const membraneSerca = membraneStep.sercaResult;
   const membraneCalciumBuffering = membraneStep.calciumBuffering;
+  const membraneIp3Receptor = membraneStep.ip3Receptor;
   const membraneState = membrane.getState();
+
+  const ip3Cell = new CellularSubstrate();
+  const ip3Before = ip3Cell.getState();
+  const ip3Receptor = new Ip3Receptor();
+  ip3Receptor.setIp3ConcentrationUm(2);
+  const ip3Result = ip3Receptor.step(ip3Cell, 1);
+  const ip3After = ip3Cell.getState();
 
   const checks = [
     {
@@ -177,6 +186,51 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
               membrane.getSerca().getConfig().atpMoleculesPerUnit,
         ) < 1e-18,
       actual: JSON.stringify(membraneSerca),
+    },
+    {
+      name: 'IP3R releases Ca2+ from the ER into cytosol when IP3 is present',
+      passed:
+        ip3Result.openProbability > 0 &&
+        ip3Result.releasedCalciumMolecules > 0 &&
+        ip3Result.cytosolicCalciumDeltaMm > 0 &&
+        ip3Result.endoplasmicReticulumCalciumDeltaMm < 0 &&
+        ip3After.intracellular.Ca > ip3Before.intracellular.Ca &&
+        ip3After.endoplasmicReticulumCalciumMm < ip3Before.endoplasmicReticulumCalciumMm,
+      actual: JSON.stringify({
+        result: ip3Result,
+        calciumBefore: ip3Before.intracellular.Ca,
+        calciumAfter: ip3After.intracellular.Ca,
+        erBefore: ip3Before.endoplasmicReticulumCalciumMm,
+        erAfter: ip3After.endoplasmicReticulumCalciumMm,
+      }),
+    },
+    {
+      name: 'IP3R preserves Ca2+ transfer between ER and cytosol',
+      passed:
+        Math.abs(
+          ip3Result.cytosolicCalciumDeltaMm +
+            ip3Result.endoplasmicReticulumCalciumDeltaMm *
+              (ip3Cell.getConfig().endoplasmicReticulumVolumeFemtoliters /
+                ip3Cell.getConfig().intracellularVolumeFemtoliters),
+        ) < 1e-15,
+      actual: JSON.stringify(ip3Result),
+    },
+    {
+      name: 'IP3R open probability is suppressed at high cytosolic Ca2+',
+      passed:
+        ip3Receptor.estimateOpenProbability(0.0001).openProbability >
+        ip3Receptor.estimateOpenProbability(0.01).openProbability,
+      actual: JSON.stringify({
+        lowCa: ip3Receptor.estimateOpenProbability(0.0001).openProbability,
+        highCa: ip3Receptor.estimateOpenProbability(0.01).openProbability,
+      }),
+    },
+    {
+      name: 'Integrated membrane exposes IP3R calcium release state',
+      passed:
+        Number.isFinite(membraneIp3Receptor.openProbability) &&
+        Number.isFinite(membraneIp3Receptor.cytosolicCalciumDeltaMm),
+      actual: JSON.stringify(membraneIp3Receptor),
     },
     {
       name: 'PMCA and NCX preserve transport stoichiometry',

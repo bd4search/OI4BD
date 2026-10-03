@@ -24,6 +24,7 @@ import { CalciumChlorideChannels } from './CalciumChlorideChannels';
 import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostasis';
 import { Serca, type SercaResult } from './Serca';
 import { CalciumBuffering, type CalciumBufferingResult } from './CalciumBuffering';
+import { Ip3Receptor, type Ip3ReceptorResult } from './Ip3Receptor';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -47,6 +48,7 @@ export interface MembraneStepResult {
   calciumHomeostasis: CalciumHomeostasisResult;
   sercaResult: SercaResult;
   calciumBuffering: CalciumBufferingResult;
+  ip3Receptor: Ip3ReceptorResult;
 }
 
 export interface MembraneState {
@@ -116,6 +118,8 @@ export class CellMembrane {
   private lastSercaResult: SercaResult;
   private calciumBuffering: CalciumBuffering;
   private lastCalciumBufferingResult: CalciumBufferingResult;
+  private ip3Receptor: Ip3Receptor;
+  private lastIp3ReceptorResult: Ip3ReceptorResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -160,6 +164,8 @@ export class CellMembrane {
     this.lastSercaResult = this.createEmptySercaResult();
     this.calciumBuffering = new CalciumBuffering();
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
+    this.ip3Receptor = new Ip3Receptor();
+    this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
   }
 
   /**
@@ -239,6 +245,7 @@ export class CellMembrane {
         calciumHomeostasis: this.lastCalciumHomeostasisResult,
         sercaResult: this.lastSercaResult,
         calciumBuffering: this.lastCalciumBufferingResult,
+        ip3Receptor: this.lastIp3ReceptorResult,
       };
     }
 
@@ -286,6 +293,7 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
       this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
       this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
@@ -313,6 +321,7 @@ export class CellMembrane {
       calciumHomeostasis: this.lastCalciumHomeostasisResult,
       sercaResult: this.lastSercaResult,
       calciumBuffering: this.lastCalciumBufferingResult,
+      ip3Receptor: this.lastIp3ReceptorResult,
     };
   }
 
@@ -388,6 +397,8 @@ export class CellMembrane {
     this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
     this.lastSercaResult = this.createEmptySercaResult();
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
+    this.ip3Receptor.reset();
+    this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -431,6 +442,14 @@ export class CellMembrane {
     return this.serca;
   }
 
+  public getIp3Receptor(): Ip3Receptor {
+    return this.ip3Receptor;
+  }
+
+  public getLastIp3ReceptorResult(): Ip3ReceptorResult {
+    return { ...this.lastIp3ReceptorResult };
+  }
+
   public getLastSercaResult(): SercaResult {
     return { ...this.lastSercaResult };
   }
@@ -453,6 +472,22 @@ export class CellMembrane {
       freeCalciumDeltaMm: 0,
       bufferOccupancyFraction: 0,
       bufferPowerKappa: 0,
+    };
+  }
+
+  private createEmptyIp3ReceptorResult(): Ip3ReceptorResult {
+    return {
+      ip3ConcentrationUm: 0,
+      cytosolicCalciumMm: 0,
+      endoplasmicReticulumCalciumMm: 0,
+      ip3ActivationFraction: 0,
+      calciumActivationFraction: 0,
+      calciumInhibitionFraction: 1,
+      openProbability: 0,
+      requestedReleaseMolecules: 0,
+      releasedCalciumMolecules: 0,
+      cytosolicCalciumDeltaMm: 0,
+      endoplasmicReticulumCalciumDeltaMm: 0,
     };
   }
 
