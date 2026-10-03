@@ -524,7 +524,7 @@ export class NeuralCircuit {
     const motorSystem = this.motorSystem.step({
       dtMs: dt,
       corticalMotorDrive: microcircuitState.excitatoryDrive,
-      thalamicRelay: thalamocortical.thalamicDisinhibition ?? thalamocortical.tonicTransmission,
+      thalamicRelay: thalamocortical.tonicTransmission,
       basalGanglia,
       cerebellum: cerebellarMotor,
       arousalGain: brainStateControl.arousal,
