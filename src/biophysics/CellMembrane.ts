@@ -18,6 +18,7 @@ import { IonGates, type GateState } from './IonGates';
 import { Mitochondria, type MitochondriaState } from './Mitochondria';
 import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './constants';
 import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
+import { CellularSubstrate } from './CellularSubstrate';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -92,6 +93,8 @@ export class CellMembrane {
   // আয়ন চ্যানেল ও এনার্জি সাব-সিস্টেম
   private ionGates: IonGates;
   private mitochondria: Mitochondria;
+  /** Chemical state shared with the membrane dynamics. */
+  private cellularSubstrate: CellularSubstrate;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -111,6 +114,16 @@ export class CellMembrane {
     };
 
     this.Vm = this.Vrest_mV;
+    this.cellularSubstrate = new CellularSubstrate({
+      temperatureKelvin: this.config.environment.temperatureKelvin,
+      membraneAreaUm2: this.config.surfaceAreaUm2,
+      restingPotentialMv: this.Vrest_mV,
+      capacitanceNanoFarads: this.Cm_nF,
+    });
+    for (const ion of ['K', 'Na', 'Cl', 'Ca'] as const) {
+      this.cellularSubstrate.setIonConcentration('intracellular', ion, this.config.environment[ion].intracellular);
+      this.cellularSubstrate.setIonConcentration('extracellular', ion, this.config.environment[ion].extracellular);
+    }
     this.ionGates = new IonGates(
       { ENa: this.eNa, gNa: 120.0, EK: this.eK, gK: 36.0 },
       this.Vm
@@ -137,7 +150,25 @@ export class CellMembrane {
    * তাৎক্ষণিক ভোল্টেজ পরিবর্তন dV/dt (mV/ms) গণনা:
    * dV/dt = (I_inj - I_leak - I_Na - I_K) / C_m
    */
+  private syncDynamicReversalPotentials(): void {
+    const state = this.cellularSubstrate.getState();
+    const env = this.config.environment;
+    const ion = (key: 'K' | 'Na' | 'Cl' | 'Ca') => ({
+      name: key,
+      intracellular: state.intracellular[key],
+      extracellular: state.extracellular[key],
+      valence: env[key].valence,
+    });
+
+    this.eNa = calculateNernstPotential(ion('Na'), env.temperatureKelvin);
+    this.eK = calculateNernstPotential(ion('K'), env.temperatureKelvin);
+    this.eCl = calculateNernstPotential(ion('Cl'), env.temperatureKelvin);
+    this.eCa = calculateNernstPotential(ion('Ca'), env.temperatureKelvin);
+    this.ionGates.setReversalPotentials(this.eNa, this.eK);
+  }
+
   public calculateDerivative(v: number, injCurrent: number = this.injectedCurrentNanoAmps): number {
+    this.syncDynamicReversalPotentials();
     const leak = this.calculateLeakCurrent(v);
 
     let iNa = 0;
@@ -189,10 +220,17 @@ export class CellMembrane {
         this.ionGates.step(this.Vm, subDt, kineticFactor);
       }
 
-      // ৪. মাইটোকনড্রিয়াল এটিপি খরচ ও রিজেনারেশন
+      // ৪. একই electrical currents-কে বাস্তব ionic concentration change-এ রূপান্তর।
       const currentNa = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
       const currentK = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
+      this.cellularSubstrate.applyCurrentFlux('Na', currentNa, subDt, 1);
+      this.cellularSubstrate.applyCurrentFlux('K', currentK, subDt, 1);
+
+      // বর্তমান legacy metabolic model এখনও রাখা হয়েছে; পরের ধাপে এটিকে
+      // substrate ATP/pump engine-এর সঙ্গে একীভূত করা হবে।
       this.mitochondria.step(currentNa, currentK, subDt);
+      this.cellularSubstrate.step(subDt);
+      this.cellularSubstrate.setMembranePotential(this.Vm);
 
       this.timeMs += subDt;
     }
@@ -277,6 +315,12 @@ export class CellMembrane {
     }
     this.ionGates.reset(this.Vm);
     this.mitochondria.reset();
+    this.cellularSubstrate.reset();
+    this.cellularSubstrate.setMembranePotential(this.Vm);
+  }
+
+  public getCellularSubstrate(): CellularSubstrate {
+    return this.cellularSubstrate;
   }
 
   public getIonGates(): IonGates {
