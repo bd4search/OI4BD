@@ -48,6 +48,7 @@ export interface CellularSubstrateState {
   ip3ConcentrationUm: number;
   dagConcentrationUm: number;
   pkcPhosphorylatedSubstrateSites: number;
+  gqActiveFraction: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -69,6 +70,7 @@ export class CellularSubstrate {
   private ip3ConcentrationUm: number;
   private dagConcentrationUm: number;
   private pkcPhosphorylatedSubstrateSites = 0;
+  private gqActiveFraction = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -138,6 +140,7 @@ export class CellularSubstrate {
       ip3ConcentrationUm: this.ip3ConcentrationUm,
       dagConcentrationUm: this.dagConcentrationUm,
       pkcPhosphorylatedSubstrateSites: this.pkcPhosphorylatedSubstrateSites,
+      gqActiveFraction: this.gqActiveFraction,
     };
   }
 
@@ -363,6 +366,17 @@ export class CellularSubstrate {
     this.dagConcentrationUm = valueUm;
   }
 
+  public setGqActiveFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('Gq active fraction must be between 0 and 1');
+    }
+    this.gqActiveFraction = value;
+  }
+
+  public getGqActiveFraction(): number {
+    return this.gqActiveFraction;
+  }
+
   public recordProteinKinaseCPhosphorylation(events: number): number {
     if (!Number.isFinite(events) || events < 0) {
       throw new Error('PKC phosphorylation events must be finite and non-negative');
@@ -472,5 +486,6 @@ export class CellularSubstrate {
     this.ip3ConcentrationUm = Math.max(0, this.config.initialIp3ConcentrationUm);
     this.dagConcentrationUm = Math.max(0, this.config.initialDagConcentrationUm);
     this.pkcPhosphorylatedSubstrateSites = 0;
+    this.gqActiveFraction = 0;
   }
 }

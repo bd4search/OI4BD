@@ -420,3 +420,33 @@ Ser/Thr phosphorylation এবং dephosphorylation neuronal signaling ও synap
 - Direct phosphatase test প্রথমে substrate pool-এ 100 phosphorylated sites preload করে এবং একই cell-এর ATP ledger অপরিবর্তিত থাকে কি না যাচাই করে।
 - Reversible-cycle test kinase দিয়ে phosphorylation বাড়ানোর পর phosphatase দিয়ে state কমে কি না যাচাই করে।
 - Integrated test-এ Ca2+/DAG শূন্য করে PKC causal contribution isolate করা হয়েছে এবং phosphatase activity signal সর্বোচ্চ রাখা হয়েছে।
+
+
+---
+
+## Phase 6 — GPCR → Gαq nucleotide cycle → PLC coupling
+
+### সম্পন্ন
+- `src/biophysics/GqProtein.ts` যোগ হয়েছে।
+- GPCR activation signal-কে aggregate Gαq GDP/GTP switch হিসেবে model করা হয়েছে।
+- receptor activation GDP release/GTP loading-এর দিকে active Gαq fraction বাড়ায়; active Gαq intrinsic/GAP-like GTP hydrolysis-এর মাধ্যমে inactive GDP-bound state-এ ফিরে আসে।
+- `CellularSubstrate.gqActiveFraction` authoritative cellular signaling state হিসেবে রাখা হয়েছে।
+- `CellMembrane.step()`-এ causal order এখন:
+  GPCR/Gq activation → Gαq GTP-bound state → PLC activation → PIP2 → IP3/DAG → IP3R/PKC downstream signaling।
+- Phase 3-এর direct PLC control compatibility বজায় রাখতে `setPhospholipaseCActivation()` manual override হিসেবে রাখা হয়েছে; নতুন canonical Phase 6 path-এর জন্য `setGqReceptorActivation()` ব্যবহার করা হয়।
+- Verification-এ Gq activation, GTP loading/hydrolysis, authoritative substrate state এবং integrated Gq→PLC coupling পরীক্ষা যুক্ত হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+GPCR activation heterotrimeric G protein-এর nucleotide exchange ঘটায়; GDP-bound Gα receptor-mediated activation-এর পরে GTP-bound active state-এ যায়, downstream effector-কে নিয়ন্ত্রণ করে, এবং GTP hydrolysis signaling terminate করে। Gαq/11 PLCβ-কে সক্রিয় করে, যা PIP2 থেকে IP3 ও DAG তৈরি করে। citeturn2view0turn0search0turn0search11
+
+### ডিজাইন সীমা
+- এটি নির্দিষ্ট human GPCR, Gαq/11 isoform, Gβγ stoichiometry বা receptor structural conformational state-এর পূর্ণ molecular reconstruction নয়।
+- GDP/GTP nucleotide pool-কে পৃথক molecule-count ledger হিসেবে model করা হয়নি; bounded active fraction-টি nucleotide-state occupancy-র aggregate representation।
+- RGS/PLCβ-mediated GTPase acceleration একটি aggregate hydrolysis term-এ collapse করা হয়েছে।
+- ligand binding, receptor phosphorylation, β-arrestin recruitment এবং receptor internalization এই batch-এর অংশ নয়।
+- activation/hydrolysis parameters aggregate computational values; কোনো নির্দিষ্ট human isoform-এর measured kinetic constants হিসেবে দাবি করা হয় না।
+
+### Regression protection
+- direct Gq test activation, GTP loading, hydrolysis এবং authoritative cellular state আলাদাভাবে যাচাই করে।
+- integrated membrane test Gq active fraction থেকে PLC receptor-activation signal এবং subsequent IP3 production পর্যন্ত causal chain যাচাই করে।
+- Phase 3-এর direct PLC verification path manual override-এর মাধ্যমে অপরিবর্তিত রাখা হয়েছে।

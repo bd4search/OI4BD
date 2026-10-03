@@ -28,6 +28,7 @@ import { Ip3Receptor, type Ip3ReceptorResult } from './Ip3Receptor';
 import { PhospholipaseC, type PhospholipaseCResult } from './PhospholipaseC';
 import { ProteinKinaseC, type ProteinKinaseCResult } from './ProteinKinaseC';
 import { ProteinPhosphatase, type ProteinPhosphataseResult } from './ProteinPhosphatase';
+import { GqProtein, type GqProteinResult } from './GqProtein';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -55,6 +56,7 @@ export interface MembraneStepResult {
   phospholipaseC: PhospholipaseCResult;
   proteinKinaseC: ProteinKinaseCResult;
   proteinPhosphatase: ProteinPhosphataseResult;
+  gqProtein: GqProteinResult;
 }
 
 export interface MembraneState {
@@ -132,6 +134,9 @@ export class CellMembrane {
   private lastProteinKinaseCResult: ProteinKinaseCResult;
   private proteinPhosphatase: ProteinPhosphatase;
   private lastProteinPhosphataseResult: ProteinPhosphataseResult;
+  private gqProtein: GqProtein;
+  private lastGqProteinResult: GqProteinResult;
+  private phospholipaseCManualOverride = false;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -184,6 +189,8 @@ export class CellMembrane {
     this.lastProteinKinaseCResult = this.createEmptyProteinKinaseCResult();
     this.proteinPhosphatase = new ProteinPhosphatase();
     this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
+    this.gqProtein = new GqProtein();
+    this.lastGqProteinResult = this.createEmptyGqProteinResult();
   }
 
   /**
@@ -199,6 +206,20 @@ export class CellMembrane {
 
   public setPhospholipaseCActivation(signal: number): void {
     this.phospholipaseC.setReceptorActivationSignal(signal);
+    this.phospholipaseCManualOverride = true;
+  }
+
+  public setGqReceptorActivation(signal: number): void {
+    this.gqProtein.setReceptorActivationSignal(signal);
+    this.phospholipaseCManualOverride = false;
+  }
+
+  public getGqProtein(): GqProtein {
+    return this.gqProtein;
+  }
+
+  public getLastGqProteinResult(): GqProteinResult {
+    return { ...this.lastGqProteinResult };
   }
 
   public getPhospholipaseC(): PhospholipaseC {
@@ -299,6 +320,7 @@ export class CellMembrane {
         phospholipaseC: this.lastPhospholipaseCResult,
         proteinKinaseC: this.lastProteinKinaseCResult,
         proteinPhosphatase: this.lastProteinPhosphataseResult,
+        gqProtein: this.lastGqProteinResult,
       };
     }
 
@@ -346,6 +368,12 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastGqProteinResult = this.gqProtein.step(this.cellularSubstrate, subDt);
+      if (!this.phospholipaseCManualOverride) {
+        this.phospholipaseC.setReceptorActivationSignal(
+          this.lastGqProteinResult.activeFractionAfter,
+        );
+      }
       this.lastPhospholipaseCResult = this.phospholipaseC.step(this.cellularSubstrate, subDt);
       this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
       this.lastProteinKinaseCResult = this.proteinKinaseC.step(this.cellularSubstrate, subDt);
@@ -463,6 +491,9 @@ export class CellMembrane {
     this.proteinKinaseC.reset();
     this.lastProteinKinaseCResult = this.createEmptyProteinKinaseCResult();
     this.proteinPhosphatase.reset();
+    this.gqProtein.reset();
+    this.lastGqProteinResult = this.createEmptyGqProteinResult();
+    this.phospholipaseCManualOverride = false;
     this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
@@ -543,6 +574,17 @@ export class CellMembrane {
       phosphorylationEvents: 0,
       atpUnitsConsumed: 0,
       phosphorylatedSubstrateSites: 0,
+    };
+  }
+
+  private createEmptyGqProteinResult(): GqProteinResult {
+    return {
+      receptorActivationSignal: 0,
+      activationFraction: 0,
+      activeFractionBefore: 0,
+      gtpLoadingFraction: 0,
+      gtpHydrolysisFraction: 0,
+      activeFractionAfter: 0,
     };
   }
 

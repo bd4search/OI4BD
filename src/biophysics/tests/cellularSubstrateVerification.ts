@@ -5,6 +5,7 @@ import { Ip3Receptor } from '../Ip3Receptor';
 import { PhospholipaseC } from '../PhospholipaseC';
 import { ProteinKinaseC } from '../ProteinKinaseC';
 import { ProteinPhosphatase } from '../ProteinPhosphatase';
+import { GqProtein } from '../GqProtein';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -44,6 +45,23 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneCalciumBuffering = membraneStep.calciumBuffering;
   const membraneIp3Receptor = membraneStep.ip3Receptor;
   const membraneState = membrane.getState();
+
+  const gqCell = new CellularSubstrate();
+  const gq = new GqProtein({
+    maxActivationPerMs: 10,
+    gtpHydrolysisPerMs: 0.1,
+  });
+  gq.setReceptorActivationSignal(1);
+  const gqBefore = gqCell.getState();
+  const gqResult = gq.step(gqCell, 0.1);
+  const gqAfter = gqCell.getState();
+
+  const integratedGqMembrane = new CellMembrane();
+  integratedGqMembrane.setGqReceptorActivation(1);
+  integratedGqMembrane.setProteinPhosphataseActivity(0);
+  integratedGqMembrane.getProteinKinaseC().reset();
+  const integratedGqStep = integratedGqMembrane.step(0.02);
+  const integratedGqState = integratedGqMembrane.getCellularSubstrate().getState();
 
   const plcCell = new CellularSubstrate();
   const plcBefore = plcCell.getState();
@@ -244,6 +262,35 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
               membrane.getSerca().getConfig().atpMoleculesPerUnit,
         ) < 1e-18,
       actual: JSON.stringify(membraneSerca),
+    },
+    {
+      name: 'Gq receptor activation loads GTP-bound active state and hydrolyzes it',
+      passed:
+        gqResult.receptorActivationSignal === 1 &&
+        gqResult.gtpLoadingFraction > 0 &&
+        gqResult.activeFractionAfter > 0 &&
+        gqResult.gtpHydrolysisFraction > 0 &&
+        gqAfter.gqActiveFraction === gqResult.activeFractionAfter &&
+        gqAfter.gqActiveFraction >= gqBefore.gqActiveFraction,
+      actual: JSON.stringify({
+        result: gqResult,
+        activeFractionBefore: gqBefore.gqActiveFraction,
+        activeFractionAfter: gqAfter.gqActiveFraction,
+      }),
+    },
+    {
+      name: 'Integrated membrane couples Gq activation into PLC',
+      passed:
+        integratedGqStep.gqProtein.activeFractionAfter > 0 &&
+        integratedGqStep.phospholipaseC.receptorActivationSignal > 0 &&
+        integratedGqStep.phospholipaseC.ip3ProducedUm > 0 &&
+        integratedGqState.gqActiveFraction ===
+          integratedGqStep.gqProtein.activeFractionAfter,
+      actual: JSON.stringify({
+        gq: integratedGqStep.gqProtein,
+        plc: integratedGqStep.phospholipaseC,
+        gqActiveFraction: integratedGqState.gqActiveFraction,
+      }),
     },
     {
       name: 'PLC hydrolyzes PIP2 and produces IP3 and DAG',
