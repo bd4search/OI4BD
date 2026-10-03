@@ -264,6 +264,7 @@ export class CellMembrane {
         sercaResult: this.lastSercaResult,
         calciumBuffering: this.lastCalciumBufferingResult,
         ip3Receptor: this.lastIp3ReceptorResult,
+        phospholipaseC: this.lastPhospholipaseCResult,
       };
     }
 
@@ -340,6 +341,7 @@ export class CellMembrane {
       sercaResult: this.lastSercaResult,
       calciumBuffering: this.lastCalciumBufferingResult,
       ip3Receptor: this.lastIp3ReceptorResult,
+        phospholipaseC: this.lastPhospholipaseCResult,
     };
   }
 
