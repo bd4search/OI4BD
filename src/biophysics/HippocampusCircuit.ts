@@ -195,7 +195,7 @@ export class HippocampusCircuit {
   public step(dt: number): HippocampusState {
     this.timeMs += dt;
     const oscState = this.oscillator.step(dt, 1.2);
-    const memorySubstrate = this.memorySubstrate.step(dt, this.oscillator.getState().mode === 'slowWaveSleep', 0.65);
+    const memorySubstrate = this.memorySubstrate.step(dt, oscState.currentBand === 'Delta (2Hz)' || oscState.currentBand === 'SWR (200Hz)', 0.65);
 
     return {
       timeMs: this.timeMs,
@@ -228,6 +228,7 @@ export class HippocampusCircuit {
       mismatchScore: this.mismatchScore,
       storedMemoriesCount: this.memoryLibrary.length,
       oscillatorState: this.oscillator.step(0),
+      memorySubstrate: this.memorySubstrate.getState(),
     };
   }
 

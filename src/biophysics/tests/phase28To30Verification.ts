@@ -41,7 +41,7 @@ circuit.addNeuron('sst',false,'SSTInterneuron');
 circuit.addNeuron('vip',false,'VIPInterneuron');
 circuit.connect('pyr','pv','Excitatory',0.4,'basal');
 circuit.connect('pyr','sst','Excitatory',0.3,'basal');
-circuit.connect('vip','pv','Inhibitory',0.3,'soma');
+circuit.connect('vip','pv','Inhibitory',0.3,'basal');
 const cs=circuit.step(0.1,new Map([['pyr',8]]));
 assert(cs.cellularEnergy.metabolicDemand>=0,'integrated circuit must expose cellular energy state');
 assert(cs.corticalMicrocircuit.gainControl>0,'integrated circuit must expose microcircuit state');

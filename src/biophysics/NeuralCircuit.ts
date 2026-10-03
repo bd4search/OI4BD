@@ -36,6 +36,8 @@ import { ComplementSynapseSurveillance, type ComplementSynapseState } from './Co
 import { EpendymalCellLayer, type EpendymalState } from './EpendymalCellLayer';
 import { BloodBrainBarrier, type BBBState } from './BloodBrainBarrier';
 import { ExtracellularMatrix, type ECMState } from './ExtracellularMatrix';
+import { CellularEnergyIntegrationEngine, type CellularEnergyState } from './CellularEnergyIntegrationEngine';
+import { CorticalMicrocircuitEngine, type CorticalMicrocircuitState } from './CorticalMicrocircuitEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -72,6 +74,8 @@ export interface CircuitState {
   ependymal: EpendymalState;
   bloodBrainBarrier: BBBState;
   extracellularMatrix: ECMState;
+  cellularEnergy: CellularEnergyState;
+  corticalMicrocircuit: CorticalMicrocircuitState;
 }
 
 export class NeuralCircuit {
@@ -86,6 +90,8 @@ export class NeuralCircuit {
   private ependymal = new EpendymalCellLayer();
   private bloodBrainBarrier = new BloodBrainBarrier();
   private extracellularMatrix = new ExtracellularMatrix();
+  private cellularEnergy = new CellularEnergyIntegrationEngine();
+  private corticalMicrocircuit = new CorticalMicrocircuitEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -105,6 +111,8 @@ export class NeuralCircuit {
     this.csf = new CerebrospinalFluid();
     this.glymphatic = new GlymphaticEngine();
     this.oscillator = new NeuralOscillator();
+    this.cellularEnergy = new CellularEnergyIntegrationEngine();
+    this.corticalMicrocircuit = new CorticalMicrocircuitEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
