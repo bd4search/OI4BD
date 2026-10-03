@@ -387,3 +387,36 @@ Phase 3-এ mechanism-specific causal tests আলাদা রাখা হয�
 - PKC verification-এ downstream membrane state-কে একমাত্র activation proof হিসেবে ব্যবহার করা হয়নি।
 - প্রথমে Ca2+/DAG occupancy, তারপর catalytic event, তারপর ATP consumption এবং শেষে authoritative phosphorylation state—এই causal chain আলাদাভাবে পরীক্ষা করা হয়েছে।
 - Integrated membrane test-এ preloaded Ca2+/DAG signal ব্যবহার করা হয়েছে, যাতে PLC/IP3R/PMCA/SERCA-এর একই timestep-এর net effects PKC-এর নিজস্ব causal test-কে ঢেকে না দেয়।
+
+
+---
+
+## Phase 5 — Reversible Ser/Thr phosphorylation: protein phosphatase counter-regulation
+
+### সম্পন্ন
+- `src/biophysics/ProteinPhosphatase.ts` যোগ হয়েছে।
+- Phase 4-এর PKC phosphorylation pool-কে এবার reversible করা হয়েছে: phosphorylated substrate sites → protein phosphatase → dephosphorylated substrate sites।
+- PP1/PP2A-ধরনের aggregate Ser/Thr phosphatase activity model করা হয়েছে; নির্দিষ্ট isoform/holoenzyme composition বা measured human kinetic constants দাবি করা হয়নি।
+- Dephosphorylation একটি substrate-state transfer; এটি ATP consume করে না।
+- `CellularSubstrate.pkcPhosphorylatedSubstrateSites` এখন kinase এবং phosphatase—দুই দিকের authoritative shared biochemical state।
+- `CellMembrane.step()`-এ causal order এখন:
+  PLC → IP3R → PKC phosphorylation → phosphatase dephosphorylation → Ca2+ buffering → PMCA/NCX/SERCA downstream handling।
+- External control-এর জন্য `setProteinPhosphataseActivity(signal)` যোগ হয়েছে, যাতে live testing-এ phosphatase activity আলাদা করে চালু/কমানো যায়।
+- Mechanism-specific verification:
+  - phosphorylated substrate থেকে dephosphorylation
+  - dephosphorylation-এ ATP অপরিবর্তিত থাকা
+  - kinase/phosphatase opposition-এ reversible phosphorylation state
+  - integrated membrane dephosphorylation
+
+### বৈজ্ঞানিক ভিত্তি
+Ser/Thr phosphorylation এবং dephosphorylation neuronal signaling ও synaptic plasticity-র গুরুত্বপূর্ণ বিপরীতমুখী নিয়ন্ত্রণ। PP1, PP2A এবং calcineurin neuronal Ser/Thr dephosphorylation-এ গুরুত্বপূর্ণ ভূমিকা রাখে। citeturn0search1turn0search4turn0search6
+
+### ডিজাইন সীমা
+- `ProteinPhosphatase` একটি aggregate PP1/PP2A-like mechanism; PP1/PP2A-এর পূর্ণ holoenzyme assembly, regulatory subunits, scaffold localization, substrate-recognition motifs এবং Ca2+/calmodulin-dependent calcineurin chemistry এই batch-এর অংশ নয়।
+- Phosphatase activity একটি bounded external signal দ্বারা নিয়ন্ত্রিত; upstream cAMP/DARPP-32, CaN, PP1 inhibitor এবং বিস্তারিত synaptic compartment regulation পরে আলাদা mechanism হিসেবে যুক্ত করা যাবে।
+- একই abstract substrate pool PKC দ্বারা phosphorylate এবং phosphatase দ্বারা dephosphorylate হয়; কোনো নির্দিষ্ট neuronal protein-এর molecular site identity দাবি করা হয় না।
+
+### Regression protection
+- Direct phosphatase test প্রথমে substrate pool-এ 100 phosphorylated sites preload করে এবং একই cell-এর ATP ledger অপরিবর্তিত থাকে কি না যাচাই করে।
+- Reversible-cycle test kinase দিয়ে phosphorylation বাড়ানোর পর phosphatase দিয়ে state কমে কি না যাচাই করে।
+- Integrated test-এ Ca2+/DAG শূন্য করে PKC causal contribution isolate করা হয়েছে এবং phosphatase activity signal সর্বোচ্চ রাখা হয়েছে।
