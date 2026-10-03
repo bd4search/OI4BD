@@ -203,3 +203,10 @@
 - CellMembrane.step() এখন pump-কে CellularSubstrate-এর ion concentration ও ATP ledger-এর সঙ্গে সরাসরি যুক্ত করে।
 - Legacy current-proportional mitochondrial pump-cost আর membrane ATP result-এর authoritative source নয়।
 - এই batch-এর CI green হওয়ার পর পরবর্তী Ca2+/Cl- mechanism batch শুরু করা হবে।
+
+
+### Phase 1 Batch B — CI failure শেখার নোট
+- Run #12-এ integration test ব্যর্থ হয়েছিল, কিন্তু pump mechanism নিজে stoichiometricভাবে ভুল ছিল না।
+- ব্যর্থ assertionটি channel current-এর net ion change-কে pump-এর একক transport effect হিসেবে যাচাই করছিল। একই timestep-এ Na+ channel influx এবং K+ channel efflux pump transport-এর বিপরীত দিকে কাজ করতে পারে; তাই timestep শেষে মোট intracellular Na/K অবশ্যই pump-এর দিকেই যাবে—এমন assertion বৈজ্ঞানিকভাবে অতিরিক্ত শক্ত ছিল।
+- সমাধান: CellMembrane.step() এখন শেষ pump operation-এর explicit NaKAtpaseResult ফেরত দেয়। Verification সরাসরি pump-এর completed cycles, 3 Na+ export/2 K+ import-এর দিক, এবং ATP consumption পরীক্ষা করে; পাশাপাশি substrate ATP ledger কমেছে কি না যাচাই করে।
+- ভবিষ্যৎ regression test-এ “net state change” এবং “mechanism-specific causal effect” আলাদা করে পরীক্ষা করতে হবে।

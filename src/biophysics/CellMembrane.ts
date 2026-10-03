@@ -19,7 +19,7 @@ import { Mitochondria, type MitochondriaState } from './Mitochondria';
 import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './constants';
 import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
 import { CellularSubstrate } from './CellularSubstrate';
-import { NaKAtpase } from './NaKAtpase';
+import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -37,6 +37,7 @@ export interface MembraneStepResult {
   potassiumCurrent: number;  // nA
   atpUnits: number;          // ATP
   isSpiking: boolean;        // V_m > 0 mV
+  pumpResult: NaKAtpaseResult;
 }
 
 export interface MembraneState {
@@ -98,6 +99,7 @@ export class CellMembrane {
   private cellularSubstrate: CellularSubstrate;
   /** Stoichiometric membrane Na+/K+ pump coupled to the cellular substrate. */
   private sodiumPotassiumPump: NaKAtpase;
+  private lastPumpResult: NaKAtpaseResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -133,6 +135,7 @@ export class CellMembrane {
     );
     this.mitochondria = new Mitochondria();
     this.sodiumPotassiumPump = new NaKAtpase();
+    this.lastPumpResult = this.createEmptyPumpResult();
   }
 
   /**
@@ -198,6 +201,7 @@ export class CellMembrane {
         potassiumCurrent: this.ionGates.calculatePotassiumCurrent(this.Vm),
         atpUnits: this.cellularSubstrate.getState().atpUnits,
         isSpiking: this.Vm > 0,
+        pumpResult: this.lastPumpResult,
       };
     }
 
@@ -231,7 +235,7 @@ export class CellMembrane {
       this.cellularSubstrate.applyCurrentFlux('K', currentK, subDt, 1);
 
       // Na+/K+ ATPase এখন সরাসরি substrate-এর ion state ও ATP ledger-এ কাজ করে।
-      this.sodiumPotassiumPump.pumpFromIonCurrents(
+      this.lastPumpResult = this.sodiumPotassiumPump.pumpFromIonCurrents(
         this.cellularSubstrate,
         currentNa,
         currentK,
@@ -254,8 +258,9 @@ export class CellMembrane {
       leakCurrent,
       sodiumCurrent,
       potassiumCurrent,
-      atpUnits: this.mitochondria.getState().currentAtp,
+      atpUnits: this.cellularSubstrate.getState().atpUnits,
       isSpiking: this.Vm > 0,
+      pumpResult: this.lastPumpResult,
     };
   }
 
@@ -326,6 +331,7 @@ export class CellMembrane {
     this.ionGates.reset(this.Vm);
     this.mitochondria.reset();
     this.cellularSubstrate.reset();
+    this.lastPumpResult = this.createEmptyPumpResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -343,6 +349,22 @@ export class CellMembrane {
 
   public getSodiumPotassiumPump(): NaKAtpase {
     return this.sodiumPotassiumPump;
+  }
+
+  public getLastPumpResult(): NaKAtpaseResult {
+    return { ...this.lastPumpResult };
+  }
+
+  private createEmptyPumpResult(): NaKAtpaseResult {
+    return {
+      requestedCycles: 0,
+      completedCycles: 0,
+      atpUnitsConsumed: 0,
+      sodiumExportedMolecules: 0,
+      potassiumImportedMolecules: 0,
+      sodiumIntracellularDeltaMm: 0,
+      potassiumIntracellularDeltaMm: 0,
+    };
   }
 
   public setIonConcentration(

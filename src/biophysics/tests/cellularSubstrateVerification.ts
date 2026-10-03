@@ -32,8 +32,9 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membrane = new CellMembrane();
   const membraneBefore = membrane.getCellularSubstrate().getState();
   membrane.injectCurrent(1);
-  membrane.step(0.02);
+  const membraneStep = membrane.step(0.02);
   const membraneAfter = membrane.getCellularSubstrate().getState();
+  const membranePump = membraneStep.pumpResult;
 
   const checks = [
     {
@@ -74,16 +75,17 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       actual: `${pumpResult.sodiumExportedMolecules} Na+ out / ${pumpResult.potassiumImportedMolecules} K+ in for ${pumpResult.completedCycles} cycles`,
     },
     {
-      name: 'Integrated membrane pump changes substrate state',
+      name: 'Integrated membrane pump performs active transport',
       passed:
-        membraneAfter.intracellular.Na <= membraneBefore.intracellular.Na &&
-        membraneAfter.intracellular.K >= membraneBefore.intracellular.K &&
-        membraneAfter.atpUnits <= membraneBefore.atpUnits,
+        membranePump.completedCycles > 0 &&
+        membranePump.sodiumIntracellularDeltaMm < 0 &&
+        membranePump.potassiumIntracellularDeltaMm > 0 &&
+        membranePump.atpUnitsConsumed > 0 &&
+        membraneAfter.atpUnits < membraneBefore.atpUnits,
       actual: JSON.stringify({
-        sodiumBefore: membraneBefore.intracellular.Na,
-        sodiumAfter: membraneAfter.intracellular.Na,
-        potassiumBefore: membraneBefore.intracellular.K,
-        potassiumAfter: membraneAfter.intracellular.K,
+        pump: membranePump,
+        substrateBefore: membraneBefore.intracellular,
+        substrateAfter: membraneAfter.intracellular,
         atpBefore: membraneBefore.atpUnits,
         atpAfter: membraneAfter.atpUnits,
       }),
