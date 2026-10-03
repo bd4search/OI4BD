@@ -52,6 +52,10 @@ import { OlfactoryProcessingEngine, type OlfactoryState } from './OlfactoryProce
 import { AmygdalaValenceSalienceEngine, type AmygdalaState } from './AmygdalaValenceSalienceEngine';
 import { HypothalamicHomeostasisEngine, type HypothalamicHomeostasisState } from './HypothalamicHomeostasisEngine';
 
+import { PrefrontalExecutiveControlEngine, type PrefrontalState } from './PrefrontalExecutiveControlEngine';
+import { InteroceptiveSalienceNetworkEngine, type InteroceptiveState } from './InteroceptiveSalienceNetworkEngine';
+import { BrainstemAutonomicIntegrationEngine, type BrainstemAutonomicState } from './BrainstemAutonomicIntegrationEngine';
+
 export interface SynapticConnection {
   id: string;
   sourceId: string;
@@ -102,6 +106,9 @@ export interface CircuitState {
   olfactory: OlfactoryState;
   amygdala: AmygdalaState;
   hypothalamicHomeostasis: HypothalamicHomeostasisState;
+  prefrontalExecutive: PrefrontalState;
+  interoceptiveSalience: InteroceptiveState;
+  brainstemAutonomic: BrainstemAutonomicState;
 }
 
 export class NeuralCircuit {
@@ -131,6 +138,9 @@ export class NeuralCircuit {
   private olfactory = new OlfactoryProcessingEngine();
   private amygdala = new AmygdalaValenceSalienceEngine();
   private hypothalamicHomeostasis = new HypothalamicHomeostasisEngine();
+  private prefrontalExecutive = new PrefrontalExecutiveControlEngine();
+  private interoceptiveSalience = new InteroceptiveSalienceNetworkEngine();
+  private brainstemAutonomic = new BrainstemAutonomicIntegrationEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -165,6 +175,9 @@ export class NeuralCircuit {
     this.olfactory = new OlfactoryProcessingEngine();
     this.amygdala = new AmygdalaValenceSalienceEngine();
     this.hypothalamicHomeostasis = new HypothalamicHomeostasisEngine();
+    this.prefrontalExecutive = new PrefrontalExecutiveControlEngine();
+    this.interoceptiveSalience = new InteroceptiveSalienceNetworkEngine();
+    this.brainstemAutonomic = new BrainstemAutonomicIntegrationEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -567,13 +580,51 @@ export class NeuralCircuit {
       arousal: brainStateControl.arousal,
     });
 
+    // Phase 46: prefrontal executive control gates working-state maintenance and action competition.
+    const prefrontalExecutive = this.prefrontalExecutive.step({
+      dtMs: dt,
+      sensoryEvidence: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive + olfactory.piriformAssociationDrive) / 4),
+      workingMemoryLoad: Math.min(1, microcircuitState.recurrentAmplification),
+      goalStrength: brainStateControl.learningGate,
+      distractorLoad: Math.min(1, 1 - brainStateControl.signalToNoiseGain),
+      actionCompetition: Math.min(1, microcircuitState.recurrentAmplification * 0.8),
+      dopamineUm: neuromodLevels.dopamineUm,
+      attentionGain: brainStateControl.attention,
+    });
+
+    // Phase 47: interoceptive insula/ACC salience network integrates internal-state error.
+    const interoceptiveSalience = this.interoceptiveSalience.step({
+      dtMs: dt,
+      visceralSignal: hypothalamicHomeostasis.homeostaticError,
+      cardiovascularSignal: Math.min(1, metabolicFailureRecovery.failureFraction + 0.15 * amygdala.salience),
+      respiratorySignal: Math.min(1, energyState.stressFraction + 0.10 * brainStateControl.arousal),
+      thermalSignal: hypothalamicHomeostasis.thermoregulationDrive,
+      painSignal: somatosensory.thermalFeatureDrive,
+      amygdalaSalience: amygdala.salience,
+      hypothalamicError: hypothalamicHomeostasis.homeostaticError,
+      attentionGain: brainStateControl.attention,
+    });
+
+    // Phase 48: brainstem visceral/autonomic integration closes the homeostatic loop.
+    const brainstemAutonomic = this.brainstemAutonomic.step({
+      dtMs: dt,
+      hypothalamicAutonomicDrive: hypothalamicHomeostasis.autonomicOutput,
+      interoceptiveDrive: interoceptiveSalience.autonomicAwareness,
+      amygdalaDefenseDrive: amygdala.autonomicDefenseDrive,
+      arousal: brainStateControl.arousal,
+      sleepFraction,
+      cardiovascularError: interoceptiveSalience.bodilyPredictionError,
+      respiratoryError: energyState.stressFraction,
+      gastrointestinalDrive: hypothalamicHomeostasis.hungerDrive * 0.6 + hypothalamicHomeostasis.thirstDrive * 0.4,
+    });
+
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
-      corticalDrive: Math.min(1, Math.max(0, microcircuitState.netDrive)),
+      corticalDrive: Math.min(1, Math.max(0, microcircuitState.netDrive * (0.72 + 0.28 * prefrontalExecutive.cognitiveControl))),
       thalamicDrive: thalamocortical.tonicTransmission,
       dopamineUm: neuromodLevels.dopamineUm,
-      competingActionLoad: Math.min(1, microcircuitState.recurrentAmplification * 0.6),
+      competingActionLoad: Math.min(1, microcircuitState.recurrentAmplification * (0.75 - 0.20 * prefrontalExecutive.inhibitoryControl)),
     });
 
     // Phase 38: cerebellar prediction/error correction consumes motor context and sensory mismatch.
@@ -635,6 +686,9 @@ export class NeuralCircuit {
       olfactory,
       amygdala,
       hypothalamicHomeostasis,
+      prefrontalExecutive,
+      interoceptiveSalience,
+      brainstemAutonomic,
     };
   }
 
@@ -707,6 +761,9 @@ export class NeuralCircuit {
   public getOlfactory(): OlfactoryProcessingEngine { return this.olfactory; }
   public getAmygdala(): AmygdalaValenceSalienceEngine { return this.amygdala; }
   public getHypothalamicHomeostasis(): HypothalamicHomeostasisEngine { return this.hypothalamicHomeostasis; }
+  public getPrefrontalExecutive(): PrefrontalExecutiveControlEngine { return this.prefrontalExecutive; }
+  public getInteroceptiveSalience(): InteroceptiveSalienceNetworkEngine { return this.interoceptiveSalience; }
+  public getBrainstemAutonomic(): BrainstemAutonomicIntegrationEngine { return this.brainstemAutonomic; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -736,6 +793,9 @@ export class NeuralCircuit {
     this.olfactory.reset();
     this.amygdala.reset();
     this.hypothalamicHomeostasis.reset();
+    this.prefrontalExecutive.reset();
+    this.interoceptiveSalience.reset();
+    this.brainstemAutonomic.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
