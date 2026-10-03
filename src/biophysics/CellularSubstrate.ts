@@ -257,6 +257,47 @@ export class CellularSubstrate {
     };
   }
 
+  public releaseCalciumFromEndoplasmicReticulum(calciumMolecules: number): {
+    transferredMolecules: number;
+    cytosolicCalciumDeltaMm: number;
+    endoplasmicReticulumCalciumDeltaMm: number;
+  } {
+    if (!Number.isFinite(calciumMolecules) || calciumMolecules < 0) {
+      throw new Error('ER calcium release must be finite and non-negative');
+    }
+
+    const cytosolicMoleculesPerMm =
+      AVOGADRO *
+      this.config.intracellularVolumeFemtoliters *
+      FEMTOLITER_TO_LITER /
+      1000;
+    const erMoleculesPerMm =
+      AVOGADRO *
+      this.config.endoplasmicReticulumVolumeFemtoliters *
+      FEMTOLITER_TO_LITER /
+      1000;
+
+    const availableErMolecules =
+      this.endoplasmicReticulumCalciumMm * erMoleculesPerMm;
+    const transferredMolecules = Math.min(
+      calciumMolecules,
+      availableErMolecules,
+    );
+    const cytosolicDeltaMm =
+      transferredMolecules / cytosolicMoleculesPerMm;
+    const erDeltaMm =
+      transferredMolecules / erMoleculesPerMm;
+
+    this.endoplasmicReticulumCalciumMm -= erDeltaMm;
+    this.intracellular.Ca += cytosolicDeltaMm;
+
+    return {
+      transferredMolecules,
+      cytosolicCalciumDeltaMm: cytosolicDeltaMm,
+      endoplasmicReticulumCalciumDeltaMm: -erDeltaMm,
+    };
+  }
+
   public bindCytosolicCalciumToBuffer(calciumMm: number): number {
     if (!Number.isFinite(calciumMm) || calciumMm < 0) {
       throw new Error('calcium buffer binding must be finite and non-negative');

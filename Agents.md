@@ -271,3 +271,34 @@
 
 - **Run #19 CI failure:** buffering mechanism-এর নিজস্ব free↔bound Ca2+ transfer সঠিক ছিল, কিন্তু verification পুরো membrane timestep-এর শুরু/শেষে free+bound Ca2+ অপরিবর্তিত থাকার assertion ব্যবহার করেছিল। একই timestep-এ PMCA/NCX এবং SERCA অতিরিক্তভাবে cytosolic Ca2+ সরিয়ে দেয়; তাই global before/after conservation assertion buffer mechanism-এর একক causal effect যাচাই করছিল না।
 - **Correction:** verification এখন `CalciumBufferingResult.freeCalciumDeltaMm + netBoundCalciumDeltaMm = 0` সরাসরি পরীক্ষা করে। এতে buffer-এর নিজস্ব mass-transfer conservation এবং পুরো-cell net Ca2+ balance আলাদা থাকে।
+
+
+---
+
+## Phase 2 — IP3R intracellular calcium release
+
+### সম্পন্ন
+- `src/biophysics/Ip3Receptor.ts` যোগ করা হয়েছে।
+- IP3-gated ER Ca2+ release mechanism বাস্তবায়িত হয়েছে।
+- IP3 activation এবং cytosolic Ca2+ দ্বারা biphasic activation/inhibition open-probability model করা হয়েছে।
+- ER → cytosol Ca2+ transfer `CellularSubstrate`-এর compartment conservation-এর মাধ্যমে যুক্ত হয়েছে।
+- `CellMembrane.step()`-এ IP3R release-কে cytosolic buffering এবং SERCA reuptake-এর আগে যুক্ত করা হয়েছে।
+- ATP সরাসরি খরচ করা হয় না, কারণ IP3R একটি passive intracellular Ca2+ release channel; ATP-dependent refilling SERCA-এর মাধ্যমে থাকে।
+- Mechanism-specific verification যুক্ত হয়েছে:
+  - IP3 presence-এ ER Ca2+ release
+  - ER/cytosol Ca2+ transfer conservation
+  - high cytosolic Ca2+-এ IP3R suppression
+  - integrated membrane state exposure
+
+### জৈবিক ভিত্তি
+IP3R ER membrane-এর intracellular Ca2+ release channel। IP3 receptor-কে prime করে এবং cytosolic Ca2+ channel activation ও high-Ca2+ inhibition—দুই দিকেই gating প্রভাবিত করতে পারে। এই biphasic behavior regenerative Ca2+ signaling-এর গুরুত্বপূর্ণ বৈশিষ্ট্য। এই batch-এ isoform-specific microscopic kinetics দাবি না করে একটি bounded aggregate deterministic model ব্যবহার করা হয়েছে।
+
+### যাচাইকৃত উৎস
+- Structure and Function of IP3 Receptors: https://pmc.ncbi.nlm.nih.gov/articles/PMC6442203/
+- Regulation of IP3R Channel Gating by Ca2+: https://pmc.ncbi.nlm.nih.gov/articles/PMC6707373/
+- Roles for the ER in Neuronal Calcium Homeostasis: https://pmc.ncbi.nlm.nih.gov/articles/PMC6829861/
+
+### ডিজাইন সীমা
+- এটি IP3R1/2/3-এর পূর্ণ molecular state-space model নয়।
+- IP3 উৎপাদনকারী PLC pathway এই batch-এর অংশ নয়; IP3 concentration হলো explicit upstream input।
+- Spatial ER microdomain, channel clustering এবং stochastic single-channel noise এখনো aggregate state-এ collapse করা হয়েছে।
