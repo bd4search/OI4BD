@@ -20,6 +20,10 @@ import {
   PresynapticCalciumReleaseEngine,
   type PresynapticCalciumReleaseResult,
 } from './PresynapticCalciumReleaseEngine';
+import {
+  SynapticVesicleRecyclingEngine,
+  type SynapticVesicleRecyclingResult,
+} from './SynapticVesicleRecyclingEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -45,6 +49,7 @@ export interface SynapseState {
   vesiclePool: PoolState;
   releasedMolecules: number;
   presynapticRelease: PresynapticCalciumReleaseResult;
+  vesicleRecycling: SynapticVesicleRecyclingResult;
 }
 
 export class SynapticJunction {
@@ -52,6 +57,7 @@ export class SynapticJunction {
   private postsynapticSpine: CellMembrane;
   private vesiclePool: NeurotransmitterPool;
   private presynapticRelease: PresynapticCalciumReleaseEngine;
+  private vesicleRecycling: SynapticVesicleRecyclingEngine;
 
   // গতিশীল বায়োকেমিক্যাল স্টেট
   private presynapticVoltage: number = -65.0;
@@ -88,6 +94,7 @@ export class SynapticJunction {
       calciumConductanceUs: this.config.gCa_uS,
       calciumReversalPotentialMv: this.config.ECa_mV,
     });
+    this.vesicleRecycling = new SynapticVesicleRecyclingEngine();
   }
 
   /**
@@ -121,7 +128,17 @@ export class SynapticJunction {
         );
       }
     }
-    this.vesiclePool.replenish(dt, atpMultiplier);
+    if (releasedMolecules > 0) {
+      this.vesicleRecycling.registerFusion(
+        releasedMolecules / this.vesiclePool.getMoleculesPerVesicle(),
+      );
+    }
+
+    // ৫. ফিউশন → endocytosis → dynamin-like scission → uncoating → refilling।
+    const vesicleRecycling = this.vesicleRecycling.step(dt, atpMultiplier);
+    const recycledVesicles = this.vesicleRecycling.consumeReadyVesicles();
+    this.vesiclePool.acceptRecycledVesicles(recycledVesicles);
+    this.vesiclePool.mobilizeReserveToRrp(dt, atpMultiplier);
 
     // ২০nm ক্লেফটে ট্রান্সমিটার ঘনত্ব বৃদ্ধি (যেমন প্রতি ভেসিকলে ~০.০৮ mM পিক)
     const addedTransmitterMm = (releasedMolecules / 3000) * 0.08;
@@ -162,6 +179,7 @@ export class SynapticJunction {
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules,
       presynapticRelease: this.presynapticRelease.getState(),
+      vesicleRecycling,
     };
   }
 
@@ -182,6 +200,15 @@ export class SynapticJunction {
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules: 0,
       presynapticRelease: this.presynapticRelease.getState(),
+      vesicleRecycling: {
+        ...this.vesicleRecycling.getState(),
+        dtMs: 0,
+        atpMultiplier: 1,
+        endocytosedVesicles: 0,
+        scissionCompletedVesicles: 0,
+        uncoatedVesicles: 0,
+        refilledVesicles: 0,
+      },
     };
   }
 
@@ -197,6 +224,10 @@ export class SynapticJunction {
     return this.presynapticRelease;
   }
 
+  public getVesicleRecyclingEngine(): SynapticVesicleRecyclingEngine {
+    return this.vesicleRecycling;
+  }
+
   public reset(): void {
     this.presynapticVoltage = -65.0;
     this.mCa = 0;
@@ -206,6 +237,7 @@ export class SynapticJunction {
     this.receptorFraction = 0;
     this.vesiclePool.reset();
     this.presynapticRelease.reset();
+    this.vesicleRecycling.reset();
     this.postsynapticSpine.reset();
   }
 }
