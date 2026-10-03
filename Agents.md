@@ -340,3 +340,12 @@ Phase 3-এ mechanism-specific causal tests আলাদা রাখা হয�
 - Design lesson: নতুন subsystem যোগ করলে type-level state declaration, constructor initialization, zero-duration/early-return result এবং normal-step result—সবগুলো একই integration checklist-এ যাচাই করতে হবে।
 - Repair: `phospholipaseC` এবং `lastPhospholipaseCResult` constructor/reset initialization এবং উভয় step-result path-এ যুক্ত করা হয়েছে।
 - Regression protection: CI-এর TypeScript strict checking এই integration gap runtime-এর আগেই ধরেছে; repair-এর পর পুরো verification suite পুনরায় চালানো হবে।
+
+
+### Phase 3 integration regression sequence — Runs #26–#30
+- **Run #26:** প্রথম repair-এর সময় `phospholipaseC` fields duplicate declaration হয়ে যায়; strict TypeScript duplicate-identifier check তা ধরে।
+- **Run #27:** duplicate declarations সরানোর পর দুইটি `MembraneStepResult` return path-এ PLC result field সম্পূর্ণভাবে wiring হয়নি; strict type-check তা ধরে।
+- **Run #28–#30:** type-check ঠিক হওয়ার পর mechanism-specific verification দেখায় যে integrated membrane test-এ PLC activation signal কার্যকরভাবে timestep-এ execute হচ্ছিল না; ফলে PLC result default zero state-এ ছিল এবং cellular IP3 বাড়েনি।
+- **Root cause:** subsystem integration শুধু state declaration নয়; setter → runtime step execution → result publication → verification—পুরো causal path সম্পূর্ণ করতে হয়।
+- **Design lesson:** নতুন biological mechanism-এর জন্য একটি integration checklist বাধ্যতামূলক: constructor initialization → external control input → timestep execution → authoritative substrate mutation → downstream consumer → step result → reset path → regression assertion।
+- **Repair:** PLC execution-কে প্রতিটি membrane sub-step-এ IP3R-এর ঠিক আগে চালানো হয়েছে; এরপর Run #31-এ TypeScript এবং পুরো cellular verification suite সফল হয়েছে।
