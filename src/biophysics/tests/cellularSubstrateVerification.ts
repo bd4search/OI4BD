@@ -10,6 +10,7 @@ import { GpcrReceptor } from '../GpcrReceptor';
 import { GpcrDesensitization } from '../GpcrDesensitization';
 import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';
 import { SynapticVesicleRecyclingEngine } from '../SynapticVesicleRecyclingEngine';
+import { VesicleDockingPrimingEngine } from '../VesicleDockingPrimingEngine';
 import { SynapticJunction } from '../SynapticJunction';
 
 export interface CellularSubstrateVerification {
@@ -41,6 +42,19 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const recyclingResetBefore = recycling.getState();
   recycling.reset();
   const recyclingResetAfter = recycling.getState();
+
+  const dockingPriming = new VesicleDockingPrimingEngine({
+    dockingTauMs: 2,
+    primingTauMs: 2,
+    superPrimingTauMs: 3,
+    unprimingTauMs: 100,
+  });
+  const dockingInitial = dockingPriming.step(30, 2, 0.2);
+  const dockingPrimed = dockingPriming.step(30, 8, 1);
+  dockingPriming.registerFusion(6);
+  const dockingAfterFusion = dockingPriming.getState();
+  dockingPriming.reset();
+  const dockingReset = dockingPriming.getState();
 
   const cell = new CellularSubstrate();
 
@@ -234,6 +248,47 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         recyclingResetAfter.refillingVesicles === 0 &&
         recyclingResetAfter.recycledVesiclesReady === 0,
       actual: JSON.stringify({ before: recyclingResetBefore, after: recyclingResetAfter }),
+    },
+  ];
+
+  const phase11Checks = [
+    {
+      name: 'Vesicle docking and molecular priming progress toward fusion-ready state',
+      passed:
+        dockingInitial.dockedFraction > 0 &&
+        dockingInitial.primedFraction >= 0 &&
+        dockingPrimed.primedFraction > dockingInitial.primedFraction &&
+        dockingPrimed.superPrimedFraction > 0 &&
+        dockingPrimed.fusionCompetence > dockingInitial.fusionCompetence,
+      actual: JSON.stringify({ dockingInitial, dockingPrimed }),
+    },
+    {
+      name: 'Low ATP limits energy-sensitive vesicle priming',
+      passed:
+        dockingInitial.atpMultiplier < 1 &&
+        dockingPrimed.atpMultiplier === 1 &&
+        dockingInitial.fusionCompetence >= 0 &&
+        dockingPrimed.fusionCompetence <= 1,
+      actual: JSON.stringify({ lowAtp: dockingInitial, fullAtp: dockingPrimed }),
+    },
+    {
+      name: 'Fusion consumes primed readiness and reset clears docking state',
+      passed:
+        dockingAfterFusion.primedFraction < dockingPrimed.primedFraction &&
+        dockingAfterFusion.superPrimedFraction <= dockingPrimed.superPrimedFraction &&
+        dockingReset.dockedFraction === 0 &&
+        dockingReset.primedFraction === 0 &&
+        dockingReset.superPrimedFraction === 0,
+      actual: JSON.stringify({ dockingAfterFusion, dockingReset }),
+    },
+    {
+      name: 'Integrated synapse exposes active-zone docking and priming state',
+      passed:
+        integratedSynapseState.vesicleDockingPriming.dockedFraction >= 0 &&
+        integratedSynapseState.vesicleDockingPriming.primedFraction >= 0 &&
+        integratedSynapseState.vesicleDockingPriming.fusionCompetence >= 0 &&
+        integratedSynapseState.vesicleDockingPriming.fusionCompetence <= 1,
+      actual: JSON.stringify(integratedSynapseState.vesicleDockingPriming),
     },
   ];
 
@@ -725,7 +780,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
     },
   ];
 
-  checks.push(...phase10Checks);
+  checks.push(...phase10Checks, ...phase11Checks);
 
   return {
     passed: checks.every((check) => check.passed),
