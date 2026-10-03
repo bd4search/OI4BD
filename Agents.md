@@ -302,3 +302,33 @@ IP3R ER membrane-এর intracellular Ca2+ release channel। IP3 receptor-ক�
 - এটি IP3R1/2/3-এর পূর্ণ molecular state-space model নয়।
 - IP3 উৎপাদনকারী PLC pathway এই batch-এর অংশ নয়; IP3 concentration হলো explicit upstream input।
 - Spatial ER microdomain, channel clustering এবং stochastic single-channel noise এখনো aggregate state-এ collapse করা হয়েছে।
+
+
+---
+
+## Phase 3 — PLC → PIP2 → IP3 second-messenger production
+
+### সম্পন্ন
+- `src/biophysics/PhospholipaseC.ts` যোগ করা হয়েছে।
+- একটি bounded aggregate PLC mechanism তৈরি হয়েছে যেখানে receptor activation signal PLC activation fraction-এ রূপান্তরিত হয়।
+- PLC membrane PIP2 hydrolyze করে 1:1 stoichiometric IP3 এবং DAG production তৈরি করে।
+- IP3 `CellularSubstrate`-এর authoritative intracellular second-messenger state হিসেবে রাখা হয়েছে।
+- IP3 first-order decay যুক্ত হয়েছে, যাতে signal অনন্তকাল জমে না থাকে।
+- DAG production track করা হয়েছে, কিন্তু PKC activation এই batch-এ intentionally করা হয়নি।
+- `CellMembrane.step()`-এ PLC → IP3R causal chain সংযুক্ত হয়েছে:
+  receptor signal → PLC → IP3 → IP3R → ER Ca2+ release → downstream buffering/homeostasis.
+- `Ip3Receptor` এখন external standalone IP3 setter-এর পরিবর্তে `CellularSubstrate.ip3ConcentrationUm` state পড়ে; ফলে integrated pathway-এর IP3 source cellular state-এর মধ্যেই থাকে।
+- Verification-এ PLC hydrolysis, IP3/DAG production, IP3 decay, integrated membrane IP3 propagation এবং IP3R coupling পরীক্ষা যুক্ত হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+PLC PIP2 hydrolysis করে IP3 এবং DAG তৈরি করে; IP3 cytosol-এ diffuse করে ER-এর IP3 receptor-কে সক্রিয় করে এবং DAG membrane-associated second messenger হিসেবে থাকে। PLC activity বিভিন্ন upstream cellular signals, including GPCR/G-protein signaling, দ্বারা নিয়ন্ত্রিত হতে পারে। citeturn0search0turn0search1
+
+### ডিজাইন সীমা
+- এই batch-এ নির্দিষ্ট PLCβ/PLCγ isoform-এর পূর্ণ molecular domain-state model করা হয়নি।
+- upstream GPCR/Gαq বা receptor tyrosine kinase molecule-by-molecule model এই batch-এর অংশ নয়; তাদের জন্য bounded `receptorActivationSignal` input রাখা হয়েছে।
+- DAG তৈরি হয় এবং state-এ track হয়, কিন্তু PKC/DAG downstream pathway আলাদা mechanism batch হিসেবে রাখা হয়েছে।
+- PIP2 concentration এখানে membrane-localized biochemical pool-এর aggregate computational concentration হিসেবে model করা হয়েছে।
+- IP3 decay একটি first-order phenomenological clearance term; নির্দিষ্ট neuronal IP3 phosphatase/kinase isoform kinetics হিসেবে দাবি করা হয় না।
+
+### Regression lesson
+Phase 3-এ mechanism-specific causal tests আলাদা রাখা হয়েছে: PIP2 consumption, IP3/DAG production এবং downstream IP3R response আলাদা assertion। ফলে downstream Ca2+ homeostasis-এর net state PLC-এর একমাত্র proof হিসেবে ব্যবহৃত হয় না।
