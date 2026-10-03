@@ -332,3 +332,11 @@ PLC PIP2 hydrolysis করে IP3 এবং DAG তৈরি করে; IP3 cyto
 
 ### Regression lesson
 Phase 3-এ mechanism-specific causal tests আলাদা রাখা হয়েছে: PIP2 consumption, IP3/DAG production এবং downstream IP3R response আলাদা assertion। ফলে downstream Ca2+ homeostasis-এর net state PLC-এর একমাত্র proof হিসেবে ব্যবহৃত হয় না।
+
+
+### Phase 3 CI failure — Run #25
+- Type-check ব্যর্থ হয়েছিল কারণ `CellMembrane`-এ নতুন `phospholipaseC` state fields সম্পূর্ণ constructor initialization এবং দুইটি `MembraneStepResult` return path-এ wiring করা হয়নি।
+- Root cause: Phase 3 integration-এর নতুন state/result surface একাধিক return path-এ একসঙ্গে update করার সময় initialization coverage অসম্পূর্ণ ছিল।
+- Design lesson: নতুন subsystem যোগ করলে type-level state declaration, constructor initialization, zero-duration/early-return result এবং normal-step result—সবগুলো একই integration checklist-এ যাচাই করতে হবে।
+- Repair: `phospholipaseC` এবং `lastPhospholipaseCResult` constructor/reset initialization এবং উভয় step-result path-এ যুক্ত করা হয়েছে।
+- Regression protection: CI-এর TypeScript strict checking এই integration gap runtime-এর আগেই ধরেছে; repair-এর পর পুরো verification suite পুনরায় চালানো হবে।
