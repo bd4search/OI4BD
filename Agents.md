@@ -788,3 +788,46 @@ Microglial C1q/C3/CR3 complement signaling activity-dependent synaptic pruning �
 - astrocyte/oligodendrocyte support → glial metabolic state
 - integrated NeuralCircuit glial state exposure
 - reset clears glial metabolic state
+
+## Phase 25–27 — CSF/ependymal, ECM/PNN, glymphatic ও BBB
+
+### Dependency map
+- বিদ্যমান CerebrospinalFluid এখন ventricular pressure, CSF flow, ciliary frequency এবং electrolyte sink-এর canonical CSF state owner।
+- EpendymalCellLayer ciliary drive, ventricular flow support এবং epithelial barrier-integrity state প্রকাশ করে।
+- ExtracellularMatrix diffuse ECM homeostasis—hyaluronan, proteoglycan density, tenascin-like support এবং remodeling—এর reduced-order state owner।
+- বিদ্যমান PerineuronalNets PNN density, plasticity resistance ও pruning protection-এর state owner; নতুন ECM layer তার replacement নয়।
+- BloodBrainBarrier endothelial tight-junction integrity, permeability, astrocyte-endfoot support ও inflammatory leak-এর reduced-order barrier owner।
+- GlymphaticEngine এখন sleep state-এর পাশাপাশি AQP4 polarization এবং CSF-flow coupling ব্যবহার করে clearance rate নির্ধারণ করে।
+- NeuralCircuit সবগুলো state expose করে এবং reset path-এ নতুন long-lived states পরিষ্কার করে।
+
+### বৈজ্ঞানিক ভিত্তি
+PNN হলো hyaluronan, chondroitin-sulfate proteoglycans, link proteins ও tenascin-R-সমৃদ্ধ specialized ECM structure; এটি synaptic stability ও plasticity নিয়ন্ত্রণ করে। citeturn0search0turn0search1turn0search9
+Glymphatic transport astrocytic AQP4 polarization, perivascular CSF/ISF exchange এবং sleep-dependent clearance-এর সঙ্গে যুক্ত; 2026 সালের review-গুলো translational uncertainty-ও স্পষ্ট করে। citeturn0search4turn0search15turn0search16
+CSF ও ependymal ciliary flow ventricular fluid movement এবং CNS homeostasis-এর অংশ; এখানে এটি compartment-level model হিসেবে রাখা হয়েছে।
+BBB-তে endothelial tight junction, selective transport এবং astrocytic endfoot support একসঙ্গে barrier function নির্ধারণ করে; এই batch-এ এগুলো aggregate transport state।
+
+### Implementation boundary
+- CSF model সম্পূর্ণ ventricular geometry, pulsatile arterial coupling বা molecular CSF composition simulation নয়।
+- Ependymal model individual multiciliated-cell beat waveform বা ion-channel molecular kinetics নয়।
+- ECM model full extracellular molecular polymer network নয়; representative structural state variables ব্যবহার করে।
+- PNN existing engine-এর functional memory/plasticity shield; নতুন ECM engine diffuse matrix state-এর আলাদা owner।
+- BBB model tight-junction permeability ও inflammatory leak-এর reduced-order transport; endothelial transcriptomics, individual transporter stoichiometry বা full vascular network নয়।
+- Glymphatic model AQP4/CSF coupling প্রকাশ করে, কিন্তু exact convective versus diffusive fluid mechanics বা human in-vivo clearance rate দাবি করে না। বর্তমান literature-এ glymphatic mechanisms ও translational biomarkers নিয়ে অনিশ্চয়তা রয়েছে।
+
+### Failure → root cause → design lesson → regression protection
+- CSF-কে নতুন করে duplicate করলে NeuralCircuit-এর existing CSF owner-এর সঙ্গে state divergence হতে পারত। Design lesson: বিদ্যমান CerebrospinalFluid-কে canonical owner রাখা হয়েছে।
+- diffuse ECM এবং PNN এক object করলে PNN-specific plasticity resistance-এর semantics হারাতে পারত। Design lesson: ECM substrate ও PNN specialization পৃথক state owners।
+- glymphatic clearance-কে শুধু sleep boolean-এর ওপর নির্ভর করালে AQP4 ও CSF coupling হারিয়ে যেত। Design lesson: sleep, AQP4 polarization এবং CSF flow আলাদা causal factors।
+- BBB state reset না করলে inflammatory permeability পরবর্তী simulation-এ leak হয়ে থাকতে পারত। Regression protection: direct BBB reset এবং integrated NeuralCircuit reset tests।
+- নতুন fluid/barrier layers legacy neuronal behavior replace না করে parallel homeostatic layers হিসেবে যুক্ত করা হয়েছে; Phase 1–24 verification একই CI workflow-এ রাখা হয়েছে।
+
+### Verification
+- CSF flow and ciliary state
+- CSF electrolyte sink and replenishment
+- ependymal cilia/barrier coupling
+- ECM activity-dependent remodeling
+- BBB inflammation → permeability/leak
+- glymphatic AQP4 + CSF coupling
+- sleep-dependent waste clearance
+- integrated NeuralCircuit CSF/ependymal/ECM/BBB/glymphatic exposure
+- reset of long-lived fluid/barrier state

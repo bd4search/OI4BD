@@ -23,6 +23,8 @@ export interface GlymphaticState {
   wasteLevelUnits: number;
   totalWasteFlushed: number;
   clearanceEfficiencyPercentage: number;
+  aquaporin4Polarization: number;
+  csfCoupling: number;
 }
 
 export class GlymphaticEngine {
@@ -31,6 +33,8 @@ export class GlymphaticEngine {
   private wasteLevelUnits: number = 0;
   private totalWasteFlushed: number = 0;
   private peakWasteRecorded: number = 0;
+  private aquaporin4Polarization = 1.0;
+  private csfCoupling = 1.0;
 
   constructor(customConfig?: Partial<GlymphaticConfig>) {
     this.config = {
@@ -41,8 +45,16 @@ export class GlymphaticEngine {
     };
   }
 
-  public setSleepState(sleeping: boolean): void {
-    this.isSleeping = sleeping;
+  public setSleepState(sleeping: boolean): void { this.isSleeping = sleeping; }
+
+  public setAquaporin4Polarization(fraction: number): void {
+    if (!Number.isFinite(fraction)) throw new Error('AQP4 polarization must be finite');
+    this.aquaporin4Polarization = Math.max(0, Math.min(1, fraction));
+  }
+
+  public coupleToCSF(csfFlowRateMlPerMin: number): void {
+    if (!Number.isFinite(csfFlowRateMlPerMin)) throw new Error('CSF flow must be finite');
+    this.csfCoupling = Math.max(0, Math.min(1, csfFlowRateMlPerMin / 0.5));
   }
 
   public depositMetabolicWaste(amount: number): void {
@@ -58,9 +70,8 @@ export class GlymphaticEngine {
   public step(dtMs: number): void {
     if (this.wasteLevelUnits <= 0) return;
 
-    const rate = this.isSleeping
-      ? this.config.sleepClearanceRate
-      : this.config.awakeClearanceRate;
+    const rate = (this.isSleeping ? this.config.sleepClearanceRate : this.config.awakeClearanceRate)
+      * (0.25 + 0.75 * this.aquaporin4Polarization) * (0.25 + 0.75 * this.csfCoupling);
 
     const flushed = this.wasteLevelUnits * (rate / 1000.0) * dtMs;
     const actualFlushed = Math.min(this.wasteLevelUnits, flushed);
@@ -84,6 +95,8 @@ export class GlymphaticEngine {
       wasteLevelUnits: this.wasteLevelUnits,
       totalWasteFlushed: this.totalWasteFlushed,
       clearanceEfficiencyPercentage: efficiency,
+      aquaporin4Polarization: this.aquaporin4Polarization,
+      csfCoupling: this.csfCoupling,
     };
   }
 
@@ -92,5 +105,7 @@ export class GlymphaticEngine {
     this.wasteLevelUnits = 0;
     this.totalWasteFlushed = 0;
     this.peakWasteRecorded = 0;
+    this.aquaporin4Polarization = 1.0;
+    this.csfCoupling = 1.0;
   }
 }

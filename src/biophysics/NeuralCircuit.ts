@@ -33,6 +33,9 @@ import { NeuronSubtypeEngine, type NeuronSubtype, type NeuronSubtypeProfile } fr
 import { Oligodendrocyte, type OligodendrocyteState } from './Oligodendrocyte';
 import { GlialMetabolicInteractionEngine, type GlialMetabolicState } from './GlialMetabolicInteractionEngine';
 import { ComplementSynapseSurveillance, type ComplementSynapseState } from './ComplementSynapseSurveillance';
+import { EpendymalCellLayer, type EpendymalState } from './EpendymalCellLayer';
+import { BloodBrainBarrier, type BBBState } from './BloodBrainBarrier';
+import { ExtracellularMatrix, type ECMState } from './ExtracellularMatrix';
 
 export interface SynapticConnection {
   id: string;
@@ -66,6 +69,9 @@ export interface CircuitState {
   oligodendrocytes: Record<string, OligodendrocyteState>;
   glialMetabolism: GlialMetabolicState;
   complementSurveillance: Record<string, ComplementSynapseState>;
+  ependymal: EpendymalState;
+  bloodBrainBarrier: BBBState;
+  extracellularMatrix: ECMState;
 }
 
 export class NeuralCircuit {
@@ -77,6 +83,9 @@ export class NeuralCircuit {
   private oligodendrocytes: Map<string, Oligodendrocyte> = new Map();
   private glialMetabolism = new GlialMetabolicInteractionEngine();
   private complementSurveillance = new ComplementSynapseSurveillance();
+  private ependymal = new EpendymalCellLayer();
+  private bloodBrainBarrier = new BloodBrainBarrier();
+  private extracellularMatrix = new ExtracellularMatrix();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -344,12 +353,18 @@ export class NeuralCircuit {
     const avgAtp = this.neurons.size ? Array.from(this.neurons.values()).reduce((sum,n)=>sum+n.getMitochondria().getState().atpPercentage,0)/this.neurons.size : 100;
     const avgOligo = Object.values(oligodendrocytes).length ? Object.values(oligodendrocytes).reduce((sum,o)=>sum+o.axonalAtpSupport,0)/Object.values(oligodendrocytes).length : 0;
     const glialMetabolism = this.glialMetabolism.step({dtMs:dt,spikeRateHz:totalSpikesThisStep/Math.max(dt/1000,0.001),atpPercentage:avgAtp,astrocyteLactateSupport:astroState.totalLactateDelivered>0?1:0,oligodendrocyteSupport:avgOligo,glutamateMm:astroState.totalGlutamateAbsorbed,extracellularKMm:astroState.extracellularKMm});
-    const csfState = this.csf.step(0, dt);
+    const ependymalState = this.ependymal.step(dt, this.glymphatic.getState().isSleeping ? 0.7 : 1, 0);
+    const csfState = this.csf.step(totalSpikesThisStep * 0.01, dt);
+    this.csf.replenishSink(dt);
+    const ecmState = this.extracellularMatrix.step(dt, Math.min(1, totalSpikesThisStep / 10), 0);
+    const bbbState = this.bloodBrainBarrier.step(dt, 0, Math.min(1, astroState.totalGlutamateAbsorbed / 100));
 
     // ৬. গ্লিম্ফ্যাটিক বর্জ্য সঞ্চয় ও নিষ্কাশন (মেটাবলিক ক্লোজড-লুপ)
     if (totalSpikesThisStep > 0 || totalVesiclesReleased > 0) {
       this.glymphatic.depositMetabolicWaste(totalSpikesThisStep * 0.08 + totalVesiclesReleased * 0.015);
     }
+    this.glymphatic.coupleToCSF(csfState.csfFlowRateMlPerMin);
+    this.glymphatic.setAquaporin4Polarization(Math.min(1, 0.6 + 0.4 * (astroState.totalLactateDelivered > 0 ? 1 : 0.8)));
     this.glymphatic.step(dt);
     const glymphaticState = this.glymphatic.getState();
 
@@ -382,6 +397,9 @@ export class NeuralCircuit {
       oligodendrocytes,
       glialMetabolism,
       complementSurveillance,
+      ependymal: ependymalState,
+      bloodBrainBarrier: bbbState,
+      extracellularMatrix: ecmState,
     };
   }
 
@@ -436,6 +454,9 @@ export class NeuralCircuit {
   public getOligodendrocyte(id: string): Oligodendrocyte | undefined { return this.oligodendrocytes.get(id); }
   public getGlialMetabolism(): GlialMetabolicInteractionEngine { return this.glialMetabolism; }
   public getComplementSurveillance(): ComplementSynapseSurveillance { return this.complementSurveillance; }
+  public getEpendymal(): EpendymalCellLayer { return this.ependymal; }
+  public getBloodBrainBarrier(): BloodBrainBarrier { return this.bloodBrainBarrier; }
+  public getExtracellularMatrix(): ExtracellularMatrix { return this.extracellularMatrix; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -447,6 +468,9 @@ export class NeuralCircuit {
     this.oligodendrocytes.forEach((o) => o.reset());
     this.glialMetabolism.reset();
     this.complementSurveillance.reset();
+    this.ependymal.reset();
+    this.bloodBrainBarrier.reset();
+    this.extracellularMatrix.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();

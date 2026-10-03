@@ -42,3 +42,6 @@ jobs:
 
       - name: Phase 21-24 glial architecture verification
         run: bunx tsx src/biophysics/tests/phase21To24Verification.ts
+
+      - name: Phase 25-27 fluid ECM BBB verification
+        run: bunx tsx src/biophysics/tests/phase25To27Verification.ts
