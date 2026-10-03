@@ -124,8 +124,6 @@ export class CellMembrane {
   private lastIp3ReceptorResult: Ip3ReceptorResult;
   private phospholipaseC: PhospholipaseC;
   private lastPhospholipaseCResult: PhospholipaseCResult;
-  private phospholipaseC: PhospholipaseC;
-  private lastPhospholipaseCResult: PhospholipaseCResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
