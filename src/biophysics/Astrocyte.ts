@@ -19,6 +19,7 @@ export interface AstrocyteConfig {
   bufferingRatePerSec: number;       // Kir4.1 বাফারিং হার (s^-1) - প্রমিত: 25.0
   glutamateUptakeRatePerSec: number; // GLT-1 শোষণ হার (s^-1) - প্রমিত: 40.0
   lactateShuttleRatePerSec: number;  // ল্যাকটেট পরিবহন হার - প্রমিত: 5.0
+  glutamineConversionRatePerSec: number;
 }
 
 export interface AstrocyteState {
@@ -28,6 +29,8 @@ export interface AstrocyteState {
   totalLactateDelivered: number;
   isBufferingActive: boolean;
   lactateShuttleActive: boolean;
+  glutaminePoolMm: number;
+  sodiumLoadFromGlutamate: number;
 }
 
 export class Astrocyte {
@@ -37,6 +40,8 @@ export class Astrocyte {
   private totalGlutamateAbsorbed: number = 0;
   private totalLactateDelivered: number = 0;
   private isBufferingActive: boolean = true;
+  private glutaminePoolMm = 0;
+  private sodiumLoadFromGlutamate = 0;
 
   constructor(customConfig?: Partial<AstrocyteConfig>) {
     this.config = {
@@ -44,6 +49,7 @@ export class Astrocyte {
       bufferingRatePerSec: 25.0,
       glutamateUptakeRatePerSec: 40.0,
       lactateShuttleRatePerSec: 5.0,
+      glutamineConversionRatePerSec: 8.0,
       ...customConfig,
     };
     this.extracellularKMm = this.config.baselineExtracellularKMm;
@@ -82,6 +88,8 @@ export class Astrocyte {
     const absorbed = cleftGlutamateMm * (this.config.glutamateUptakeRatePerSec / 1000.0) * dtMs;
     const actualAbsorbed = Math.min(cleftGlutamateMm, absorbed);
     this.totalGlutamateAbsorbed += actualAbsorbed;
+    this.sodiumLoadFromGlutamate += actualAbsorbed;
+    this.glutaminePoolMm += actualAbsorbed;
     return actualAbsorbed;
   }
 
@@ -89,6 +97,12 @@ export class Astrocyte {
    * Astrocyte-to-Neuron Lactate Shuttle (ANLS):
    * নিউরনের মাইটোকনড্রিয়ায় এটিপি স্তর ৮০% এর নিচে নামলে ল্যাকটেট এনার্জি সরবরাহ করে রিচার্জ করা।
    */
+  public convertGlutamine(dtMs: number): number {
+    const converted = Math.min(this.glutaminePoolMm, this.glutaminePoolMm * (this.config.glutamineConversionRatePerSec / 1000) * dtMs);
+    this.glutaminePoolMm -= converted;
+    return converted;
+  }
+
   public shuttleLactateToNeuron(mitochondria: Mitochondria, dtMs: number): number {
     const mitoState = mitochondria.getState();
     let delivered = 0;
@@ -119,6 +133,8 @@ export class Astrocyte {
       totalLactateDelivered: this.totalLactateDelivered,
       isBufferingActive: this.isBufferingActive,
       lactateShuttleActive: this.totalLactateDelivered > 0,
+      glutaminePoolMm: this.glutaminePoolMm,
+      sodiumLoadFromGlutamate: this.sodiumLoadFromGlutamate,
     };
   }
 
@@ -128,5 +144,7 @@ export class Astrocyte {
     this.totalGlutamateAbsorbed = 0;
     this.totalLactateDelivered = 0;
     this.isBufferingActive = true;
+    this.glutaminePoolMm = 0;
+    this.sodiumLoadFromGlutamate = 0;
   }
 }

@@ -39,3 +39,6 @@ jobs:
 
       - name: Phase 18-20 neuron architecture verification
         run: bunx tsx src/biophysics/tests/phase18To20Verification.ts
+
+      - name: Phase 21-24 glial architecture verification
+        run: bunx tsx src/biophysics/tests/phase21To24Verification.ts
