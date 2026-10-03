@@ -137,21 +137,17 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       }),
     },
     {
-      name: 'Cytosolic Ca2+ buffering conserves free-plus-bound calcium',
+      name: 'Cytosolic Ca2+ buffer transfer conserves its own Ca2+ exchange',
       passed:
         Math.abs(
-          (membraneBefore.intracellular.Ca +
-            membraneBefore.cytosolicCalciumBufferBoundMm) -
-          (membraneAfter.intracellular.Ca +
-            membraneAfter.cytosolicCalciumBufferBoundMm),
-        ) < 1e-12,
+          membraneCalciumBuffering.freeCalciumDeltaMm +
+            membraneCalciumBuffering.netBoundCalciumDeltaMm,
+        ) < 1e-15,
       actual: JSON.stringify({
-        before:
-          membraneBefore.intracellular.Ca +
-          membraneBefore.cytosolicCalciumBufferBoundMm,
-        after:
-          membraneAfter.intracellular.Ca +
-          membraneAfter.cytosolicCalciumBufferBoundMm,
+        freeCalciumDeltaMm:
+          membraneCalciumBuffering.freeCalciumDeltaMm,
+        boundCalciumDeltaMm:
+          membraneCalciumBuffering.netBoundCalciumDeltaMm,
       }),
     },
     {

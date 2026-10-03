@@ -267,3 +267,7 @@
 - Parameters aggregate buffer model; এগুলো কোনো একক neuronal calcium-binding protein-এর measured human kinetic constants হিসেবে দাবি করা হয় না।
 - বৈজ্ঞানিক ভিত্তি: neuronal cytosolic Ca2+ buffering Ca2+ signal-এর amplitude ও time-course নিয়ন্ত্রণ করে; buffer kinetics-এ (k_on/k_off) এবং affinity গুরুত্বপূর্ণ। citeturn0search0turn1search0
 
+
+
+- **Run #19 CI failure:** buffering mechanism-এর নিজস্ব free↔bound Ca2+ transfer সঠিক ছিল, কিন্তু verification পুরো membrane timestep-এর শুরু/শেষে free+bound Ca2+ অপরিবর্তিত থাকার assertion ব্যবহার করেছিল। একই timestep-এ PMCA/NCX এবং SERCA অতিরিক্তভাবে cytosolic Ca2+ সরিয়ে দেয়; তাই global before/after conservation assertion buffer mechanism-এর একক causal effect যাচাই করছিল না।
+- **Correction:** verification এখন `CalciumBufferingResult.freeCalciumDeltaMm + netBoundCalciumDeltaMm = 0` সরাসরি পরীক্ষা করে। এতে buffer-এর নিজস্ব mass-transfer conservation এবং পুরো-cell net Ca2+ balance আলাদা থাকে।
