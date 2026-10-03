@@ -312,7 +312,8 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
-      this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
+      this.lastPhospholipaseCResult = this.phospholipaseC.step(this.cellularSubstrate, subDt);
+       this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
       this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
       this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
