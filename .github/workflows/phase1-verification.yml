@@ -54,3 +54,12 @@ jobs:
 
       - name: Phase 34-36 mitochondrial quality and synaptic memory verification
         run: bunx tsx src/biophysics/tests/phase34To36Verification.ts
+
+      - name: Phase 37-39 motor circuit verification
+        run: bunx tsx src/biophysics/tests/phase37To39Verification.ts
+
+      - name: Phase 40-42 sensory processing verification
+        run: bunx tsx src/biophysics/tests/phase40To42Verification.ts
+
+      - name: Phase 43-45 olfactory limbic homeostasis verification
+        run: bunx tsx src/biophysics/tests/phase43To45Verification.ts
