@@ -49,6 +49,9 @@ export interface CellularSubstrateState {
   dagConcentrationUm: number;
   pkcPhosphorylatedSubstrateSites: number;
   gqActiveFraction: number;
+  gpcrLigandConcentrationUm: number;
+  gpcrLigandOccupancyFraction: number;
+  gpcrActiveFraction: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -71,6 +74,9 @@ export class CellularSubstrate {
   private dagConcentrationUm: number;
   private pkcPhosphorylatedSubstrateSites = 0;
   private gqActiveFraction = 0;
+  private gpcrLigandConcentrationUm = 0;
+  private gpcrLigandOccupancyFraction = 0;
+  private gpcrActiveFraction = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -141,6 +147,9 @@ export class CellularSubstrate {
       dagConcentrationUm: this.dagConcentrationUm,
       pkcPhosphorylatedSubstrateSites: this.pkcPhosphorylatedSubstrateSites,
       gqActiveFraction: this.gqActiveFraction,
+      gpcrLigandConcentrationUm: this.gpcrLigandConcentrationUm,
+      gpcrLigandOccupancyFraction: this.gpcrLigandOccupancyFraction,
+      gpcrActiveFraction: this.gpcrActiveFraction,
     };
   }
 
@@ -366,6 +375,31 @@ export class CellularSubstrate {
     this.dagConcentrationUm = valueUm;
   }
 
+  public setGpcrLigandConcentrationUm(valueUm: number): void {
+    if (!Number.isFinite(valueUm) || valueUm < 0) {
+      throw new Error('GPCR ligand concentration must be finite and non-negative');
+    }
+    this.gpcrLigandConcentrationUm = valueUm;
+  }
+
+  public setGpcrLigandOccupancyFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('GPCR ligand occupancy must be between 0 and 1');
+    }
+    this.gpcrLigandOccupancyFraction = value;
+  }
+
+  public setGpcrActiveFraction(value: number): void {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error('GPCR active fraction must be between 0 and 1');
+    }
+    this.gpcrActiveFraction = value;
+  }
+
+  public getGpcrActiveFraction(): number {
+    return this.gpcrActiveFraction;
+  }
+
   public setGqActiveFraction(value: number): void {
     if (!Number.isFinite(value) || value < 0 || value > 1) {
       throw new Error('Gq active fraction must be between 0 and 1');
@@ -487,5 +521,8 @@ export class CellularSubstrate {
     this.dagConcentrationUm = Math.max(0, this.config.initialDagConcentrationUm);
     this.pkcPhosphorylatedSubstrateSites = 0;
     this.gqActiveFraction = 0;
+    this.gpcrLigandConcentrationUm = 0;
+    this.gpcrLigandOccupancyFraction = 0;
+    this.gpcrActiveFraction = 0;
   }
 }

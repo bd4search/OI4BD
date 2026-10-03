@@ -29,6 +29,7 @@ import { PhospholipaseC, type PhospholipaseCResult } from './PhospholipaseC';
 import { ProteinKinaseC, type ProteinKinaseCResult } from './ProteinKinaseC';
 import { ProteinPhosphatase, type ProteinPhosphataseResult } from './ProteinPhosphatase';
 import { GqProtein, type GqProteinResult } from './GqProtein';
+import { GpcrReceptor, type GpcrReceptorResult } from './GpcrReceptor';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -57,6 +58,7 @@ export interface MembraneStepResult {
   proteinKinaseC: ProteinKinaseCResult;
   proteinPhosphatase: ProteinPhosphataseResult;
   gqProtein: GqProteinResult;
+  gpcrReceptor: GpcrReceptorResult;
 }
 
 export interface MembraneState {
@@ -137,6 +139,9 @@ export class CellMembrane {
   private gqProtein: GqProtein;
   private lastGqProteinResult: GqProteinResult;
   private phospholipaseCManualOverride = false;
+  private gqManualOverride = false;
+  private gpcrReceptor: GpcrReceptor;
+  private lastGpcrReceptorResult: GpcrReceptorResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -191,6 +196,8 @@ export class CellMembrane {
     this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
     this.gqProtein = new GqProtein();
     this.lastGqProteinResult = this.createEmptyGqProteinResult();
+    this.gpcrReceptor = new GpcrReceptor();
+    this.lastGpcrReceptorResult = this.createEmptyGpcrReceptorResult();
   }
 
   /**
@@ -211,7 +218,22 @@ export class CellMembrane {
 
   public setGqReceptorActivation(signal: number): void {
     this.gqProtein.setReceptorActivationSignal(signal);
+    this.gqManualOverride = true;
     this.phospholipaseCManualOverride = false;
+  }
+
+  public setGpcrLigandConcentrationUm(concentrationUm: number): void {
+    this.gpcrReceptor.setLigandConcentrationUm(concentrationUm);
+    this.gqManualOverride = false;
+    this.phospholipaseCManualOverride = false;
+  }
+
+  public getGpcrReceptor(): GpcrReceptor {
+    return this.gpcrReceptor;
+  }
+
+  public getLastGpcrReceptorResult(): GpcrReceptorResult {
+    return { ...this.lastGpcrReceptorResult };
   }
 
   public getGqProtein(): GqProtein {
@@ -321,6 +343,7 @@ export class CellMembrane {
         proteinKinaseC: this.lastProteinKinaseCResult,
         proteinPhosphatase: this.lastProteinPhosphataseResult,
         gqProtein: this.lastGqProteinResult,
+        gpcrReceptor: this.lastGpcrReceptorResult,
       };
     }
 
@@ -368,6 +391,12 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastGpcrReceptorResult = this.gpcrReceptor.step(this.cellularSubstrate, subDt);
+      if (!this.gqManualOverride) {
+        this.gqProtein.setReceptorActivationSignal(
+          this.lastGpcrReceptorResult.activeFractionAfter,
+        );
+      }
       this.lastGqProteinResult = this.gqProtein.step(this.cellularSubstrate, subDt);
       if (!this.phospholipaseCManualOverride) {
         this.phospholipaseC.setReceptorActivationSignal(
@@ -494,6 +523,9 @@ export class CellMembrane {
     this.proteinPhosphatase.reset();
     this.gqProtein.reset();
     this.lastGqProteinResult = this.createEmptyGqProteinResult();
+    this.gpcrReceptor.reset();
+    this.lastGpcrReceptorResult = this.createEmptyGpcrReceptorResult();
+    this.gqManualOverride = false;
     this.phospholipaseCManualOverride = false;
     this.lastProteinPhosphataseResult = this.createEmptyProteinPhosphataseResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
@@ -575,6 +607,17 @@ export class CellMembrane {
       phosphorylationEvents: 0,
       atpUnitsConsumed: 0,
       phosphorylatedSubstrateSites: 0,
+    };
+  }
+
+  private createEmptyGpcrReceptorResult(): GpcrReceptorResult {
+    return {
+      ligandConcentrationUm: 0,
+      ligandOccupancyFraction: 0,
+      occupancyChangeFraction: 0,
+      targetActiveFraction: this.gpcrReceptor.getConfig().basalActivityFraction,
+      activeFractionBefore: this.gpcrReceptor.getConfig().basalActivityFraction,
+      activeFractionAfter: this.gpcrReceptor.getConfig().basalActivityFraction,
     };
   }
 
