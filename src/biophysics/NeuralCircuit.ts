@@ -45,6 +45,9 @@ import { MetabolicFailureRecoveryEngine, type MetabolicFailureRecoveryState } fr
 import { BasalGangliaActionSelectionEngine, type BasalGangliaState } from './BasalGangliaActionSelectionEngine';
 import { CerebellarMotorLearningEngine, type CerebellarMotorState } from './CerebellarMotorLearningEngine';
 import { MotorSystemIntegrationEngine, type MotorSystemState } from './MotorSystemIntegrationEngine';
+import { VisualSensoryProcessingEngine, type VisualSensoryState } from './VisualSensoryProcessingEngine';
+import { AuditorySensoryProcessingEngine, type AuditorySensoryState } from './AuditorySensoryProcessingEngine';
+import { SomatosensoryProcessingEngine, type SomatosensoryState } from './SomatosensoryProcessingEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -90,6 +93,9 @@ export interface CircuitState {
   basalGanglia: BasalGangliaState;
   cerebellarMotor: CerebellarMotorState;
   motorSystem: MotorSystemState;
+  visualSensory: VisualSensoryState;
+  auditorySensory: AuditorySensoryState;
+  somatosensory: SomatosensoryState;
 }
 
 export class NeuralCircuit {
@@ -113,6 +119,9 @@ export class NeuralCircuit {
   private basalGanglia = new BasalGangliaActionSelectionEngine();
   private cerebellarMotor = new CerebellarMotorLearningEngine();
   private motorSystem = new MotorSystemIntegrationEngine();
+  private visualSensory = new VisualSensoryProcessingEngine();
+  private auditorySensory = new AuditorySensoryProcessingEngine();
+  private somatosensory = new SomatosensoryProcessingEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -141,6 +150,9 @@ export class NeuralCircuit {
     this.basalGanglia = new BasalGangliaActionSelectionEngine();
     this.cerebellarMotor = new CerebellarMotorLearningEngine();
     this.motorSystem = new MotorSystemIntegrationEngine();
+    this.visualSensory = new VisualSensoryProcessingEngine();
+    this.auditorySensory = new AuditorySensoryProcessingEngine();
+    this.somatosensory = new SomatosensoryProcessingEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -498,6 +510,12 @@ export class NeuralCircuit {
       membranePotentialMv: this.neurons.size ? Array.from(this.neurons.values()).reduce((s,n)=>s+n.getState().membranePotentialMv,0)/this.neurons.size : -65,
     });
 
+    // Phase 40–42: sensory transduction/relay states feed the existing thalamocortical controller.
+    const attentionGain = brainStateControl.attention;
+    const visualSensory = this.visualSensory.step({dtMs:dt,luminance:0.7,contrast:0.6,motion:0.4,colorContrast:0.5,spatialDetail:0.7,corticalFeedback:microcircuitState.netDrive,attentionGain});
+    const auditorySensory = this.auditorySensory.step({dtMs:dt,soundIntensity:0.5,frequency:0.5,temporalModulation:0.5,spatialCue:0.5,corticalFeedback:microcircuitState.netDrive,attentionGain});
+    const somatosensory = this.somatosensory.step({dtMs:dt,touch:0.5,proprioception:0.4,temperature:0.3,nociceptiveDrive:0.05,bodyLocation:0.5,attentionGain});
+
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
@@ -560,6 +578,9 @@ export class NeuralCircuit {
       basalGanglia,
       cerebellarMotor,
       motorSystem,
+      visualSensory,
+      auditorySensory,
+      somatosensory,
     };
   }
 
@@ -626,6 +647,9 @@ export class NeuralCircuit {
   public getBasalGanglia(): BasalGangliaActionSelectionEngine { return this.basalGanglia; }
   public getCerebellarMotor(): CerebellarMotorLearningEngine { return this.cerebellarMotor; }
   public getMotorSystem(): MotorSystemIntegrationEngine { return this.motorSystem; }
+  public getVisualSensory(): VisualSensoryProcessingEngine { return this.visualSensory; }
+  public getAuditorySensory(): AuditorySensoryProcessingEngine { return this.auditorySensory; }
+  public getSomatosensory(): SomatosensoryProcessingEngine { return this.somatosensory; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -649,6 +673,9 @@ export class NeuralCircuit {
     this.basalGanglia.reset();
     this.cerebellarMotor.reset();
     this.motorSystem.reset();
+    this.visualSensory.reset();
+    this.auditorySensory.reset();
+    this.somatosensory.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
