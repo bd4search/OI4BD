@@ -216,6 +216,10 @@ export class CellMembrane {
   public getInjectedCurrent(): number {
     return this.injectedCurrentNanoAmps;
   }
+\n  public getCellularSubstrateState() {
+    return this.cellularSubstrate.getState();
+  }
+
 
   public setPhospholipaseCActivation(signal: number): void {
     this.phospholipaseC.setReceptorActivationSignal(signal);
