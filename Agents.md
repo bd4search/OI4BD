@@ -234,3 +234,16 @@
 - Kinetic rates aggregate model parameters; নির্দিষ্ট human isoform-এর measured kinetic constants হিসেবে এগুলো দাবি করা হয় না।
 
 - **Run #15 CI failure:** নতুন Ca2+ extrusion যুক্ত হওয়ার পর পুরোনো test net intracellular Ca বৃদ্ধিকে Ca2+ influx-এর প্রমাণ হিসেবে ব্যবহার করছিল। PMCA/NCX একই timestep-এ Ca2+ সরিয়ে দেওয়ায় এটি causal test ছিল না। সংশোধন: channel-specific inward Ca current এবং calcium-load signal আলাদাভাবে যাচাই করা হয়; net Ca state-কে influx-এর একমাত্র প্রমাণ হিসেবে ব্যবহার করা হয় না।
+
+
+## Phase 1 Batch E — SERCA intracellular Ca2+ reuptake
+
+- `Serca.ts` যুক্ত হয়েছে এবং SERCA-কে cytosol → ER active Ca2+ transport হিসেবে আলাদা cellular mechanism করা হয়েছে।
+- প্রতি completed SERCA cycle-এ 2 Ca2+ cytosol থেকে ER-এ স্থানান্তর এবং 1 ATP equivalent consumption করা হয়।
+- ER calcium এখন `CellularSubstrate`-এর authoritative compartment state: `endoplasmicReticulumCalciumMm`।
+- ER volume আলাদা model parameter হিসেবে রাখা হয়েছে; cytosolic Ca2+ কমে এবং ER luminal Ca2+ একই molecular transfer-এর conservation অনুযায়ী বাড়ে।
+- SERCA plasma membrane transporter নয়, তাই এর জন্য membrane voltage derivative-এ কোনো artificial plasma current যোগ করা হয়নি।
+- ATP সীমা ও cytosolic Ca2+ availability অনুযায়ী completed cycles bounded থাকে।
+- Verification-এ mechanism-specific SERCA cycle, 2:1 Ca2+/ATP stoichiometry, cytosolic Ca2+ sequestration, ER Ca2+ বৃদ্ধি এবং ATP consumption পরীক্ষা যুক্ত হয়েছে।
+- SERCA kinetic rate/half-activation aggregate model parameters; এগুলো নির্দিষ্ট human SERCA isoform-এর measured kinetic constants হিসেবে দাবি করা হয় না।
+- বৈজ্ঞানিক ভিত্তি: SERCA cytosolic Ca2+ ER/SR lumen-এ ATP-driven active transport করে; প্রচলিত stoichiometry প্রতি ATP-তে 2 Ca2+। citeturn0search4turn0search9

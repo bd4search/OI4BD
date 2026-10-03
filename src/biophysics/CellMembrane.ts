@@ -22,6 +22,7 @@ import { CellularSubstrate } from './CellularSubstrate';
 import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
 import { CalciumChlorideChannels } from './CalciumChlorideChannels';
 import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostasis';
+import { Serca, type SercaResult } from './Serca';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -43,6 +44,7 @@ export interface MembraneStepResult {
   calciumCurrent: number;
   chlorideCurrent: number;
   calciumHomeostasis: CalciumHomeostasisResult;
+  sercaResult: SercaResult;
 }
 
 export interface MembraneState {
@@ -108,6 +110,8 @@ export class CellMembrane {
   private calciumChlorideChannels: CalciumChlorideChannels;
   private calciumHomeostasis: CalciumHomeostasis;
   private lastCalciumHomeostasisResult: CalciumHomeostasisResult;
+  private serca: Serca;
+  private lastSercaResult: SercaResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -148,6 +152,8 @@ export class CellMembrane {
     this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
     this.calciumHomeostasis = new CalciumHomeostasis();
     this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
+    this.serca = new Serca();
+    this.lastSercaResult = this.createEmptySercaResult();
   }
 
   /**
@@ -225,6 +231,7 @@ export class CellMembrane {
         calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
         chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
         calciumHomeostasis: this.lastCalciumHomeostasisResult,
+        sercaResult: this.lastSercaResult,
       };
     }
 
@@ -272,6 +279,7 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
       // Legacy current-proportional mitochondrial pump-cost আর authoritative নয়।
       this.cellularSubstrate.step(subDt);
@@ -295,6 +303,7 @@ export class CellMembrane {
       calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
       chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
       calciumHomeostasis: this.lastCalciumHomeostasisResult,
+      sercaResult: this.lastSercaResult,
     };
   }
 
@@ -368,6 +377,7 @@ export class CellMembrane {
     this.lastPumpResult = this.createEmptyPumpResult();
     this.calciumChlorideChannels.reset();
     this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
+    this.lastSercaResult = this.createEmptySercaResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -399,12 +409,31 @@ export class CellMembrane {
     return { ...this.lastCalciumHomeostasisResult };
   }
 
+  public getSerca(): Serca {
+    return this.serca;
+  }
+
+  public getLastSercaResult(): SercaResult {
+    return { ...this.lastSercaResult };
+  }
+
   public getLastPumpResult(): NaKAtpaseResult {
     return { ...this.lastPumpResult };
   }
 
   private createEmptyCalciumHomeostasisResult(): CalciumHomeostasisResult {
     return { pmcaRequestedCycles: 0, pmcaCompletedCycles: 0, pmcaAtpUnitsConsumed: 0, pmcaCalciumExtrudedMolecules: 0, pmcaCalciumIntracellularDeltaMm: 0, ncxRequestedCycles: 0, ncxCompletedCycles: 0, ncxCalciumExtrudedMolecules: 0, ncxSodiumImportedMolecules: 0, ncxCalciumIntracellularDeltaMm: 0, ncxSodiumIntracellularDeltaMm: 0, pmcaCurrentNa: 0, ncxCurrentNa: 0 };
+  }
+
+  private createEmptySercaResult(): SercaResult {
+    return {
+      requestedCycles: 0,
+      completedCycles: 0,
+      atpUnitsConsumed: 0,
+      calciumSequesteredMolecules: 0,
+      cytosolicCalciumDeltaMm: 0,
+      endoplasmicReticulumCalciumDeltaMm: 0,
+    };
   }
 
   private createEmptyPumpResult(): NaKAtpaseResult {

@@ -25,6 +25,8 @@ export interface CellularSubstrateConfig {
   capacitanceNanoFarads: number;
   maxAtpUnits: number;
   baselineAtpUnits: number;
+  endoplasmicReticulumVolumeFemtoliters: number;
+  restingEndoplasmicReticulumCalciumMm: number;
 }
 
 export interface CellularSubstrateState {
@@ -37,6 +39,7 @@ export interface CellularSubstrateState {
   metabolicDemandRate: number;
   totalChargePicoCoulombs: number;
   calciumLoadPicoCoulombs: number;
+  endoplasmicReticulumCalciumMm: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -50,6 +53,7 @@ export class CellularSubstrate {
   private atpUnits: number;
   private metabolicDemandRate = 0;
   private calciumLoadPicoCoulombs = 0;
+  private endoplasmicReticulumCalciumMm: number;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -61,6 +65,8 @@ export class CellularSubstrate {
       capacitanceNanoFarads: 1,
       maxAtpUnits: 10000,
       baselineAtpUnits: 10000,
+      endoplasmicReticulumVolumeFemtoliters: 100,
+      restingEndoplasmicReticulumCalciumMm: 0.5,
       ...custom,
     };
 
@@ -68,6 +74,10 @@ export class CellularSubstrate {
     this.atpUnits = Math.min(
       this.config.maxAtpUnits,
       Math.max(0, this.config.baselineAtpUnits),
+    );
+    this.endoplasmicReticulumCalciumMm = Math.max(
+      0,
+      this.config.restingEndoplasmicReticulumCalciumMm,
     );
 
     this.intracellular = {
@@ -101,6 +111,7 @@ export class CellularSubstrate {
       totalChargePicoCoulombs:
         this.config.capacitanceNanoFarads * this.membranePotentialMv,
       calciumLoadPicoCoulombs: this.calciumLoadPicoCoulombs,
+      endoplasmicReticulumCalciumMm: this.endoplasmicReticulumCalciumMm,
     };
   }
 
@@ -200,6 +211,47 @@ export class CellularSubstrate {
     return inwardChargePicoCoulombs;
   }
 
+  public sequesterCalciumToEndoplasmicReticulum(calciumMolecules: number): {
+    transferredMolecules: number;
+    cytosolicCalciumDeltaMm: number;
+    endoplasmicReticulumCalciumDeltaMm: number;
+  } {
+    if (!Number.isFinite(calciumMolecules) || calciumMolecules < 0) {
+      throw new Error('SERCA calcium transfer must be finite and non-negative');
+    }
+
+    const cytosolicMoleculesPerMm =
+      AVOGADRO *
+      this.config.intracellularVolumeFemtoliters *
+      FEMTOLITER_TO_LITER /
+      1000;
+    const erMoleculesPerMm =
+      AVOGADRO *
+      this.config.endoplasmicReticulumVolumeFemtoliters *
+      FEMTOLITER_TO_LITER /
+      1000;
+
+    const availableCytosolicMolecules =
+      this.intracellular.Ca * cytosolicMoleculesPerMm;
+    const transferredMolecules = Math.min(
+      calciumMolecules,
+      availableCytosolicMolecules,
+    );
+    const cytosolicDeltaMm =
+      transferredMolecules / cytosolicMoleculesPerMm;
+    const erDeltaMm =
+      transferredMolecules / erMoleculesPerMm;
+
+    this.intracellular.Ca -= cytosolicDeltaMm;
+    this.endoplasmicReticulumCalciumMm += erDeltaMm;
+
+    return {
+      transferredMolecules,
+      cytosolicCalciumDeltaMm: -cytosolicDeltaMm,
+      endoplasmicReticulumCalciumDeltaMm: erDeltaMm,
+    };
+  }
+
   public consumeAtp(units: number): number {
     if (!Number.isFinite(units) || units < 0) {
       throw new Error('ATP consumption must be finite and non-negative');
@@ -243,5 +295,9 @@ export class CellularSubstrate {
     );
     this.metabolicDemandRate = 0;
     this.calciumLoadPicoCoulombs = 0;
+    this.endoplasmicReticulumCalciumMm = Math.max(
+      0,
+      this.config.restingEndoplasmicReticulumCalciumMm,
+    );
   }
 }

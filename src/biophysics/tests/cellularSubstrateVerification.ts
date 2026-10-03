@@ -36,6 +36,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneAfter = membrane.getCellularSubstrate().getState();
   const membranePump = membraneStep.pumpResult;
   const membraneCalciumHomeostasis = membraneStep.calciumHomeostasis;
+  const membraneSerca = membraneStep.sercaResult;
   const membraneState = membrane.getState();
 
   const checks = [
@@ -115,6 +116,34 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         membraneCalciumHomeostasis.ncxCalciumIntracellularDeltaMm <= 0 &&
         membraneCalciumHomeostasis.ncxSodiumIntracellularDeltaMm >= 0,
       actual: JSON.stringify(membraneCalciumHomeostasis),
+    },
+    {
+      name: 'SERCA actively sequesters Ca2+ into the ER',
+      passed:
+        membraneSerca.completedCycles > 0 &&
+        membraneSerca.calciumSequesteredMolecules > 0 &&
+        membraneSerca.cytosolicCalciumDeltaMm < 0 &&
+        membraneSerca.endoplasmicReticulumCalciumDeltaMm > 0 &&
+        membraneSerca.atpUnitsConsumed > 0 &&
+        membraneAfter.endoplasmicReticulumCalciumMm >
+          membraneBefore.endoplasmicReticulumCalciumMm,
+      actual: JSON.stringify({
+        serca: membraneSerca,
+        erCalciumBefore: membraneBefore.endoplasmicReticulumCalciumMm,
+        erCalciumAfter: membraneAfter.endoplasmicReticulumCalciumMm,
+      }),
+    },
+    {
+      name: 'SERCA preserves 2 Ca2+ : 1 ATP stoichiometry',
+      passed:
+        membraneSerca.calciumSequesteredMolecules ===
+          membraneSerca.completedCycles * 2 &&
+        Math.abs(
+          membraneSerca.atpUnitsConsumed -
+            membraneSerca.completedCycles /
+              membrane.getSerca().getConfig().atpMoleculesPerUnit,
+        ) < 1e-18,
+      actual: JSON.stringify(membraneSerca),
     },
     {
       name: 'PMCA and NCX preserve transport stoichiometry',
