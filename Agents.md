@@ -570,3 +570,36 @@ RRP, recycling pool এবং reserve pool কার্যগতভাবে আ
 - integrated synapse test Phase 9 fusion output থেকে recycling pipeline এবং তারপর vesicle pool state-এ causal coupling যাচাই করে।
 - reset test transient recycling compartments clear করে।
 - pool integration membrane recycling এবং reserve-to-RRP mobilization-কে আলাদা রাখে, যাতে double counting regression না হয়।
+
+
+---
+
+## Phase 11 — active-zone vesicle docking ও molecular priming
+
+### সম্পন্ন
+- `src/biophysics/VesicleDockingPrimingEngine.ts` যোগ হয়েছে।
+- RRP vesicle readiness-কে aggregate state হিসেবে docking → priming → super-priming ধারায় model করা হয়েছে।
+- Munc13/Munc18-like priming influence-কে পৃথক molecule-by-molecule simulation না করে priming kinetics-এর regulatory layer হিসেবে প্রকাশ করা হয়েছে।
+- primed এবং super-primed readiness এখন Phase 9-এর Ca²⁺ release probability-কে gating করে।
+- ATP availability priming ও super-priming kinetics-কে modulate করে।
+- actual fusion-এর পরে primed/super-primed readiness আংশিকভাবে consume হয়।
+- direct, ATP-sensitive, post-fusion depletion এবং integrated regression checks যোগ হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+RRP vesicle release-ready করতে docking ও molecular priming প্রয়োজন; SNARE assembly এবং Munc13/Munc18 এই priming machinery-এর গুরুত্বপূর্ণ অংশ। citeturn0search1turn0search3turn0search12
+RIM/Munc13 active-zone organization ও priming-এ যুক্ত, এবং primed vesicle Ca²⁺ influx-এর পরে দ্রুত fusion-এর substrate হিসেবে কাজ করে। citeturn0search12turn0search14
+Docking activity-নির্ভরভাবে reversible হতে পারে, তাই Phase 11-এ reversible kinetic state রাখা হয়েছে। citeturn0search11
+
+### ডিজাইন সীমা
+- এটি Munc13-1, Munc18-1, RIM, Complexin, Syntaxin-1, SNAP-25 এবং VAMP2-এর পূর্ণ molecular structure simulation নয়।
+- docking/priming fractions aggregate state; active-zone nanometer geometry এবং individual binding-site stoichiometry আলাদা করা হয়নি।
+- super-priming bounded readiness state; নির্দিষ্ট molecular complex হিসেবে আলাদা করা হয়নি।
+- ATP effect shared energetic factor; NSF/SNAP ATPase, Munc13 conformational cycle এবং individual GTP/Ca²⁺ binding events আলাদা ledger নয়।
+- `NeurotransmitterPool`-এর RRP count authoritative; Phase 11 readiness layer তার উপর regulatory gate হিসেবে কাজ করে।
+- synchronous বনাম asynchronous release এবং পৃথক Ca²⁺ sensor isoforms পরবর্তী refinement-এর বিষয়।
+
+### Regression protection
+- low-ATP থেকে full-ATP অবস্থায় priming progression পরীক্ষা করা হয়েছে।
+- fusion-এর পরে primed readiness কমে কি না পরীক্ষা করা হয়েছে।
+- reset সব docking/priming state clear করে।
+- integrated SynapticJunction test Phase 9 Ca²⁺ release-এর সঙ্গে Phase 11 active-zone readiness coupling পরীক্ষা করে।

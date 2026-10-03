@@ -24,6 +24,10 @@ import {
   SynapticVesicleRecyclingEngine,
   type SynapticVesicleRecyclingResult,
 } from './SynapticVesicleRecyclingEngine';
+import {
+  VesicleDockingPrimingEngine,
+  type VesicleDockingPrimingResult,
+} from './VesicleDockingPrimingEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -50,6 +54,7 @@ export interface SynapseState {
   releasedMolecules: number;
   presynapticRelease: PresynapticCalciumReleaseResult;
   vesicleRecycling: SynapticVesicleRecyclingResult;
+  vesicleDockingPriming: VesicleDockingPrimingResult;
 }
 
 export class SynapticJunction {
@@ -58,6 +63,7 @@ export class SynapticJunction {
   private vesiclePool: NeurotransmitterPool;
   private presynapticRelease: PresynapticCalciumReleaseEngine;
   private vesicleRecycling: SynapticVesicleRecyclingEngine;
+  private vesicleDockingPriming: VesicleDockingPrimingEngine;
 
   // গতিশীল বায়োকেমিক্যাল স্টেট
   private presynapticVoltage: number = -65.0;
@@ -95,6 +101,7 @@ export class SynapticJunction {
       calciumReversalPotentialMv: this.config.ECa_mV,
     });
     this.vesicleRecycling = new SynapticVesicleRecyclingEngine();
+    this.vesicleDockingPriming = new VesicleDockingPrimingEngine();
   }
 
   /**
@@ -116,16 +123,17 @@ export class SynapticJunction {
     this.mCa = presynapticRelease.calciumChannelOpenFraction;
     this.calciumCurrentNa = presynapticRelease.calciumCurrentNa;
     this.calciumConcUm = presynapticRelease.calciumNanodomainMicroMolar;
-    const fusionProbability = presynapticRelease.fusionProbability;
+    const dockingPriming = this.vesicleDockingPriming.step(this.vesiclePool.getState().rrp, dt, atpMultiplier);
+    const fusionProbability = presynapticRelease.fusionProbability * dockingPriming.fusionCompetence;
 
     // ৪. কোয়ান্টাল রিলিজ ও ক্লেফটে ট্রান্সমিটার ব্যাপন (mM)
     let releasedMolecules = 0;
     if (presynapticRelease.fusionTriggered) {
       releasedMolecules = this.vesiclePool.triggerRelease(fusionProbability);
       if (releasedMolecules > 0) {
-        this.presynapticRelease.registerFusion(
-          Math.min(1, releasedMolecules / (3000 * 30)),
-        );
+        const releasedVesicles = releasedMolecules / this.vesiclePool.getMoleculesPerVesicle();
+        this.presynapticRelease.registerFusion(Math.min(1, releasedVesicles / 30));
+        this.vesicleDockingPriming.registerFusion(releasedVesicles);
       }
     }
     if (releasedMolecules > 0) {
@@ -180,6 +188,7 @@ export class SynapticJunction {
       releasedMolecules,
       presynapticRelease: this.presynapticRelease.getState(),
       vesicleRecycling,
+      vesicleDockingPriming: dockingPriming,
     };
   }
 
@@ -209,6 +218,7 @@ export class SynapticJunction {
         uncoatedVesicles: 0,
         refilledVesicles: 0,
       },
+      vesicleDockingPriming: this.vesicleDockingPriming.getState(),
     };
   }
 
@@ -228,6 +238,10 @@ export class SynapticJunction {
     return this.vesicleRecycling;
   }
 
+  public getVesicleDockingPrimingEngine(): VesicleDockingPrimingEngine {
+    return this.vesicleDockingPriming;
+  }
+
   public reset(): void {
     this.presynapticVoltage = -65.0;
     this.mCa = 0;
@@ -238,6 +252,7 @@ export class SynapticJunction {
     this.vesiclePool.reset();
     this.presynapticRelease.reset();
     this.vesicleRecycling.reset();
+    this.vesicleDockingPriming.reset();
     this.postsynapticSpine.reset();
   }
 }
