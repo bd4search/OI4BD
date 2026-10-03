@@ -33,3 +33,6 @@ jobs:
 
       - name: Phase 12-14 synaptic loop verification
         run: bunx tsx src/biophysics/tests/phase12To14Verification.ts
+
+      - name: Phase 15-17 synaptic plasticity verification
+        run: bunx tsx src/biophysics/tests/phase15To17Verification.ts
