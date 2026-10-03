@@ -48,3 +48,6 @@ jobs:
 
       - name: Phase 28-30 metabolism memory microcircuit verification
         run: bunx tsx src/biophysics/tests/phase28To30Verification.ts
+
+      - name: Phase 31-33 thalamocortical state memory verification
+        run: bunx tsx src/biophysics/tests/phase31To33Verification.ts
