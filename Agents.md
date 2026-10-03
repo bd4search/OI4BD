@@ -195,3 +195,11 @@
 
 ### বৈজ্ঞানিক সতর্কতা
 বর্তমান কোডের প্রতিটি সমীকরণ/প্যারামিটারকে মানব নিউরনের পূর্ণ জৈবিক সমতুল্য হিসেবে ধরে নেওয়া যাবে না। Phase 1-এ যে mechanism বাস্তবে code ও verification-এ যুক্ত হয়েছে, শুধু সেটিকেই “verified implementation” হিসেবে গণ্য করা হবে; biological fidelity ধাপে ধাপে parameter ও mechanism validation-এর মাধ্যমে উন্নত করা হবে।
+
+### Phase 1 Batch B — Na+/K+ pump integration
+- NaKAtpase.ts এখন standalone test mechanism-এর পাশাপাশি membrane timestep থেকে Na+ influx/K+ efflux নিয়ে continuous pump drive তৈরি করে।
+- Baseline turnover বজায় থাকে এবং সাম্প্রতিক channel-mediated ion load বাড়লে activity-driven recruitment হয়।
+- Pump-এর প্রতি সম্পন্ন cycle-এ 3 Na+ export, 2 K+ import এবং 1 ATP molecule equivalent consumption বজায় থাকে।
+- CellMembrane.step() এখন pump-কে CellularSubstrate-এর ion concentration ও ATP ledger-এর সঙ্গে সরাসরি যুক্ত করে।
+- Legacy current-proportional mitochondrial pump-cost আর membrane ATP result-এর authoritative source নয়।
+- এই batch-এর CI green হওয়ার পর পরবর্তী Ca2+/Cl- mechanism batch শুরু করা হবে।

@@ -13,13 +13,18 @@
 import type { CellularSubstrate, IonName } from './CellularSubstrate';
 
 const AVOGADRO = 6.02214076e23;
+const FARADAY_C_PER_MOL = 96485.33212;
 const FEMTOLITER_TO_LITER = 1e-15;
 
 export interface NaKAtpaseConfig {
   /** ATP molecules represented by one normalized substrate ATP unit. */
   atpMoleculesPerUnit: number;
-  /** Maximum pump turnover in physical ATPase cycles per millisecond. */
+  /** Maximum aggregate pump turnover for this modeled cell in cycles/ms. */
   maxCyclesPerMs: number;
+  /** Baseline turnover that remains active without recent channel flux. */
+  baselineCyclesPerMs: number;
+  /** Fraction of recent Na/K channel ion demand that recruits extra turnover. */
+  activityCouplingFraction: number;
 }
 
 export interface NaKAtpaseResult {
@@ -38,7 +43,9 @@ export class NaKAtpase {
   constructor(custom?: Partial<NaKAtpaseConfig>) {
     this.config = {
       atpMoleculesPerUnit: 10000,
-      maxCyclesPerMs: 120000,
+      maxCyclesPerMs: 2200,
+      baselineCyclesPerMs: 0.02,
+      activityCouplingFraction: 0.05,
       ...custom,
     };
 
@@ -54,12 +61,49 @@ export class NaKAtpase {
     ) {
       throw new Error('maxCyclesPerMs must be finite and non-negative');
     }
+    if (
+      !Number.isFinite(this.config.baselineCyclesPerMs) ||
+      this.config.baselineCyclesPerMs < 0
+    ) {
+      throw new Error('baselineCyclesPerMs must be finite and non-negative');
+    }
+    if (
+      !Number.isFinite(this.config.activityCouplingFraction) ||
+      this.config.activityCouplingFraction < 0
+    ) {
+      throw new Error('activityCouplingFraction must be finite and non-negative');
+    }
   }
 
   public getConfig(): NaKAtpaseConfig {
     return { ...this.config };
   }
 
+  /**
+   * Drive the pump continuously from preceding Na+ influx and K+ efflux.
+   * The baseline term preserves resting transport; the activity term recruits
+   * additional turnover when channel-mediated ion loading rises.
+   */
+  public pumpFromIonCurrents(
+    substrate: CellularSubstrate,
+    sodiumCurrentNa: number,
+    potassiumCurrentNa: number,
+    dtMs: number,
+  ): NaKAtpaseResult {
+    if (!Number.isFinite(sodiumCurrentNa) || !Number.isFinite(potassiumCurrentNa)) {
+      throw new Error('ion currents must be finite');
+    }
+    if (!Number.isFinite(dtMs) || dtMs < 0) {
+      throw new Error('dtMs must be finite and non-negative');
+    }
+
+    const sodiumInfluxMolecules = Math.max(0, -sodiumCurrentNa) * 1e-9 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
+    const potassiumEffluxMolecules = Math.max(0, potassiumCurrentNa) * 1e-9 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
+    const activityDrivenCycles = Math.max(sodiumInfluxMolecules / 3, potassiumEffluxMolecules / 2) * this.config.activityCouplingFraction;
+    const baselineCycles = this.config.baselineCyclesPerMs * dtMs;
+
+    return this.pump(substrate, Math.max(baselineCycles, activityDrivenCycles), dtMs);
+  }
   /**
    * Execute a requested number of pump cycles.
    *

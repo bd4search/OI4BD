@@ -19,6 +19,7 @@ import { Mitochondria, type MitochondriaState } from './Mitochondria';
 import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './constants';
 import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
 import { CellularSubstrate } from './CellularSubstrate';
+import { NaKAtpase } from './NaKAtpase';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -95,6 +96,8 @@ export class CellMembrane {
   private mitochondria: Mitochondria;
   /** Chemical state shared with the membrane dynamics. */
   private cellularSubstrate: CellularSubstrate;
+  /** Stoichiometric membrane Na+/K+ pump coupled to the cellular substrate. */
+  private sodiumPotassiumPump: NaKAtpase;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -129,6 +132,7 @@ export class CellMembrane {
       this.Vm
     );
     this.mitochondria = new Mitochondria();
+    this.sodiumPotassiumPump = new NaKAtpase();
   }
 
   /**
@@ -192,7 +196,7 @@ export class CellMembrane {
         leakCurrent: this.calculateLeakCurrent(this.Vm),
         sodiumCurrent: this.ionGates.calculateSodiumCurrent(this.Vm),
         potassiumCurrent: this.ionGates.calculatePotassiumCurrent(this.Vm),
-        atpUnits: this.mitochondria.getState().currentAtp,
+        atpUnits: this.cellularSubstrate.getState().atpUnits,
         isSpiking: this.Vm > 0,
       };
     }
@@ -226,9 +230,15 @@ export class CellMembrane {
       this.cellularSubstrate.applyCurrentFlux('Na', currentNa, subDt, 1);
       this.cellularSubstrate.applyCurrentFlux('K', currentK, subDt, 1);
 
-      // বর্তমান legacy metabolic model এখনও রাখা হয়েছে; পরের ধাপে এটিকে
-      // substrate ATP/pump engine-এর সঙ্গে একীভূত করা হবে।
-      this.mitochondria.step(currentNa, currentK, subDt);
+      // Na+/K+ ATPase এখন সরাসরি substrate-এর ion state ও ATP ledger-এ কাজ করে।
+      this.sodiumPotassiumPump.pumpFromIonCurrents(
+        this.cellularSubstrate,
+        currentNa,
+        currentK,
+        subDt,
+      );
+
+      // Legacy current-proportional mitochondrial pump-cost আর authoritative নয়।
       this.cellularSubstrate.step(subDt);
       this.cellularSubstrate.setMembranePotential(this.Vm);
 
@@ -329,6 +339,10 @@ export class CellMembrane {
 
   public getMitochondria(): Mitochondria {
     return this.mitochondria;
+  }
+
+  public getSodiumPotassiumPump(): NaKAtpase {
+    return this.sodiumPotassiumPump;
   }
 
   public setIonConcentration(

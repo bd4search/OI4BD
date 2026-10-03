@@ -1,5 +1,6 @@
 import { CellularSubstrate } from '../CellularSubstrate';
 import { NaKAtpase } from '../NaKAtpase';
+import { CellMembrane } from '../CellMembrane';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -27,6 +28,12 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const pumpBefore = cell.getState();
   const pumpResult = pump.pump(cell, 100, 0.001);
   const pumpAfter = cell.getState();
+
+  const membrane = new CellMembrane();
+  const membraneBefore = membrane.getCellularSubstrate().getState();
+  membrane.injectCurrent(1);
+  membrane.step(0.02);
+  const membraneAfter = membrane.getCellularSubstrate().getState();
 
   const checks = [
     {
@@ -65,6 +72,21 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         pumpResult.sodiumExportedMolecules === pumpResult.completedCycles * 3 &&
         pumpResult.potassiumImportedMolecules === pumpResult.completedCycles * 2,
       actual: `${pumpResult.sodiumExportedMolecules} Na+ out / ${pumpResult.potassiumImportedMolecules} K+ in for ${pumpResult.completedCycles} cycles`,
+    },
+    {
+      name: 'Integrated membrane pump changes substrate state',
+      passed:
+        membraneAfter.intracellular.Na <= membraneBefore.intracellular.Na &&
+        membraneAfter.intracellular.K >= membraneBefore.intracellular.K &&
+        membraneAfter.atpUnits <= membraneBefore.atpUnits,
+      actual: JSON.stringify({
+        sodiumBefore: membraneBefore.intracellular.Na,
+        sodiumAfter: membraneAfter.intracellular.Na,
+        potassiumBefore: membraneBefore.intracellular.K,
+        potassiumAfter: membraneAfter.intracellular.K,
+        atpBefore: membraneBefore.atpUnits,
+        atpAfter: membraneAfter.atpUnits,
+      }),
     },
     {
       name: 'Na+/K+ ATPase changes substrate concentrations and consumes ATP',
