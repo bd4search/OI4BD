@@ -24,6 +24,10 @@ import {
   SynapticVesicleRecyclingEngine,
   type SynapticVesicleRecyclingResult,
 } from './SynapticVesicleRecyclingEngine';
+import {
+  VesicleDockingPrimingEngine,
+  type VesicleDockingPrimingResult,
+} from './VesicleDockingPrimingEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
