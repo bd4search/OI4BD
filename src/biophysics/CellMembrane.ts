@@ -216,7 +216,8 @@ export class CellMembrane {
   public getInjectedCurrent(): number {
     return this.injectedCurrentNanoAmps;
   }
-\n  public getCellularSubstrateState() {
+
+  public getCellularSubstrateState() {
     return this.cellularSubstrate.getState();
   }
 
