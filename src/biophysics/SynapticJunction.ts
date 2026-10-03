@@ -35,6 +35,18 @@ import {
   NeurotransmitterLifecycleEngine,
   type NeurotransmitterLifecycleResult,
 } from './NeurotransmitterLifecycleEngine';
+import {
+  RetrogradeSignalingEngine,
+  type RetrogradeSignalingResult,
+} from './RetrogradeSignalingEngine';
+import {
+  SynapticPlasticityEngine,
+  type SynapticPlasticityResult,
+} from './SynapticPlasticityEngine';
+import {
+  HomeostaticSynapticScalingEngine,
+  type HomeostaticSynapticScalingResult,
+} from './HomeostaticSynapticScalingEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -66,6 +78,9 @@ export interface SynapseState {
   releaseMachinery: PresynapticReleaseMachineryResult;
   postsynapticReceptor: PostsynapticReceptorResult;
   neurotransmitterLifecycle: NeurotransmitterLifecycleResult;
+  retrogradeSignaling: RetrogradeSignalingResult;
+  synapticPlasticity: SynapticPlasticityResult;
+  homeostaticScaling: HomeostaticSynapticScalingResult;
 }
 
 export class SynapticJunction {
@@ -78,6 +93,9 @@ export class SynapticJunction {
   private readonly releaseMachinery: PresynapticReleaseMachineryEngine;
   private readonly postsynapticReceptor: PostsynapticReceptorEngine;
   private readonly neurotransmitterLifecycle: NeurotransmitterLifecycleEngine;
+  private readonly retrogradeSignaling: RetrogradeSignalingEngine;
+  private readonly synapticPlasticity: SynapticPlasticityEngine;
+  private readonly homeostaticScaling: HomeostaticSynapticScalingEngine;
 
   private presynapticVoltage = -65;
   private calciumCurrentNa = 0;
@@ -115,12 +133,16 @@ export class SynapticJunction {
         : undefined,
     );
     this.neurotransmitterLifecycle = new NeurotransmitterLifecycleEngine(type);
+    this.retrogradeSignaling = new RetrogradeSignalingEngine();
+    this.synapticPlasticity = new SynapticPlasticityEngine();
+    this.homeostaticScaling = new HomeostaticSynapticScalingEngine();
   }
 
   public step(
     presynapticVm: number,
     dt: number,
     atpMultiplier = 1,
+    postsynapticFiringRateHz = 0,
   ): SynapseState {
     if (!Number.isFinite(presynapticVm)) {
       throw new Error('presynapticVm must be finite');
@@ -130,6 +152,9 @@ export class SynapticJunction {
     }
     if (!Number.isFinite(atpMultiplier) || atpMultiplier < 0) {
       throw new Error('atpMultiplier must be finite and non-negative');
+    }
+    if (!Number.isFinite(postsynapticFiringRateHz) || postsynapticFiringRateHz < 0) {
+      throw new Error('postsynapticFiringRateHz must be finite and non-negative');
     }
 
     this.presynapticVoltage = presynapticVm;
@@ -160,8 +185,12 @@ export class SynapticJunction {
 
     let releasedMolecules = 0;
     if (releaseMachinery.fusionTriggered) {
+      const retrogradeSuppression =
+        this.retrogradeSignaling.getState().totalPresynapticReleaseSuppression;
+      const effectiveReleaseProbability =
+        releaseMachinery.releaseProbability * (1 - retrogradeSuppression);
       releasedMolecules = this.vesiclePool.triggerRelease(
-        releaseMachinery.releaseProbability,
+        effectiveReleaseProbability,
       );
       this.lastReleasedMolecules = releasedMolecules;
 
@@ -200,6 +229,43 @@ export class SynapticJunction {
     if (postsynapticReceptor.synapticCurrentNa !== 0) {
       this.postsynapticSpine.injectCurrent(-postsynapticReceptor.synapticCurrentNa);
     }
+
+    if (postsynapticReceptor.calciumCurrentNa !== 0) {
+      this.postsynapticSpine.applyExternalCalciumCurrent(
+        postsynapticReceptor.calciumCurrentNa,
+        dt,
+      );
+    }
+
+    const substrateState = this.postsynapticSpine.getCellularSubstrateState();
+    // The authoritative intracellular Ca2+ compartment is used as the
+    // plasticity induction signal. It is a reduced-order compartment model,
+    // not an absolute single-spine molecular concentration measurement.
+    const nmdaCalciumProxyMicroMolar =
+      substrateState.intracellular.Ca * 1000;
+    const retrogradeSignaling = this.retrogradeSignaling.step({
+      postsynapticCalciumMicroMolar: nmdaCalciumProxyMicroMolar,
+      postsynapticGqActiveFraction: substrateState.gqActiveFraction,
+      dtMs: dt,
+    });
+    const synapticPlasticity = this.synapticPlasticity.step({
+      nmdaCalciumMicroMolar: nmdaCalciumProxyMicroMolar,
+      postsynapticCalciumMicroMolar: nmdaCalciumProxyMicroMolar,
+      retrogradeSuppression: retrogradeSignaling.totalPresynapticReleaseSuppression,
+      dtMs: dt,
+    });
+    const homeostaticScaling = this.homeostaticScaling.step(
+      postsynapticFiringRateHz,
+      dt,
+    );
+
+    const effectiveSynapticGain =
+      synapticPlasticity.ampaGain * homeostaticScaling.weightScale;
+    const weightedSynapticCurrent =
+      postsynapticReceptor.synapticCurrentNa * effectiveSynapticGain;
+    if (weightedSynapticCurrent !== 0) {
+      this.postsynapticSpine.injectCurrent(-weightedSynapticCurrent);
+    }
     this.postsynapticSpine.step(dt);
 
     return {
@@ -211,7 +277,7 @@ export class SynapticJunction {
       fusionProbability: releaseMachinery.releaseProbability,
       cleftTransmitterMm: neurotransmitterLifecycle.cleftConcentrationMm,
       receptorOpenFraction: this.receptorFraction,
-      synapticCurrentNa: postsynapticReceptor.synapticCurrentNa,
+      synapticCurrentNa: weightedSynapticCurrent,
       postsynapticVoltageMv: this.postsynapticSpine.getState().membranePotentialMv,
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules,
@@ -221,6 +287,9 @@ export class SynapticJunction {
       releaseMachinery,
       postsynapticReceptor,
       neurotransmitterLifecycle,
+      retrogradeSignaling,
+      synapticPlasticity,
+      homeostaticScaling,
     };
   }
 
@@ -234,7 +303,9 @@ export class SynapticJunction {
       fusionProbability: this.releaseMachinery.getState().releaseProbability,
       cleftTransmitterMm: this.neurotransmitterLifecycle.getState().cleftConcentrationMm,
       receptorOpenFraction: this.receptorFraction,
-      synapticCurrentNa: this.postsynapticReceptor.getState().synapticCurrentNa,
+      synapticCurrentNa: this.postsynapticReceptor.getState().synapticCurrentNa *
+        this.synapticPlasticity.getState().ampaGain *
+        this.homeostaticScaling.getState().weightScale,
       postsynapticVoltageMv: this.postsynapticSpine.getState().membranePotentialMv,
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules: this.lastReleasedMolecules,
@@ -252,6 +323,9 @@ export class SynapticJunction {
       releaseMachinery: this.releaseMachinery.getState(),
       postsynapticReceptor: this.postsynapticReceptor.getState(),
       neurotransmitterLifecycle: this.neurotransmitterLifecycle.getState(),
+      retrogradeSignaling: this.retrogradeSignaling.getState(),
+      synapticPlasticity: this.synapticPlasticity.getState(),
+      homeostaticScaling: this.homeostaticScaling.getState(),
     };
   }
 
@@ -263,6 +337,9 @@ export class SynapticJunction {
   public getReleaseMachineryEngine(): PresynapticReleaseMachineryEngine { return this.releaseMachinery; }
   public getPostsynapticReceptorEngine(): PostsynapticReceptorEngine { return this.postsynapticReceptor; }
   public getNeurotransmitterLifecycleEngine(): NeurotransmitterLifecycleEngine { return this.neurotransmitterLifecycle; }
+  public getRetrogradeSignalingEngine(): RetrogradeSignalingEngine { return this.retrogradeSignaling; }
+  public getSynapticPlasticityEngine(): SynapticPlasticityEngine { return this.synapticPlasticity; }
+  public getHomeostaticScalingEngine(): HomeostaticSynapticScalingEngine { return this.homeostaticScaling; }
 
   public reset(): void {
     this.presynapticVoltage = -65;
@@ -277,6 +354,9 @@ export class SynapticJunction {
     this.releaseMachinery.reset();
     this.postsynapticReceptor.reset();
     this.neurotransmitterLifecycle.reset();
+    this.retrogradeSignaling.reset();
+    this.synapticPlasticity.reset();
+    this.homeostaticScaling.reset();
     this.postsynapticSpine.reset();
   }
 }

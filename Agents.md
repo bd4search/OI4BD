@@ -671,3 +671,43 @@ Glutamate ও GABA vesicular loading, synaptic release, plasma-membrane uptake �
 - Root cause: Phase 12 readiness was intentionally kinetic, but the Phase 9 regression contract is an acute Ca²⁺-triggered event at sub-millisecond scale. The two timescales were coupled too literally.
 - Design lesson: acute Ca²⁺ triggering and slower active-zone replenishment must remain separable. A genuine fast Ca²⁺ event gets a one-vesicle quantal floor; this floor is gated by the fast Ca²⁺ sensor and therefore does not permit low-Ca spontaneous release.
 - Regression protection: Phase 9 single-spike fusion, Phase 10 recycling/pool accounting, and Phase 12 high-Ca/clamp tests jointly protect this boundary.
+
+## Phase 15–17 — retrograde signaling, LTP/LTD ও homeostatic synaptic scaling
+
+### Dependency map
+- Phase 14 SynapticJunction supplies postsynaptic receptor currents, intracellular substrate state এবং presynaptic release path।
+- Phase 15 RetrogradeSignalingEngine: postsynaptic Ca²⁺/Gq-like activity → 2-AG/NO aggregate state → CB1-like presynaptic release suppression।
+- Phase 16 SynapticPlasticityEngine: NMDA-derived Ca²⁺ proxy → kinase/CaMKII-like LTP অথবা phosphatase/calcineurin-like LTD → persistent synaptic weight/AMPA gain।
+- Phase 17 HomeostaticSynapticScalingEngine: দীর্ঘস্থায়ী firing-rate deviation → multiplicative up/down scaling।
+- SynapticJunction-এ retrograde state পরবর্তী presynaptic release timestep-এ modulation করে; plasticity gain postsynaptic current-এ প্রয়োগ হয়; homeostatic scale তার ওপর multiplicatively কাজ করে।
+
+### বৈজ্ঞানিক ভিত্তি
+- NMDA receptor activation ও Ca²⁺ entry LTP/LTD induction-এর কেন্দ্রীয় signal; CaMKII ও AMPA receptor trafficking LTP expression-এর গুরুত্বপূর্ণ অংশ। Herring & Nicoll, 2016, PMID 26863325; Purkey & Dell’Acqua, 2020, PMID 32292336।
+- NMDA-dependent LTD-তে Ca²⁺-dependent phosphatase/calcineurin এবং AMPA receptor internalization গুরুত্বপূর্ণ। PMID 11100150।
+- 2-AG postsynaptic Ca²⁺ elevation এবং/অথবা Gq/11 signaling থেকে তৈরি হয়ে presynaptic CB1 receptor-এর মাধ্যমে transmitter release suppress করতে পারে। Kano, 2014, PMID 25169670; Alger, 2002, PMID 12498988।
+- NO/cGMP signaling presynaptic transmitter release ও synaptic plasticity modulate করতে পারে; direction/context synapse-specific। PMID 18064424।
+- Homeostatic synaptic scaling দীর্ঘস্থায়ী activity deviation-এর বিরুদ্ধে synaptic gain multiplicatively পরিবর্তন করে firing-rate stability সমর্থন করে। PMID 22086977; PMID 31849610; PMID 40613658।
+
+### Implementation boundary
+- 2-AG, NO, kinase/phosphatase activity, CaMKII/calcineurin-like effects এবং homeostatic sensors reduced-order kinetic state; exact molecular structures, isoforms, lipid-enzyme stoichiometry বা stochastic molecular trajectories নয়।
+- NMDA current থেকে plasticity induction-এর জন্য nmdaCalciumProxyMicroMolar ব্যবহার করা হয়েছে। এটি একটি calibrated reduced-order proxy, সরাসরি measured intracellular concentration নয়।
+- LTP/LTD weight একই synaptic state-এ retained হয় এবং AMPA-like postsynaptic gain-এ প্রকাশ পায়।
+- Homeostatic scaling multiplicative; এটি সম্পূর্ণ network-wide activity model নয়।
+- Retrograde suppression বর্তমান timestep-এর release machinery state rewrite করে না; পূর্ববর্তী postsynaptic state পরবর্তী presynaptic release-এ causal effect দেয়।
+
+### Failure → root cause → design lesson → regression protection
+- Plasticity layer-কে Phase 9–14 acute release state-এর ভিতরে সরাসরি embed না করে আলাদা state owners রাখা হয়েছে। Design lesson: acute transmission, retrograde modulation এবং long-term weight পৃথক engines।
+- NMDA current-কে absolute Ca²⁺ concentration হিসেবে ব্যবহার না করে named proxy করা হয়েছে। Regression: high-Ca LTP, intermediate-Ca LTD এবং low-Ca stable-state tests।
+- Homeostatic scaling-এ firing-rate input explicit রাখা হয়েছে; default থেকে network activity অনুমান করা হয় না। Regression: low-rate upscale, high-rate downscale এবং persistent deviation tests।
+
+### Verification
+- postsynaptic Ca²⁺/Gq-like activation → 2-AG increase
+- 2-AG/NO → presynaptic release suppression
+- high NMDA Ca²⁺ → LTP ও weight increase
+- intermediate NMDA Ca²⁺ → LTD ও weight decrease
+- very low Ca²⁺ → stable Hebbian state
+- low firing rate → multiplicative upscaling
+- high firing rate → multiplicative downscaling
+- persistent high activity → continued downscaling
+- integrated NMDA synapse → plasticity state exposure
+- reset → retrograde/plasticity/homeostatic states cleared
