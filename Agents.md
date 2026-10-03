@@ -831,3 +831,42 @@ BBB-তে endothelial tight junction, selective transport এবং astrocytic 
 - sleep-dependent waste clearance
 - integrated NeuralCircuit CSF/ependymal/ECM/BBB/glymphatic exposure
 - reset of long-lived fluid/barrier state
+
+## Phase 28–30: Cellular energy, biological memory substrate, and cortical microcircuit
+
+### Dependency map
+- Phase 28: Mitochondria/Astrocyte/GlialMetabolicInteractionEngine → CellularEnergyIntegrationEngine
+- Phase 29: SynapticPlasticityEngine + PerineuronalNets + HippocampusCircuit → BiologicalMemorySubstrateEngine
+- Phase 30: NeuronSubtypeEngine + existing recurrent NeuralCircuit connectivity → CorticalMicrocircuitEngine
+
+### Scientific basis
+- Brain information processing has a large oxidative-energy requirement, including presynaptic action potentials, Ca²⁺ entry/release, postsynaptic receptors and postsynaptic action potentials (Hall et al., PMID 22745494).
+- Astrocyte-neuron metabolic coupling and lactate signaling are biologically relevant, while the exact quantitative importance of the astrocyte-neuron lactate shuttle remains an active research question; the model therefore treats lactate as support rather than an exclusive fuel (PMID 36504117; PMID 37331530).
+- Memory engrams are activity-defined neuronal ensembles whose synaptic and cellular properties change during encoding, consolidation and retrieval (PMID 40767385; PMID 39829918).
+- Cortical computation depends on recurrent excitation and diverse inhibitory interneuron classes; PV/SST/VIP classes can contribute distinct gain, suppression and disinhibitory operations (PMID 40304591; PMID 38593083).
+
+### Implementation boundaries
+- CellularEnergyIntegrationEngine is an integration/state engine; it does not replace per-neuron Mitochondria ATP bookkeeping and does not claim exact mitochondrial respiratory-chain kinetics.
+- BiologicalMemorySubstrateEngine stores live in-process cellular traces in Map state. It models sparse engram strength, consolidation, retrieval priming and PNN-associated stabilization; it is not a molecular transcriptome/proteome simulation.
+- CorticalMicrocircuitEngine is a reduced-order population layer. Actual synaptic connectivity remains owned by NeuralCircuit; the engine summarizes subtype-specific E/I dynamics rather than inventing a second connectivity graph.
+- No new external persistence mechanism was introduced in these phases.
+
+### Verification and regression protection
+- Phase 28 verifies activity/synaptic/Ca²⁺ demand increases metabolic demand and reduced substrate/oxygen support increases stress.
+- Phase 29 verifies encoding increases engram trace strength, sleep-associated consolidation increases consolidation, retrieval primes the trace, and reset removes live traces.
+- Phase 30 verifies PV/SST inhibition and VIP disinhibition alter net drive/gain and recurrent excitation contributes amplification.
+- Existing Phase 1, 12–14, 15–17, 18–20 and 21–27 verification suites remain required in CI.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: duplicating ATP ownership inside a new metabolism engine.
+  - Root cause: aggregate energy demand can be mistaken for an independent ATP ledger.
+  - Design lesson: per-cell Mitochondria remains authoritative; Phase 28 only integrates demand/supply state.
+  - Regression protection: verification checks that energy integration responds to ATP/activity inputs without exposing a second ATP reservoir.
+- Failure risk: treating a file-backed snapshot as the biological memory substrate.
+  - Root cause: persistence is convenient but is external to cellular mechanisms.
+  - Design lesson: Phase 29 uses in-process synaptic/engram traces for the live mechanism; persistence remains a separate infrastructure concern.
+  - Regression protection: reset and encode/retrieve tests operate entirely through the engine state.
+- Failure risk: adding a second hidden synaptic graph for the microcircuit.
+  - Root cause: population models can drift away from authoritative connection state.
+  - Design lesson: Phase 30 consumes subtype/activity signals and leaves connectivity in NeuralCircuit.
+  - Regression protection: integrated circuit verification checks the exposed microcircuit state while existing synapse tests remain unchanged.
