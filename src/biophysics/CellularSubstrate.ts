@@ -47,6 +47,7 @@ export interface CellularSubstrateState {
   pip2ConcentrationUm: number;
   ip3ConcentrationUm: number;
   dagConcentrationUm: number;
+  pkcPhosphorylatedSubstrateSites: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -67,6 +68,7 @@ export class CellularSubstrate {
   private pip2ConcentrationUm: number;
   private ip3ConcentrationUm: number;
   private dagConcentrationUm: number;
+  private pkcPhosphorylatedSubstrateSites = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -135,6 +137,7 @@ export class CellularSubstrate {
       pip2ConcentrationUm: this.pip2ConcentrationUm,
       ip3ConcentrationUm: this.ip3ConcentrationUm,
       dagConcentrationUm: this.dagConcentrationUm,
+      pkcPhosphorylatedSubstrateSites: this.pkcPhosphorylatedSubstrateSites,
     };
   }
 
@@ -353,6 +356,22 @@ export class CellularSubstrate {
     this.ip3ConcentrationUm = valueUm;
   }
 
+  public setDagConcentrationUm(valueUm: number): void {
+    if (!Number.isFinite(valueUm) || valueUm < 0) {
+      throw new Error('DAG concentration must be finite and non-negative');
+    }
+    this.dagConcentrationUm = valueUm;
+  }
+
+  public recordProteinKinaseCPhosphorylation(events: number): number {
+    if (!Number.isFinite(events) || events < 0) {
+      throw new Error('PKC phosphorylation events must be finite and non-negative');
+    }
+    const completed = Math.max(0, events);
+    this.pkcPhosphorylatedSubstrateSites += completed;
+    return completed;
+  }
+
   public bindCytosolicCalciumToBuffer(calciumMm: number): number {
     if (!Number.isFinite(calciumMm) || calciumMm < 0) {
       throw new Error('calcium buffer binding must be finite and non-negative');
@@ -440,5 +459,6 @@ export class CellularSubstrate {
     this.pip2ConcentrationUm = Math.max(0, this.config.initialPip2ConcentrationUm);
     this.ip3ConcentrationUm = Math.max(0, this.config.initialIp3ConcentrationUm);
     this.dagConcentrationUm = Math.max(0, this.config.initialDagConcentrationUm);
+    this.pkcPhosphorylatedSubstrateSites = 0;
   }
 }
