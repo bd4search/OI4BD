@@ -241,7 +241,13 @@ export class NeuralCircuit {
       const retroFactor = conn.retrograde?.getPresynapticReleaseMultiplier() ?? 1.0;
 
       // (গ) অ্যাক্সন টার্মিনাল ভোল্টেজ ও এটিপি সাপেক্ষে সিন্যাপ্টিক ভেসিকল রিলিজ
-      const synState = conn.synapse.step(presynapticTerminalVm, dt, atpMultiplier);
+      const synState = conn.synapse.step(
+        presynapticTerminalVm,
+        dt,
+        atpMultiplier,
+        0,
+        conn.pnn?.getState().matrixDensity ?? 0.1,
+      );
       totalVesiclesReleased += synState.releasedMolecules;
 
       // (ঘ) ভেসিকল নিঃসরণে এটিপি ব্যয়
