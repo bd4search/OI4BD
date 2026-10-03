@@ -953,3 +953,35 @@ Long-lasting synaptic plasticity involves persistent changes in synaptic efficac
   - Root cause: treating memory projection as a new plasticity owner.
   - Design lesson: `SynapticPlasticityEngine` remains the weight owner; Phase 36 only integrates its persistent cellular consequences.
   - Regression protection: the complete historical CI suite remains active.
+
+
+## Phase 37–39 — Basal ganglia action selection, cerebellar motor learning, motor-system integration
+
+### Dependency map
+- Phase 37 consumes existing cortical microcircuit drive, thalamocortical relay state and authoritative dopamine concentration from NeuromodulatorSystem; it models direct/D1, indirect/D2 and hyperdirect pathway contributions without creating a second synaptic graph.
+- Phase 38 consumes motor context, thalamic sensory prediction, sensory feedback and selected-action drive; it models mossy-fiber context, climbing-fiber error, Purkinje modulation and deep-cerebellar output as bounded population state.
+- Phase 39 combines cortical motor drive, thalamic relay, basal-ganglia selection and cerebellar correction into a motor command. It does not replace neuron, axon, corticospinal, spinal or muscle dynamics.
+
+### Scientific basis
+Basal-ganglia circuits contribute to action selection and movement initiation. The canonical direct/indirect pathway model remains useful but is not a complete description; modern reviews emphasize interacting pathways and dopamine-dependent modulation rather than treating the two routes as completely isolated opposites (PMID 31018098; PMID 25065439; PMID 36741471).
+Cerebellar computation is strongly associated with predictive control and error-driven motor adaptation; mossy-fiber context, climbing-fiber error signals and Purkinje/deep-nuclear circuitry provide a biologically grounded basis for a reduced-order motor-learning model (PMID 26112422; PMID 30944888; PMID 37591124).
+
+### Implementation boundaries
+- BasalGangliaActionSelectionEngine is a reduced-order pathway state model. It does not simulate every striatal neuron, nucleus, receptor subtype or anatomical channel.
+- CerebellarMotorLearningEngine is a bounded population/learning model, not a molecular reconstruction of Purkinje synapses or a full cerebellar microzone atlas.
+- MotorSystemIntegrationEngine is a system-level coupling layer. It does not claim to simulate spinal motor neurons, neuromuscular junctions or muscle biomechanics.
+- Dopamine remains owned by NeuromodulatorSystem; cortical connectivity remains owned by NeuralCircuit; thalamic state remains owned by ThalamocorticalRelayEngine.
+- No external database or file-backed biological state was introduced.
+
+### Verification and regression protection
+- Phase 37 verifies stronger cortical/thalamic/dopaminergic drive increases action selection and D1-pathway state, plus reset.
+- Phase 38 verifies sensory mismatch increases prediction/climbing-fiber error and supports adaptation, plus reset.
+- Phase 39 verifies integrated corticospinal/motor command generation and reset.
+- Integrated NeuralCircuit checks exposure and reset of all three new states.
+- All historical phase verification suites remain mandatory in CI.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: making the basal-ganglia model a second connectivity owner. Root cause: pathway diagrams can be mistaken for a new synaptic graph. Design lesson: Phase 37 stores only aggregate pathway state and consumes existing circuit/neuromodulator signals.
+- Failure risk: treating the cerebellum as a standalone memory database. Root cause: motor adaptation requires persistent state. Design lesson: adaptation is kept as bounded cellular/population state within the engine; no external persistence is introduced.
+- Failure risk: allowing motor integration to bypass biological dynamics. Root cause: a system-level command can look like an artificial controller. Design lesson: Phase 39 only combines upstream biological states; neuron/axon dynamics remain authoritative execution substrates.
+- Regression protection: direct phase verification plus integrated NeuralCircuit checks and the full historical CI suite.
