@@ -306,7 +306,6 @@ export class NeuralCircuit {
       }
 
       // ডেনড্রাইটিক ক্যাবল ও bAP পরিবহন সমাধান:
-      const arbor = this.arbors.get(id);
       if (arbor) {
         dendriticStates[id] = arbor.step(dt, vm, synInj * 0.4, extInj * 0.3);
       }
