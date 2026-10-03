@@ -81,6 +81,7 @@ export interface SynapseState {
   retrogradeSignaling: RetrogradeSignalingResult;
   synapticPlasticity: SynapticPlasticityResult;
   homeostaticScaling: HomeostaticSynapticScalingResult;
+  synapticStateMemory: SynapticStateMemoryState;
 }
 
 export class SynapticJunction {
@@ -96,6 +97,7 @@ export class SynapticJunction {
   private readonly retrogradeSignaling: RetrogradeSignalingEngine;
   private readonly synapticPlasticity: SynapticPlasticityEngine;
   private readonly homeostaticScaling: HomeostaticSynapticScalingEngine;
+  private readonly synapticStateMemory: SynapticStateMemoryEngine;
 
   private presynapticVoltage = -65;
   private calciumCurrentNa = 0;
@@ -136,6 +138,7 @@ export class SynapticJunction {
     this.retrogradeSignaling = new RetrogradeSignalingEngine();
     this.synapticPlasticity = new SynapticPlasticityEngine();
     this.homeostaticScaling = new HomeostaticSynapticScalingEngine();
+    this.synapticStateMemory = new SynapticStateMemoryEngine();
   }
 
   public step(
@@ -258,6 +261,14 @@ export class SynapticJunction {
       postsynapticFiringRateHz,
       dt,
     );
+    const synapticStateMemory = this.synapticStateMemory.step({
+      dtMs: dt,
+      synapticWeight: synapticPlasticity.weight,
+      baselineWeight: 1,
+      proteinSynthesisFraction: synapticPlasticity.proteinSynthesisFraction,
+      pnnStability: this.synapticStateMemory.getState().structuralStability,
+      recentActivity: Math.min(1, Math.abs(receptorFraction) + (releasedMolecules > 0 ? 0.4 : 0)),
+    });
 
     const effectiveSynapticGain =
       synapticPlasticity.ampaGain * homeostaticScaling.weightScale;
@@ -290,6 +301,7 @@ export class SynapticJunction {
       retrogradeSignaling,
       synapticPlasticity,
       homeostaticScaling,
+      synapticStateMemory,
     };
   }
 
@@ -326,6 +338,7 @@ export class SynapticJunction {
       retrogradeSignaling: this.retrogradeSignaling.getState(),
       synapticPlasticity: this.synapticPlasticity.getState(),
       homeostaticScaling: this.homeostaticScaling.getState(),
+      synapticStateMemory: this.synapticStateMemory.getState(),
     };
   }
 
@@ -340,6 +353,7 @@ export class SynapticJunction {
   public getRetrogradeSignalingEngine(): RetrogradeSignalingEngine { return this.retrogradeSignaling; }
   public getSynapticPlasticityEngine(): SynapticPlasticityEngine { return this.synapticPlasticity; }
   public getHomeostaticScalingEngine(): HomeostaticSynapticScalingEngine { return this.homeostaticScaling; }
+  public getSynapticStateMemoryEngine(): SynapticStateMemoryEngine { return this.synapticStateMemory; }
 
   public reset(): void {
     this.presynapticVoltage = -65;
@@ -357,6 +371,7 @@ export class SynapticJunction {
     this.retrogradeSignaling.reset();
     this.synapticPlasticity.reset();
     this.homeostaticScaling.reset();
+    this.synapticStateMemory.reset();
     this.postsynapticSpine.reset();
   }
 }
