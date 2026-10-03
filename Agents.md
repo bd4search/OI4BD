@@ -481,3 +481,31 @@ GPCR সাধারণত extracellular ligand binding-এর পরে conform
 - direct test ligand concentration → occupancy → active conformation → authoritative substrate state আলাদাভাবে যাচাই করে।
 - integrated test ligand input থেকে GPCR active fraction → Gq activation → PLC IP3 production পর্যন্ত পুরো causal chain যাচাই করে।
 - direct Gq/PLC control paths রাখা হয়েছে, যাতে পুরোনো mechanism-specific tests canonical ligand-driven pathway দ্বারা অপ্রয়োজনীয়ভাবে coupling না হয়।
+
+
+---
+
+## Phase 8 — GPCR homologous desensitization
+
+### সম্পন্ন
+- `src/biophysics/GpcrDesensitization.ts` যোগ হয়েছে।
+- activated GPCR থেকে GRK-like receptor phosphorylation, β-arrestin recruitment এবং G-protein uncoupling-এর aggregate regulatory mechanism যুক্ত হয়েছে।
+- authoritative cellular state হিসেবে `gpcrPhosphorylationFraction`, `gpcrArrestinBoundFraction` এবং `gpcrGProteinCouplingFraction` যোগ হয়েছে।
+- `CellMembrane.step()`-এ causal order এখন ligand-driven GPCR activation → GPCR desensitization → effective Gq coupling → PLC → IP3/DAG → IP3R/PKC।
+- Phase 6-এর direct Gq manual override এবং Phase 3-এর direct PLC manual override backward-compatible রাখা হয়েছে।
+- receptor internalization, recycling, lysosomal degradation এবং β-arrestin-dependent MAPK signaling এই batch-এর বাইরে রাখা হয়েছে; এগুলো পরবর্তী পৃথক trafficking/signaling mechanism হতে পারে।
+
+### বৈজ্ঞানিক ভিত্তি
+Activated GPCR সাধারণত GRK-mediated phosphorylation-এর পরে β-arrestin recruit করে; arrestin receptor–G protein coupling কমিয়ে desensitization ঘটায়। β-arrestin অনেক GPCR-এর ক্ষেত্রে endocytic machinery-র সঙ্গেও যুক্ত হয়। citeturn1search0turn1search2turn1search5
+
+### ডিজাইন সীমা
+- এটি নির্দিষ্ট GRK1–7 বা β-arrestin isoform-এর পূর্ণ molecular state-space নয়।
+- phosphorylation sites-কে একটি bounded aggregate fraction হিসেবে model করা হয়েছে; receptor-specific phosphorylation barcode নেই।
+- G-protein coupling attenuation-কে arrestin-bound fraction-এর মাধ্যমে aggregate করা হয়েছে; receptor–G protein–arrestin megaplex এবং biased signaling এই batch-এ নেই।
+- internalization/trafficking এখনো authoritative surface-receptor pool হিসেবে model করা হয়নি।
+- default kinetic parameters computational values; কোনো নির্দিষ্ট human receptor-এর measured constants হিসেবে দাবি করা হয় না।
+
+### Regression protection
+- direct test phosphorylation → arrestin binding → reduced G-protein coupling যাচাই করে।
+- integrated test ligand-driven receptor activation থেকে phosphorylation/arrestin recruitment এবং attenuated Gq coupling পর্যন্ত causal chain যাচাই করে।
+- সব নতুন state/result field constructor, zero-duration return, normal timestep return এবং reset path-এ wired রাখা হয়েছে।

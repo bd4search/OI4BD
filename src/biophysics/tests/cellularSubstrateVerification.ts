@@ -7,6 +7,7 @@ import { ProteinKinaseC } from '../ProteinKinaseC';
 import { ProteinPhosphatase } from '../ProteinPhosphatase';
 import { GqProtein } from '../GqProtein';
 import { GpcrReceptor } from '../GpcrReceptor';
+import { GpcrDesensitization } from '../GpcrDesensitization';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -80,6 +81,24 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   integratedGpcrMembrane.setGpcrLigandConcentrationUm(10);
   const integratedGpcrStep = integratedGpcrMembrane.step(0.02);
   const integratedGpcrState = integratedGpcrMembrane.getCellularSubstrate().getState();
+
+  const desensitizationCell = new CellularSubstrate();
+  const desensitization = new GpcrDesensitization({
+    maxPhosphorylationPerMs: 1,
+    arrestinAssociationPerMs: 2,
+  });
+  const desensitizationResult = desensitization.step(
+    desensitizationCell,
+    1,
+    1,
+  );
+
+  const integratedDesensitizationMembrane = new CellMembrane();
+  integratedDesensitizationMembrane.setProteinPhosphataseActivity(0);
+  integratedDesensitizationMembrane.setGpcrLigandConcentrationUm(10);
+  const integratedDesensitizationStep = integratedDesensitizationMembrane.step(1);
+  const integratedDesensitizationState =
+    integratedDesensitizationMembrane.getCellularSubstrate().getState();
 
   const plcCell = new CellularSubstrate();
   const plcBefore = plcCell.getState();
@@ -307,8 +326,9 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         integratedGpcrStep.gpcrReceptor.ligandOccupancyFraction > 0 &&
         integratedGpcrStep.gpcrReceptor.activeFractionAfter >
           integratedGpcrStep.gpcrReceptor.activeFractionBefore &&
+        integratedGpcrStep.gpcrDesensitization.gProteinCouplingFractionAfter > 0 &&
         integratedGpcrStep.gqProtein.receptorActivationSignal ===
-          integratedGpcrStep.gpcrReceptor.activeFractionAfter &&
+          integratedGpcrStep.gpcrDesensitization.gProteinCouplingFractionAfter &&
         integratedGpcrStep.gqProtein.activeFractionAfter > 0 &&
         integratedGpcrStep.phospholipaseC.ip3ProducedUm > 0 &&
         integratedGpcrState.gpcrActiveFraction ===
@@ -318,6 +338,37 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         gq: integratedGpcrStep.gqProtein,
         plc: integratedGpcrStep.phospholipaseC,
         gpcrActiveFraction: integratedGpcrState.gpcrActiveFraction,
+      }),
+    },
+    {
+      name: 'GPCR phosphorylation recruits arrestin and reduces G-protein coupling',
+      passed:
+        desensitizationResult.phosphorylationFractionAfter > 0 &&
+        desensitizationResult.arrestinBoundFractionAfter > 0 &&
+        desensitizationResult.gProteinCouplingFractionAfter <
+          desensitizationResult.receptorActiveFraction &&
+        desensitizationCell.getState().gpcrPhosphorylationFraction ===
+          desensitizationResult.phosphorylationFractionAfter &&
+        desensitizationCell.getState().gpcrArrestinBoundFraction ===
+          desensitizationResult.arrestinBoundFractionAfter,
+      actual: JSON.stringify(desensitizationResult),
+    },
+    {
+      name: 'Integrated GPCR desensitization attenuates Gq coupling',
+      passed:
+        integratedDesensitizationStep.gpcrReceptor.activeFractionAfter > 0 &&
+        integratedDesensitizationStep.gpcrDesensitization.phosphorylationFractionAfter > 0 &&
+        integratedDesensitizationStep.gpcrDesensitization.arrestinBoundFractionAfter > 0 &&
+        integratedDesensitizationStep.gpcrDesensitization.gProteinCouplingFractionAfter <
+          integratedDesensitizationStep.gpcrReceptor.activeFractionAfter &&
+        integratedDesensitizationStep.gqProtein.receptorActivationSignal ===
+          integratedDesensitizationStep.gpcrDesensitization.gProteinCouplingFractionAfter &&
+        integratedDesensitizationState.gpcrGProteinCouplingFraction ===
+          integratedDesensitizationStep.gpcrDesensitization.gProteinCouplingFractionAfter,
+      actual: JSON.stringify({
+        gpcr: integratedDesensitizationStep.gpcrReceptor,
+        desensitization: integratedDesensitizationStep.gpcrDesensitization,
+        gq: integratedDesensitizationStep.gqProtein,
       }),
     },
     {
