@@ -27,6 +27,9 @@ export interface CellularSubstrateConfig {
   baselineAtpUnits: number;
   endoplasmicReticulumVolumeFemtoliters: number;
   restingEndoplasmicReticulumCalciumMm: number;
+  initialPip2ConcentrationUm: number;
+  initialIp3ConcentrationUm: number;
+  initialDagConcentrationUm: number;
 }
 
 export interface CellularSubstrateState {
@@ -41,6 +44,9 @@ export interface CellularSubstrateState {
   calciumLoadPicoCoulombs: number;
   endoplasmicReticulumCalciumMm: number;
   cytosolicCalciumBufferBoundMm: number;
+  pip2ConcentrationUm: number;
+  ip3ConcentrationUm: number;
+  dagConcentrationUm: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -58,6 +64,9 @@ export class CellularSubstrate {
   private calciumLoadPicoCoulombs = 0;
   private endoplasmicReticulumCalciumMm: number;
   private cytosolicCalciumBufferBoundMm = 0;
+  private pip2ConcentrationUm: number;
+  private ip3ConcentrationUm: number;
+  private dagConcentrationUm: number;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -71,6 +80,9 @@ export class CellularSubstrate {
       baselineAtpUnits: 10000,
       endoplasmicReticulumVolumeFemtoliters: 100,
       restingEndoplasmicReticulumCalciumMm: 0.5,
+      initialPip2ConcentrationUm: 20,
+      initialIp3ConcentrationUm: 0,
+      initialDagConcentrationUm: 0,
       ...custom,
     };
 
@@ -83,6 +95,9 @@ export class CellularSubstrate {
       0,
       this.config.restingEndoplasmicReticulumCalciumMm,
     );
+    this.pip2ConcentrationUm = Math.max(0, this.config.initialPip2ConcentrationUm);
+    this.ip3ConcentrationUm = Math.max(0, this.config.initialIp3ConcentrationUm);
+    this.dagConcentrationUm = Math.max(0, this.config.initialDagConcentrationUm);
 
     this.intracellular = {
       K: 140,
@@ -117,6 +132,9 @@ export class CellularSubstrate {
       calciumLoadPicoCoulombs: this.calciumLoadPicoCoulombs,
       endoplasmicReticulumCalciumMm: this.endoplasmicReticulumCalciumMm,
       cytosolicCalciumBufferBoundMm: this.cytosolicCalciumBufferBoundMm,
+      pip2ConcentrationUm: this.pip2ConcentrationUm,
+      ip3ConcentrationUm: this.ip3ConcentrationUm,
+      dagConcentrationUm: this.dagConcentrationUm,
     };
   }
 
@@ -298,6 +316,43 @@ export class CellularSubstrate {
     };
   }
 
+  public hydrolyzePip2(hydrolyzedUm: number): {
+    hydrolyzedPip2Um: number;
+    ip3ProducedUm: number;
+    dagProducedUm: number;
+  } {
+    if (!Number.isFinite(hydrolyzedUm) || hydrolyzedUm < 0) {
+      throw new Error('PIP2 hydrolysis must be finite and non-negative');
+    }
+
+    const hydrolyzedPip2Um = Math.min(hydrolyzedUm, this.pip2ConcentrationUm);
+    this.pip2ConcentrationUm -= hydrolyzedPip2Um;
+    this.ip3ConcentrationUm += hydrolyzedPip2Um;
+    this.dagConcentrationUm += hydrolyzedPip2Um;
+
+    return {
+      hydrolyzedPip2Um,
+      ip3ProducedUm: hydrolyzedPip2Um,
+      dagProducedUm: hydrolyzedPip2Um,
+    };
+  }
+
+  public decayIp3(decayFraction: number): number {
+    if (!Number.isFinite(decayFraction) || decayFraction < 0 || decayFraction > 1) {
+      throw new Error('IP3 decay fraction must be between 0 and 1');
+    }
+    const decayed = this.ip3ConcentrationUm * decayFraction;
+    this.ip3ConcentrationUm -= decayed;
+    return decayed;
+  }
+
+  public setIp3ConcentrationUm(valueUm: number): void {
+    if (!Number.isFinite(valueUm) || valueUm < 0) {
+      throw new Error('IP3 concentration must be finite and non-negative');
+    }
+    this.ip3ConcentrationUm = valueUm;
+  }
+
   public bindCytosolicCalciumToBuffer(calciumMm: number): number {
     if (!Number.isFinite(calciumMm) || calciumMm < 0) {
       throw new Error('calcium buffer binding must be finite and non-negative');
@@ -382,5 +437,8 @@ export class CellularSubstrate {
       this.config.restingEndoplasmicReticulumCalciumMm,
     );
     this.cytosolicCalciumBufferBoundMm = 0;
+    this.pip2ConcentrationUm = Math.max(0, this.config.initialPip2ConcentrationUm);
+    this.ip3ConcentrationUm = Math.max(0, this.config.initialIp3ConcentrationUm);
+    this.dagConcentrationUm = Math.max(0, this.config.initialDagConcentrationUm);
   }
 }

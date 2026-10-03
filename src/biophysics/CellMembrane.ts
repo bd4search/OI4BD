@@ -25,6 +25,7 @@ import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostas
 import { Serca, type SercaResult } from './Serca';
 import { CalciumBuffering, type CalciumBufferingResult } from './CalciumBuffering';
 import { Ip3Receptor, type Ip3ReceptorResult } from './Ip3Receptor';
+import { PhospholipaseC, type PhospholipaseCResult } from './PhospholipaseC';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -49,6 +50,7 @@ export interface MembraneStepResult {
   sercaResult: SercaResult;
   calciumBuffering: CalciumBufferingResult;
   ip3Receptor: Ip3ReceptorResult;
+  phospholipaseC: PhospholipaseCResult;
 }
 
 export interface MembraneState {
@@ -120,6 +122,8 @@ export class CellMembrane {
   private lastCalciumBufferingResult: CalciumBufferingResult;
   private ip3Receptor: Ip3Receptor;
   private lastIp3ReceptorResult: Ip3ReceptorResult;
+  private phospholipaseC: PhospholipaseC;
+  private lastPhospholipaseCResult: PhospholipaseCResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -166,6 +170,8 @@ export class CellMembrane {
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
     this.ip3Receptor = new Ip3Receptor();
     this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
+    this.phospholipaseC = new PhospholipaseC();
+    this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
   }
 
   /**
@@ -177,6 +183,18 @@ export class CellMembrane {
 
   public getInjectedCurrent(): number {
     return this.injectedCurrentNanoAmps;
+  }
+
+  public setPhospholipaseCActivation(signal: number): void {
+    this.phospholipaseC.setReceptorActivationSignal(signal);
+  }
+
+  public getPhospholipaseC(): PhospholipaseC {
+    return this.phospholipaseC;
+  }
+
+  public getLastPhospholipaseCResult(): PhospholipaseCResult {
+    return { ...this.lastPhospholipaseCResult };
   }
 
   public calculateLeakCurrent(v: number = this.Vm): number {
@@ -246,6 +264,7 @@ export class CellMembrane {
         sercaResult: this.lastSercaResult,
         calciumBuffering: this.lastCalciumBufferingResult,
         ip3Receptor: this.lastIp3ReceptorResult,
+        phospholipaseC: this.lastPhospholipaseCResult,
       };
     }
 
@@ -293,7 +312,8 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
-      this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
+      this.lastPhospholipaseCResult = this.phospholipaseC.step(this.cellularSubstrate, subDt);
+       this.lastIp3ReceptorResult = this.ip3Receptor.step(this.cellularSubstrate, subDt);
       this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
       this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
@@ -322,6 +342,7 @@ export class CellMembrane {
       sercaResult: this.lastSercaResult,
       calciumBuffering: this.lastCalciumBufferingResult,
       ip3Receptor: this.lastIp3ReceptorResult,
+        phospholipaseC: this.lastPhospholipaseCResult,
     };
   }
 
@@ -399,6 +420,10 @@ export class CellMembrane {
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
     this.ip3Receptor.reset();
     this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
+    this.phospholipaseC.reset();
+    this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
+    this.phospholipaseC.reset();
+    this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -448,6 +473,21 @@ export class CellMembrane {
 
   public getLastIp3ReceptorResult(): Ip3ReceptorResult {
     return { ...this.lastIp3ReceptorResult };
+  }
+
+  private createEmptyPhospholipaseCResult(): PhospholipaseCResult {
+    return {
+      receptorActivationSignal: 0,
+      plcActivationFraction: 0,
+      pip2BeforeUm: 0,
+      pip2HydrolyzedUm: 0,
+      pip2AfterUm: 0,
+      ip3ProducedUm: 0,
+      ip3DecayedUm: 0,
+      ip3AfterUm: 0,
+      dagProducedUm: 0,
+      dagAfterUm: 0,
+    };
   }
 
   public getLastSercaResult(): SercaResult {

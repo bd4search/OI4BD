@@ -133,6 +133,7 @@ export class Ip3Receptor {
       getState(): {
         intracellular: { Ca: number };
         endoplasmicReticulumCalciumMm: number;
+        ip3ConcentrationUm: number;
       };
       releaseCalciumFromEndoplasmicReticulum(calciumMolecules: number): {
         transferredMolecules: number;
@@ -147,6 +148,7 @@ export class Ip3Receptor {
     }
 
     const state = substrate.getState();
+    this.ip3ConcentrationUm = state.ip3ConcentrationUm;
     const gating = this.estimateOpenProbability(state.intracellular.Ca);
     const requestedReleaseMolecules =
       this.config.maxReleaseMoleculesPerMs *

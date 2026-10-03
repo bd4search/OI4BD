@@ -2,6 +2,7 @@ import { CellularSubstrate } from '../CellularSubstrate';
 import { NaKAtpase } from '../NaKAtpase';
 import { CellMembrane } from '../CellMembrane';
 import { Ip3Receptor } from '../Ip3Receptor';
+import { PhospholipaseC } from '../PhospholipaseC';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -42,12 +43,24 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneIp3Receptor = membraneStep.ip3Receptor;
   const membraneState = membrane.getState();
 
+  const plcCell = new CellularSubstrate();
+  const plcBefore = plcCell.getState();
+  const plc = new PhospholipaseC({ ip3DecayPerMs: 0.001 });
+  plc.setReceptorActivationSignal(1);
+  const plcResult = plc.step(plcCell, 1);
+  const plcAfter = plcCell.getState();
+
   const ip3Cell = new CellularSubstrate();
+  ip3Cell.setIp3ConcentrationUm(2);
   const ip3Before = ip3Cell.getState();
   const ip3Receptor = new Ip3Receptor();
-  ip3Receptor.setIp3ConcentrationUm(2);
   const ip3Result = ip3Receptor.step(ip3Cell, 1);
   const ip3After = ip3Cell.getState();
+
+  const integratedPlcMembrane = new CellMembrane();
+  integratedPlcMembrane.setPhospholipaseCActivation(1);
+  const integratedPlcStep = integratedPlcMembrane.step(0.02);
+  const integratedPlcState = integratedPlcMembrane.getCellularSubstrate().getState();
 
   const checks = [
     {
@@ -188,6 +201,55 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       actual: JSON.stringify(membraneSerca),
     },
     {
+      name: 'PLC hydrolyzes PIP2 and produces IP3 and DAG',
+      passed:
+        plcResult.plcActivationFraction > 0 &&
+        plcResult.pip2HydrolyzedUm > 0 &&
+        plcResult.ip3ProducedUm === plcResult.pip2HydrolyzedUm &&
+        plcResult.dagProducedUm === plcResult.pip2HydrolyzedUm &&
+        plcAfter.pip2ConcentrationUm < plcBefore.pip2ConcentrationUm &&
+        plcAfter.ip3ConcentrationUm > plcBefore.ip3ConcentrationUm &&
+        plcAfter.dagConcentrationUm > plcBefore.dagConcentrationUm,
+      actual: JSON.stringify({
+        result: plcResult,
+        before: {
+          pip2: plcBefore.pip2ConcentrationUm,
+          ip3: plcBefore.ip3ConcentrationUm,
+          dag: plcBefore.dagConcentrationUm,
+        },
+        after: {
+          pip2: plcAfter.pip2ConcentrationUm,
+          ip3: plcAfter.ip3ConcentrationUm,
+          dag: plcAfter.dagConcentrationUm,
+        },
+      }),
+    },
+    {
+      name: 'PLC IP3 decays when production is absent',
+      passed: (() => {
+        const decayCell = new CellularSubstrate({ initialIp3ConcentrationUm: 2 });
+        const decayPlc = new PhospholipaseC({ ip3DecayPerMs: 0.1 });
+        const before = decayCell.getState().ip3ConcentrationUm;
+        decayPlc.step(decayCell, 1);
+        const after = decayCell.getState().ip3ConcentrationUm;
+        return after < before && after > 0;
+      })(),
+      actual: JSON.stringify(plcResult),
+    },
+    {
+      name: 'Integrated membrane PLC raises cellular IP3',
+      passed:
+        integratedPlcStep.phospholipaseC.ip3ProducedUm > 0 &&
+        integratedPlcState.ip3ConcentrationUm > 0 &&
+        integratedPlcStep.ip3Receptor.ip3ConcentrationUm ===
+          integratedPlcState.ip3ConcentrationUm,
+      actual: JSON.stringify({
+        plc: integratedPlcStep.phospholipaseC,
+        ip3: integratedPlcState.ip3ConcentrationUm,
+        ip3Receptor: integratedPlcStep.ip3Receptor,
+      }),
+    },
+    {
       name: 'IP3R releases Ca2+ from the ER into cytosol when IP3 is present',
       passed:
         ip3Result.openProbability > 0 &&
@@ -208,11 +270,11 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
       name: 'IP3R preserves Ca2+ transfer between ER and cytosol',
       passed:
         Math.abs(
-          ip3Result.cytosolicCalciumDeltaMm +
+          ip3Result.cytosolicCalciumDeltaMm *
+            (ip3Cell.getConfig().intracellularVolumeFemtoliters) +
             ip3Result.endoplasmicReticulumCalciumDeltaMm *
-              (ip3Cell.getConfig().endoplasmicReticulumVolumeFemtoliters /
-                ip3Cell.getConfig().intracellularVolumeFemtoliters),
-        ) < 1e-15,
+              (ip3Cell.getConfig().endoplasmicReticulumVolumeFemtoliters),
+        ) < 1e-12,
       actual: JSON.stringify(ip3Result),
     },
     {
