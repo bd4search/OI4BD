@@ -124,6 +124,8 @@ export class CellMembrane {
   private lastIp3ReceptorResult: Ip3ReceptorResult;
   private phospholipaseC: PhospholipaseC;
   private lastPhospholipaseCResult: PhospholipaseCResult;
+  private phospholipaseC: PhospholipaseC;
+  private lastPhospholipaseCResult: PhospholipaseCResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -170,6 +172,8 @@ export class CellMembrane {
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
     this.ip3Receptor = new Ip3Receptor();
     this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
+    this.phospholipaseC = new PhospholipaseC();
+    this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
   }
 
   /**
@@ -415,6 +419,8 @@ export class CellMembrane {
     this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
     this.ip3Receptor.reset();
     this.lastIp3ReceptorResult = this.createEmptyIp3ReceptorResult();
+    this.phospholipaseC.reset();
+    this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
     this.phospholipaseC.reset();
     this.lastPhospholipaseCResult = this.createEmptyPhospholipaseCResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
