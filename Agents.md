@@ -910,3 +910,46 @@ BBB-তে endothelial tight junction, selective transport এবং astrocytic 
   - Root cause: coupling logic can accidentally become a second memory store.
   - Design lesson: Phase 33 contains no independent memory library; it only couples existing hippocampal/cortical activity and consolidation signals.
   - Regression protection: HippocampusCircuit encode/reset and integration-state verification.
+
+
+## Phase 34–36 — mitochondrial quality, metabolic resilience, and synaptic cellular memory
+
+### Dependency map
+- Phase 34 consumes the existing per-neuron `Mitochondria` ATP state and the Phase 28 cellular-energy integration state; `Mitochondria` remains the authoritative ATP ledger.
+- Phase 35 consumes ATP, oxygen/glucose support, calcium load and Phase 34 mitochondrial functional capacity; it models reversible metabolic failure/recovery without replacing membrane ion-homeostasis owners.
+- Phase 36 extends the existing `SynapticPlasticityEngine`/PNN state at the `SynapticJunction` boundary; synaptic efficacy, biochemical persistence and structural stability remain cellular/synaptic state rather than an external memory table.
+- `NeuralCircuit` exposes Phase 34–35 aggregate state while existing neuron and synapse owners remain authoritative.
+
+### বৈজ্ঞানিক ভিত্তি
+Mitochondrial quality control includes fusion, fission, selective mitophagy and replacement/biogenesis; damaged mitochondria can be segregated by fission and removed by mitophagy. This batch models those mechanisms as bounded functional state variables rather than exact molecular ultrastructure (PMID 40356918; PMID 33544154; PMID 25479550). citeturn0search0turn0search1turn0search2
+Neurons are highly dependent on mitochondrial quality control because of their energy demand and post-mitotic state; mitochondrial dysfunction can impair ATP supply and cellular homeostasis (PMID 33454337; PMID 31295455). citeturn0search8turn0search9
+Long-lasting synaptic plasticity involves persistent changes in synaptic efficacy, protein-synthesis-dependent stabilization and structural remodeling; synaptic weight dynamics can contribute to memory consolidation (PMID 12420800; PMID 28600964; PMID 39365821). citeturn0search15turn0search12turn0search13
+
+### Implementation boundaries
+- `MitochondrialQualityControlEngine` is a reduced-order fusion/fission/damage/mitophagy state engine; it does not simulate individual mitochondria, ETC complexes, mtDNA, PINK1/Parkin molecular kinetics or nanometer-scale morphology.
+- `MetabolicFailureRecoveryEngine` is a bounded supply-demand/recovery model. It does not own ATP concentration, oxygen transport, glucose metabolism, ion channels or cell-death pathways.
+- `SynapticStateMemoryEngine` is a synapse-local cellular-state projection. It consumes existing weight/protein-synthesis/PNN signals and does not create a second neural connectivity graph or external persistence layer.
+- PNN structural stability is passed from the authoritative `PerineuronalNets` owner into `SynapticJunction`; the Phase 36 engine does not invent PNN state.
+- No database/file-backed biological memory mechanism was introduced.
+
+### Verification and regression protection
+- Phase 34 verifies stress-dependent damage/fission, quality-index reduction and reset.
+- Phase 35 verifies severe metabolic limitation produces failure/ion-homeostasis stress and restored substrate reduces deficit/increases reserve.
+- Phase 36 verifies potentiated synaptic efficacy plus biochemical/PNN support increases consolidation/persistence and reset clears the state.
+- Integrated `SynapticJunction` exposes and resets Phase 36 state.
+- Integrated `NeuralCircuit` exposes and resets Phase 34–35 state.
+- All previous Phase 1, 12–14, 15–17, 18–20, 21–24, 25–27, 28–30 and 31–33 verification suites remain mandatory in CI.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: introducing a second ATP ledger inside mitochondrial quality control.
+  - Root cause: quality and energy state can be confused with ATP ownership.
+  - Design lesson: `Mitochondria` remains authoritative; Phase 34 only evaluates quality/capacity.
+  - Regression protection: integrated tests compare quality state against existing ATP-derived inputs without creating a new ATP reservoir.
+- Failure risk: feeding Phase 36 structural memory from its own previous state instead of biological structure.
+  - Root cause: self-referential persistence can hide divergence from PNN state.
+  - Design lesson: authoritative PNN `matrixDensity` is passed explicitly into `SynapticJunction`.
+  - Regression protection: direct synapse tests and reset checks verify the new state follows external synaptic/PNN inputs.
+- Failure risk: replacing existing plasticity with a new memory engine.
+  - Root cause: treating memory projection as a new plasticity owner.
+  - Design lesson: `SynapticPlasticityEngine` remains the weight owner; Phase 36 only integrates its persistent cellular consequences.
+  - Regression protection: the complete historical CI suite remains active.

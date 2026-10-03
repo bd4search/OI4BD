@@ -40,6 +40,8 @@ import { CellularEnergyIntegrationEngine, type CellularEnergyState } from './Cel
 import { CorticalMicrocircuitEngine, type CorticalMicrocircuitState } from './CorticalMicrocircuitEngine';
 import { ThalamocorticalRelayEngine, type ThalamocorticalState } from './ThalamocorticalRelayEngine';
 import { BrainStateControlEngine, type BrainStateControlState } from './BrainStateControlEngine';
+import { MitochondrialQualityControlEngine, type MitochondrialQualityControlState } from './MitochondrialQualityControlEngine';
+import { MetabolicFailureRecoveryEngine, type MetabolicFailureRecoveryState } from './MetabolicFailureRecoveryEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -80,6 +82,8 @@ export interface CircuitState {
   corticalMicrocircuit: CorticalMicrocircuitState;
   thalamocortical: ThalamocorticalState;
   brainStateControl: BrainStateControlState;
+  mitochondrialQualityControl: MitochondrialQualityControlState;
+  metabolicFailureRecovery: MetabolicFailureRecoveryState;
 }
 
 export class NeuralCircuit {
@@ -98,6 +102,8 @@ export class NeuralCircuit {
   private corticalMicrocircuit = new CorticalMicrocircuitEngine();
   private thalamocortical = new ThalamocorticalRelayEngine();
   private brainStateControl = new BrainStateControlEngine();
+  private mitochondrialQualityControl = new MitochondrialQualityControlEngine();
+  private metabolicFailureRecovery = new MetabolicFailureRecoveryEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -121,6 +127,8 @@ export class NeuralCircuit {
     this.corticalMicrocircuit = new CorticalMicrocircuitEngine();
     this.thalamocortical = new ThalamocorticalRelayEngine();
     this.brainStateControl = new BrainStateControlEngine();
+    this.mitochondrialQualityControl = new MitochondrialQualityControlEngine();
+    this.metabolicFailureRecovery = new MetabolicFailureRecoveryEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -233,7 +241,13 @@ export class NeuralCircuit {
       const retroFactor = conn.retrograde?.getPresynapticReleaseMultiplier() ?? 1.0;
 
       // (গ) অ্যাক্সন টার্মিনাল ভোল্টেজ ও এটিপি সাপেক্ষে সিন্যাপ্টিক ভেসিকল রিলিজ
-      const synState = conn.synapse.step(presynapticTerminalVm, dt, atpMultiplier);
+      const synState = conn.synapse.step(
+        presynapticTerminalVm,
+        dt,
+        atpMultiplier,
+        0,
+        conn.pnn?.getState().matrixDensity ?? 0.1,
+      );
       totalVesiclesReleased += synState.releasedMolecules;
 
       // (ঘ) ভেসিকল নিঃসরণে এটিপি ব্যয়
@@ -395,6 +409,29 @@ export class NeuralCircuit {
       lactateSupport: astroState.totalLactateDelivered > 0 ? 1 : 0,
     });
 
+    // Phase 34–35: mitochondrial quality and reversible metabolic resilience.
+    // Per-neuron Mitochondria remains the authoritative ATP ledger; these
+    // engines integrate circuit-level quality/failure state only.
+    const averageVm = this.neurons.size
+      ? Array.from(this.neurons.values()).reduce((sum, neuron) => sum + neuron.getState().membranePotentialMv, 0) / this.neurons.size
+      : -65;
+    const membranePotentialFraction = Math.max(0, Math.min(1, (averageVm + 90) / 120));
+    const mitochondrialQualityControl = this.mitochondrialQualityControl.step({
+      dtMs: dt,
+      atpPercentage: avgAtpForEnergy,
+      membranePotentialFraction,
+      rosFraction: energyState.stressFraction,
+      metabolicDemand: energyState.metabolicDemand,
+    });
+    const metabolicFailureRecovery = this.metabolicFailureRecovery.step({
+      dtMs: dt,
+      atpPercentage: avgAtpForEnergy,
+      oxygenAvailability: 1 - energyState.stressFraction * 0.6,
+      glucoseAvailability: 1 - energyState.stressFraction * 0.35,
+      calciumLoad: Math.min(1, totalVesiclesReleased / Math.max(1, this.neurons.size * 20)),
+      mitochondrialCapacity: mitochondrialQualityControl.functionalCapacity,
+    });
+
     // ৮. Phase 30: subtype-aware cortical E/I microcircuit state.
     let pyramidalActivity = 0, pvActivity = 0, sstActivity = 0, vipActivity = 0, subtypeCount = 0;
     this.neuronSubtypes.forEach((engine) => {
@@ -474,6 +511,8 @@ export class NeuralCircuit {
       corticalMicrocircuit: microcircuitState,
       thalamocortical,
       brainStateControl,
+      mitochondrialQualityControl,
+      metabolicFailureRecovery,
     };
   }
 
@@ -535,6 +574,8 @@ export class NeuralCircuit {
   public getCorticalMicrocircuit(): CorticalMicrocircuitEngine { return this.corticalMicrocircuit; }
   public getThalamocorticalRelay(): ThalamocorticalRelayEngine { return this.thalamocortical; }
   public getBrainStateControl(): BrainStateControlEngine { return this.brainStateControl; }
+  public getMitochondrialQualityControl(): MitochondrialQualityControlEngine { return this.mitochondrialQualityControl; }
+  public getMetabolicFailureRecovery(): MetabolicFailureRecoveryEngine { return this.metabolicFailureRecovery; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -553,6 +594,8 @@ export class NeuralCircuit {
     this.corticalMicrocircuit.reset();
     this.thalamocortical.reset();
     this.brainStateControl.reset();
+    this.mitochondrialQualityControl.reset();
+    this.metabolicFailureRecovery.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();

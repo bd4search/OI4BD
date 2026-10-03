@@ -47,6 +47,7 @@ import {
   HomeostaticSynapticScalingEngine,
   type HomeostaticSynapticScalingResult,
 } from './HomeostaticSynapticScalingEngine';
+import { SynapticStateMemoryEngine, type SynapticStateMemoryState } from './SynapticStateMemoryEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -81,6 +82,7 @@ export interface SynapseState {
   retrogradeSignaling: RetrogradeSignalingResult;
   synapticPlasticity: SynapticPlasticityResult;
   homeostaticScaling: HomeostaticSynapticScalingResult;
+  synapticStateMemory: SynapticStateMemoryState;
 }
 
 export class SynapticJunction {
@@ -96,6 +98,7 @@ export class SynapticJunction {
   private readonly retrogradeSignaling: RetrogradeSignalingEngine;
   private readonly synapticPlasticity: SynapticPlasticityEngine;
   private readonly homeostaticScaling: HomeostaticSynapticScalingEngine;
+  private readonly synapticStateMemory: SynapticStateMemoryEngine;
 
   private presynapticVoltage = -65;
   private calciumCurrentNa = 0;
@@ -136,6 +139,7 @@ export class SynapticJunction {
     this.retrogradeSignaling = new RetrogradeSignalingEngine();
     this.synapticPlasticity = new SynapticPlasticityEngine();
     this.homeostaticScaling = new HomeostaticSynapticScalingEngine();
+    this.synapticStateMemory = new SynapticStateMemoryEngine();
   }
 
   public step(
@@ -143,6 +147,7 @@ export class SynapticJunction {
     dt: number,
     atpMultiplier = 1,
     postsynapticFiringRateHz = 0,
+    structuralStability = 0.1,
   ): SynapseState {
     if (!Number.isFinite(presynapticVm)) {
       throw new Error('presynapticVm must be finite');
@@ -155,6 +160,9 @@ export class SynapticJunction {
     }
     if (!Number.isFinite(postsynapticFiringRateHz) || postsynapticFiringRateHz < 0) {
       throw new Error('postsynapticFiringRateHz must be finite and non-negative');
+    }
+    if (!Number.isFinite(structuralStability) || structuralStability < 0 || structuralStability > 1) {
+      throw new Error('structuralStability must be between 0 and 1');
     }
 
     this.presynapticVoltage = presynapticVm;
@@ -258,6 +266,14 @@ export class SynapticJunction {
       postsynapticFiringRateHz,
       dt,
     );
+    const synapticStateMemory = this.synapticStateMemory.step({
+      dtMs: dt,
+      synapticWeight: synapticPlasticity.weight,
+      baselineWeight: 1,
+      proteinSynthesisFraction: synapticPlasticity.proteinSynthesisFraction,
+      pnnStability: structuralStability,
+      recentActivity: Math.min(1, Math.abs(this.receptorFraction) + (releasedMolecules > 0 ? 0.4 : 0)),
+    });
 
     const effectiveSynapticGain =
       synapticPlasticity.ampaGain * homeostaticScaling.weightScale;
@@ -290,6 +306,7 @@ export class SynapticJunction {
       retrogradeSignaling,
       synapticPlasticity,
       homeostaticScaling,
+      synapticStateMemory,
     };
   }
 
@@ -326,6 +343,7 @@ export class SynapticJunction {
       retrogradeSignaling: this.retrogradeSignaling.getState(),
       synapticPlasticity: this.synapticPlasticity.getState(),
       homeostaticScaling: this.homeostaticScaling.getState(),
+      synapticStateMemory: this.synapticStateMemory.getState(),
     };
   }
 
@@ -340,6 +358,7 @@ export class SynapticJunction {
   public getRetrogradeSignalingEngine(): RetrogradeSignalingEngine { return this.retrogradeSignaling; }
   public getSynapticPlasticityEngine(): SynapticPlasticityEngine { return this.synapticPlasticity; }
   public getHomeostaticScalingEngine(): HomeostaticSynapticScalingEngine { return this.homeostaticScaling; }
+  public getSynapticStateMemoryEngine(): SynapticStateMemoryEngine { return this.synapticStateMemory; }
 
   public reset(): void {
     this.presynapticVoltage = -65;
@@ -357,6 +376,7 @@ export class SynapticJunction {
     this.retrogradeSignaling.reset();
     this.synapticPlasticity.reset();
     this.homeostaticScaling.reset();
+    this.synapticStateMemory.reset();
     this.postsynapticSpine.reset();
   }
 }
