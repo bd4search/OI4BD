@@ -409,6 +409,7 @@ export class CellMembrane {
         phospholipaseC: this.lastPhospholipaseCResult,
       proteinKinaseC: this.lastProteinKinaseCResult,
       proteinPhosphatase: this.lastProteinPhosphataseResult,
+      gqProtein: this.lastGqProteinResult,
     };
   }
 
