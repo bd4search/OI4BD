@@ -221,6 +221,14 @@ export class CellMembrane {
     return this.cellularSubstrate.getState();
   }
 
+  public setMembranePotential(mv: number): void {
+    if (!Number.isFinite(mv)) {
+      throw new Error('membrane potential must be finite');
+    }
+    this.Vm = mv;
+    this.cellularSubstrate.setMembranePotential(mv);
+  }
+
   public applyExternalCalciumCurrent(currentNanoAmps: number, dtMs: number): number {
     if (!Number.isFinite(currentNanoAmps) || !Number.isFinite(dtMs) || dtMs < 0) {
       throw new Error('external calcium current and dt must be finite; dt must be non-negative');

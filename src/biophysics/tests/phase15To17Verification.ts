@@ -94,6 +94,8 @@ function testIntegratedSynapse(): void {
 
   let maxWeight = 1;
   for (let i = 0; i < 50; i += 1) {
+    // NMDA-dependent LTP requires coincident postsynaptic depolarization.
+    synapse.getPostsynapticSpine().setMembranePotential(-20);
     const state = synapse.step(25, 1, 1, 10);
     maxWeight = Math.max(maxWeight, state.synapticPlasticity.weight);
   }
