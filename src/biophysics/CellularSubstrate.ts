@@ -36,6 +36,7 @@ export interface CellularSubstrateState {
   atpCapacity: number;
   metabolicDemandRate: number;
   totalChargePicoCoulombs: number;
+  calciumLoadPicoCoulombs: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -48,6 +49,7 @@ export class CellularSubstrate {
   private extracellular: IonicCompartmentState;
   private atpUnits: number;
   private metabolicDemandRate = 0;
+  private calciumLoadPicoCoulombs = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -98,6 +100,7 @@ export class CellularSubstrate {
       metabolicDemandRate: this.metabolicDemandRate,
       totalChargePicoCoulombs:
         this.config.capacitanceNanoFarads * this.membranePotentialMv,
+      calciumLoadPicoCoulombs: this.calciumLoadPicoCoulombs,
     };
   }
 
@@ -189,6 +192,14 @@ export class CellularSubstrate {
     return concentrationChangeMm;
   }
 
+  public recordCalciumInflux(currentNanoAmps: number, dtMs: number): number {
+    if (!Number.isFinite(currentNanoAmps) || !Number.isFinite(dtMs) || dtMs < 0) throw new Error('calcium current and dt must be finite; dt must be non-negative');
+    const inwardChargePicoCoulombs = Math.max(0, -currentNanoAmps * dtMs);
+    this.calciumLoadPicoCoulombs += inwardChargePicoCoulombs;
+    this.metabolicDemandRate += inwardChargePicoCoulombs;
+    return inwardChargePicoCoulombs;
+  }
+
   public consumeAtp(units: number): number {
     if (!Number.isFinite(units) || units < 0) {
       throw new Error('ATP consumption must be finite and non-negative');
@@ -216,7 +227,9 @@ export class CellularSubstrate {
       throw new Error('dtMs must be finite and non-negative');
     }
     this.timeMs += dtMs;
-    this.metabolicDemandRate *= Math.exp(-dtMs / 1000);
+    const decay = Math.exp(-dtMs / 1000);
+    this.metabolicDemandRate *= decay;
+    this.calciumLoadPicoCoulombs *= decay;
   }
 
   public reset(): void {
@@ -229,5 +242,6 @@ export class CellularSubstrate {
       Math.max(0, this.config.baselineAtpUnits),
     );
     this.metabolicDemandRate = 0;
+    this.calciumLoadPicoCoulombs = 0;
   }
 }

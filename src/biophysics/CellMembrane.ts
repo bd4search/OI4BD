@@ -20,6 +20,7 @@ import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './cons
 import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
 import { CellularSubstrate } from './CellularSubstrate';
 import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
+import { CalciumChlorideChannels } from './CalciumChlorideChannels';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -38,6 +39,8 @@ export interface MembraneStepResult {
   atpUnits: number;          // ATP
   isSpiking: boolean;        // V_m > 0 mV
   pumpResult: NaKAtpaseResult;
+  calciumCurrent: number;
+  chlorideCurrent: number;
 }
 
 export interface MembraneState {
@@ -100,6 +103,7 @@ export class CellMembrane {
   /** Stoichiometric membrane Na+/K+ pump coupled to the cellular substrate. */
   private sodiumPotassiumPump: NaKAtpase;
   private lastPumpResult: NaKAtpaseResult;
+  private calciumChlorideChannels: CalciumChlorideChannels;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -136,6 +140,8 @@ export class CellMembrane {
     this.mitochondria = new Mitochondria();
     this.sodiumPotassiumPump = new NaKAtpase();
     this.lastPumpResult = this.createEmptyPumpResult();
+    this.calciumChlorideChannels = new CalciumChlorideChannels();
+    this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
   }
 
   /**
@@ -172,6 +178,7 @@ export class CellMembrane {
     this.eCl = calculateNernstPotential(ion('Cl'), env.temperatureKelvin);
     this.eCa = calculateNernstPotential(ion('Ca'), env.temperatureKelvin);
     this.ionGates.setReversalPotentials(this.eNa, this.eK);
+    this.calciumChlorideChannels.setReversalPotentials(this.eCa, this.eCl);
   }
 
   public calculateDerivative(v: number, injCurrent: number = this.injectedCurrentNanoAmps): number {
@@ -180,12 +187,16 @@ export class CellMembrane {
 
     let iNa = 0;
     let iK = 0;
+    let iCa = 0;
+    let iCl = 0;
     if (this.config.activeChannelsEnabled) {
       iNa = this.ionGates.calculateSodiumCurrent(v);
       iK = this.ionGates.calculatePotassiumCurrent(v);
+      iCa = this.calciumChlorideChannels.calculateCalciumCurrent(v);
+      iCl = this.calciumChlorideChannels.calculateChlorideCurrent(v);
     }
 
-    const netCurrent = injCurrent - leak - iNa - iK; // nA
+    const netCurrent = injCurrent - leak - iNa - iK - iCa - iCl; // nA
     return netCurrent / this.Cm_nF;                  // mV/ms
   }
 
@@ -202,6 +213,8 @@ export class CellMembrane {
         atpUnits: this.cellularSubstrate.getState().atpUnits,
         isSpiking: this.Vm > 0,
         pumpResult: this.lastPumpResult,
+        calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
+        chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
       };
     }
 
@@ -226,13 +239,19 @@ export class CellMembrane {
       // ৩. আয়ন গেটগুলোর স্টেট আপডেট (m, h, n)
       if (this.config.activeChannelsEnabled) {
         this.ionGates.step(this.Vm, subDt, kineticFactor);
+        this.calciumChlorideChannels.step(this.Vm, subDt);
       }
 
       // ৪. একই electrical currents-কে বাস্তব ionic concentration change-এ রূপান্তর।
       const currentNa = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
       const currentK = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
+      const currentCa = this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0;
+      const currentCl = this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0;
       this.cellularSubstrate.applyCurrentFlux('Na', currentNa, subDt, 1);
       this.cellularSubstrate.applyCurrentFlux('K', currentK, subDt, 1);
+      this.cellularSubstrate.applyCurrentFlux('Ca', currentCa, subDt, 2);
+      this.cellularSubstrate.applyCurrentFlux('Cl', currentCl, subDt, -1);
+      this.cellularSubstrate.recordCalciumInflux(currentCa, subDt);
 
       // Na+/K+ ATPase এখন সরাসরি substrate-এর ion state ও ATP ledger-এ কাজ করে।
       this.lastPumpResult = this.sodiumPotassiumPump.pumpFromIonCurrents(
@@ -261,6 +280,8 @@ export class CellMembrane {
       atpUnits: this.cellularSubstrate.getState().atpUnits,
       isSpiking: this.Vm > 0,
       pumpResult: this.lastPumpResult,
+      calciumCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateCalciumCurrent(this.Vm) : 0,
+      chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
     };
   }
 
@@ -306,7 +327,7 @@ export class CellMembrane {
       ionicCurrents: {
         kCurrentPa: potassiumCurrent * 1000.0,
         naCurrentPa: sodiumCurrent * 1000.0,
-        clCurrentPa: 0,
+        clCurrentPa: (this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0) * 1000.0,
         totalLeakPa: leakCurrent * 1000.0,
       },
       nernstPotentials: {
@@ -332,6 +353,7 @@ export class CellMembrane {
     this.mitochondria.reset();
     this.cellularSubstrate.reset();
     this.lastPumpResult = this.createEmptyPumpResult();
+    this.calciumChlorideChannels.reset();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -345,6 +367,10 @@ export class CellMembrane {
 
   public getMitochondria(): Mitochondria {
     return this.mitochondria;
+  }
+
+  public getCalciumChlorideChannels(): CalciumChlorideChannels {
+    return this.calciumChlorideChannels;
   }
 
   public getSodiumPotassiumPump(): NaKAtpase {

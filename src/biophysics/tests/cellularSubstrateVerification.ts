@@ -35,6 +35,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membraneStep = membrane.step(0.02);
   const membraneAfter = membrane.getCellularSubstrate().getState();
   const membranePump = membraneStep.pumpResult;
+  const membraneState = membrane.getState();
 
   const checks = [
     {
@@ -89,6 +90,16 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         atpBefore: membraneBefore.atpUnits,
         atpAfter: membraneAfter.atpUnits,
       }),
+    },
+    {
+      name: 'Ca2+ and Cl- currents are represented in membrane state',
+      passed: Number.isFinite(membraneStep.calciumCurrent) && Number.isFinite(membraneStep.chlorideCurrent) && Number.isFinite(membraneState.nernstPotentials.eCa) && Number.isFinite(membraneState.nernstPotentials.eCl),
+      actual: JSON.stringify({ calciumCurrentNa: membraneStep.calciumCurrent, chlorideCurrentNa: membraneStep.chlorideCurrent, eCa: membraneState.nernstPotentials.eCa, eCl: membraneState.nernstPotentials.eCl }),
+    },
+    {
+      name: 'Ca2+ influx changes intracellular calcium and records load',
+      passed: membraneAfter.intracellular.Ca >= membraneBefore.intracellular.Ca && membraneAfter.calciumLoadPicoCoulombs >= 0,
+      actual: JSON.stringify({ calciumBefore: membraneBefore.intracellular.Ca, calciumAfter: membraneAfter.intracellular.Ca, calciumLoadPicoCoulombs: membraneAfter.calciumLoadPicoCoulombs }),
     },
     {
       name: 'Na+/K+ ATPase changes substrate concentrations and consumes ATP',

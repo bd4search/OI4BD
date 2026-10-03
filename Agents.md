@@ -210,3 +210,15 @@
 - ব্যর্থ assertionটি channel current-এর net ion change-কে pump-এর একক transport effect হিসেবে যাচাই করছিল। একই timestep-এ Na+ channel influx এবং K+ channel efflux pump transport-এর বিপরীত দিকে কাজ করতে পারে; তাই timestep শেষে মোট intracellular Na/K অবশ্যই pump-এর দিকেই যাবে—এমন assertion বৈজ্ঞানিকভাবে অতিরিক্ত শক্ত ছিল।
 - সমাধান: CellMembrane.step() এখন শেষ pump operation-এর explicit NaKAtpaseResult ফেরত দেয়। Verification সরাসরি pump-এর completed cycles, 3 Na+ export/2 K+ import-এর দিক, এবং ATP consumption পরীক্ষা করে; পাশাপাশি substrate ATP ledger কমেছে কি না যাচাই করে।
 - ভবিষ্যৎ regression test-এ “net state change” এবং “mechanism-specific causal effect” আলাদা করে পরীক্ষা করতে হবে।
+
+### Phase 1 Batch C — Ca2+/Cl- membrane mechanism
+- CalciumChlorideChannels.ts যুক্ত হয়েছে: voltage-dependent Ca2+ activation এবং passive Cl- conductance।
+- CellMembrane.calculateDerivative() এখন Na+/K+ এর পাশাপাশি Ca2+ ও Cl- current অন্তর্ভুক্ত করে।
+- membrane current একই timestep-এ CellularSubstrate-এর Ca2+/Cl- concentration-এ Faraday-law coupling করে।
+- inward Ca2+ charge আলাদা calciumLoadPicoCoulombs হিসেবে track হয়; এটিকে সরাসরি ATP consumption বলা হয়নি। পরবর্তী energy/homeostasis batch-এ এই load-এর ATP cost mechanistically যুক্ত হবে।
+- Ca2+ এবং Cl- reversal potential substrate concentration থেকে dynamic থাকে।
+- Verification-এ mechanism-specific current, reversal potential, Ca2+ influx এবং metabolic-load signal পরীক্ষা যুক্ত হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+- Voltage-gated Ca2+ channels depolarization-এর সঙ্গে Ca2+ entry এবং downstream intracellular signaling-এর সঙ্গে যুক্ত; তাই membrane-to-Ca2+ coupling এই batch-এর মূল mechanism।
+- Ca2+ current-কে conductance × activation × (V - ECa) আকারে এবং Cl- current-কে ohmic conductance × (V - ECl) আকারে রাখা হয়েছে। এগুলো HH-ধরনের computational formulation; নির্দিষ্ট মানব neuronal channel isoform-এর পূর্ণ kinetic reconstruction হিসেবে গণ্য করা যাবে না।
