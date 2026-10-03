@@ -450,3 +450,34 @@ GPCR activation heterotrimeric G protein-এর nucleotide exchange ঘটায
 - direct Gq test activation, GTP loading, hydrolysis এবং authoritative cellular state আলাদাভাবে যাচাই করে।
 - integrated membrane test Gq active fraction থেকে PLC receptor-activation signal এবং subsequent IP3 production পর্যন্ত causal chain যাচাই করে।
 - Phase 3-এর direct PLC verification path manual override-এর মাধ্যমে অপরিবর্তিত রাখা হয়েছে।
+
+
+---
+
+## Phase 7 — ligand-driven GPCR receptor activation
+
+### সম্পন্ন
+- `src/biophysics/GpcrReceptor.ts` যোগ হয়েছে।
+- extracellular ligand concentration থেকে reversible receptor occupancy:
+  binding `kon · L · (1-occupancy)` এবং unbinding `koff · occupancy` model করা হয়েছে।
+- ligand occupancy-কে receptor active-conformation target-এ রূপান্তর করা হয়েছে; basal activity এবং ligand efficacy bounded state হিসেবে রাখা হয়েছে।
+- receptor active fraction এখন canonical upstream signal এবং এটি `GqProtein`-এর receptor activation input হিসেবে ব্যবহৃত হয়।
+- `CellularSubstrate`-এ authoritative `gpcrLigandConcentrationUm`, `gpcrLigandOccupancyFraction` এবং `gpcrActiveFraction` যোগ হয়েছে।
+- `CellMembrane.step()`-এর canonical causal order এখন:
+  ligand → GPCR occupancy/conformation → Gαq GDP/GTP cycle → PLC → PIP2 → IP3/DAG → IP3R/PKC.
+- Phase 6-এর direct Gq control এবং Phase 3-এর direct PLC control backward-compatible manual test paths হিসেবে রাখা হয়েছে।
+- Verification-এ direct ligand-binding/activation এবং integrated GPCR→Gq→PLC→IP3 causal chain যোগ হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+GPCR সাধারণত extracellular ligand binding-এর পরে conformational equilibrium বদলে active intracellular conformation-এর sampling বাড়ায়; activated receptor heterotrimeric G protein-এর nucleotide exchange catalyze করে। Gαq/11 signaling PLCβ-কে activate করে, যা IP3 এবং DAG generation-এর মাধ্যমে downstream calcium/PKC signaling চালায়। citeturn0search1turn0search7turn0search16
+
+### ডিজাইন সীমা
+- এটি নির্দিষ্ট neuronal GPCR-এর atomic structure, multiple conformational microstates বা receptor dimer/oligomer state-এর পূর্ণ reconstruction নয়।
+- ligand binding-কে single-site aggregate occupancy হিসেবে model করা হয়েছে; multiple orthosteric/allosteric sites, cooperative binding এবং ligand-specific biased signaling এই batch-এ নেই।
+- basal activity ও efficacy bounded phenomenological parameters; কোনো নির্দিষ্ট human receptor-এর measured affinity/kinetic constants হিসেবে default values দাবি করা হয় না।
+- receptor phosphorylation, β-arrestin recruitment, desensitization এবং internalization Phase 7-এর বাইরে রাখা হয়েছে; এগুলো পরবর্তী পৃথক regulatory mechanism হতে পারে।
+
+### Regression protection
+- direct test ligand concentration → occupancy → active conformation → authoritative substrate state আলাদাভাবে যাচাই করে।
+- integrated test ligand input থেকে GPCR active fraction → Gq activation → PLC IP3 production পর্যন্ত পুরো causal chain যাচাই করে।
+- direct Gq/PLC control paths রাখা হয়েছে, যাতে পুরোনো mechanism-specific tests canonical ligand-driven pathway দ্বারা অপ্রয়োজনীয়ভাবে coupling না হয়।

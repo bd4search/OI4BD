@@ -6,6 +6,7 @@ import { PhospholipaseC } from '../PhospholipaseC';
 import { ProteinKinaseC } from '../ProteinKinaseC';
 import { ProteinPhosphatase } from '../ProteinPhosphatase';
 import { GqProtein } from '../GqProtein';
+import { GpcrReceptor } from '../GpcrReceptor';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -62,6 +63,23 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   integratedGqMembrane.getProteinKinaseC().reset();
   const integratedGqStep = integratedGqMembrane.step(0.02);
   const integratedGqState = integratedGqMembrane.getCellularSubstrate().getState();
+
+  const gpcrCell = new CellularSubstrate();
+  const gpcr = new GpcrReceptor({
+    ligandKonPerUmMs: 0.1,
+    ligandKoffPerMs: 0.01,
+    activationTauMs: 1,
+  });
+  gpcr.setLigandConcentrationUm(10);
+  const gpcrBefore = gpcrCell.getState();
+  const gpcrResult = gpcr.step(gpcrCell, 0.1);
+  const gpcrAfter = gpcrCell.getState();
+
+  const integratedGpcrMembrane = new CellMembrane();
+  integratedGpcrMembrane.setProteinPhosphataseActivity(0);
+  integratedGpcrMembrane.setGpcrLigandConcentrationUm(10);
+  const integratedGpcrStep = integratedGpcrMembrane.step(0.02);
+  const integratedGpcrState = integratedGpcrMembrane.getCellularSubstrate().getState();
 
   const plcCell = new CellularSubstrate();
   const plcBefore = plcCell.getState();
@@ -262,6 +280,45 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
               membrane.getSerca().getConfig().atpMoleculesPerUnit,
         ) < 1e-18,
       actual: JSON.stringify(membraneSerca),
+    },
+    {
+      name: 'GPCR ligand binding increases receptor occupancy and active conformation',
+      passed:
+        gpcrResult.ligandConcentrationUm === 10 &&
+        gpcrResult.ligandOccupancyFraction > gpcrBefore.gpcrLigandOccupancyFraction &&
+        gpcrResult.activeFractionAfter > gpcrResult.activeFractionBefore &&
+        gpcrAfter.gpcrLigandOccupancyFraction === gpcrResult.ligandOccupancyFraction &&
+        gpcrAfter.gpcrActiveFraction === gpcrResult.activeFractionAfter,
+      actual: JSON.stringify({
+        result: gpcrResult,
+        before: {
+          occupancy: gpcrBefore.gpcrLigandOccupancyFraction,
+          activeFraction: gpcrBefore.gpcrActiveFraction,
+        },
+        after: {
+          occupancy: gpcrAfter.gpcrLigandOccupancyFraction,
+          activeFraction: gpcrAfter.gpcrActiveFraction,
+        },
+      }),
+    },
+    {
+      name: 'Integrated GPCR ligand signal drives Gq and PLC',
+      passed:
+        integratedGpcrStep.gpcrReceptor.ligandOccupancyFraction > 0 &&
+        integratedGpcrStep.gpcrReceptor.activeFractionAfter >
+          integratedGpcrStep.gpcrReceptor.activeFractionBefore &&
+        integratedGpcrStep.gqProtein.receptorActivationSignal ===
+          integratedGpcrStep.gpcrReceptor.activeFractionAfter &&
+        integratedGpcrStep.gqProtein.activeFractionAfter > 0 &&
+        integratedGpcrStep.phospholipaseC.ip3ProducedUm > 0 &&
+        integratedGpcrState.gpcrActiveFraction ===
+          integratedGpcrStep.gpcrReceptor.activeFractionAfter,
+      actual: JSON.stringify({
+        gpcr: integratedGpcrStep.gpcrReceptor,
+        gq: integratedGpcrStep.gqProtein,
+        plc: integratedGpcrStep.phospholipaseC,
+        gpcrActiveFraction: integratedGpcrState.gpcrActiveFraction,
+      }),
     },
     {
       name: 'Gq receptor activation loads GTP-bound active state and hydrolyzes it',
