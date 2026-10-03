@@ -230,12 +230,19 @@ export class SynapticJunction {
       this.postsynapticSpine.injectCurrent(-postsynapticReceptor.synapticCurrentNa);
     }
 
+    if (postsynapticReceptor.calciumCurrentNa !== 0) {
+      this.postsynapticSpine.applyExternalCalciumCurrent(
+        postsynapticReceptor.calciumCurrentNa,
+        dt,
+      );
+    }
+
     const substrateState = this.postsynapticSpine.getCellularSubstrateState();
-    // NMDA Ca2+ current is converted to an explicitly named reduced-order
-    // calcium proxy for plasticity induction; this is not an absolute
-    // intracellular concentration measurement.
+    // The authoritative intracellular Ca2+ compartment is used as the
+    // plasticity induction signal. It is a reduced-order compartment model,
+    // not an absolute single-spine molecular concentration measurement.
     const nmdaCalciumProxyMicroMolar =
-      Math.abs(postsynapticReceptor.calciumCurrentNa) * 10;
+      substrateState.intracellular.Ca * 1000;
     const retrogradeSignaling = this.retrogradeSignaling.step({
       postsynapticCalciumMicroMolar: nmdaCalciumProxyMicroMolar,
       postsynapticGqActiveFraction: substrateState.gqActiveFraction,

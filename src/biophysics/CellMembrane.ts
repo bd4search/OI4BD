@@ -221,6 +221,15 @@ export class CellMembrane {
     return this.cellularSubstrate.getState();
   }
 
+  public applyExternalCalciumCurrent(currentNanoAmps: number, dtMs: number): number {
+    if (!Number.isFinite(currentNanoAmps) || !Number.isFinite(dtMs) || dtMs < 0) {
+      throw new Error('external calcium current and dt must be finite; dt must be non-negative');
+    }
+    const deltaMm = this.cellularSubstrate.applyCurrentFlux('Ca', currentNanoAmps, dtMs, 2);
+    this.cellularSubstrate.recordCalciumInflux(currentNanoAmps, dtMs);
+    return deltaMm;
+  }
+
 
   public setPhospholipaseCActivation(signal: number): void {
     this.phospholipaseC.setReceptorActivationSignal(signal);
