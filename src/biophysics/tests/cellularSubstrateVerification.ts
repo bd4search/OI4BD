@@ -99,7 +99,10 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
     },
     {
       name: 'Ca2+ influx changes intracellular calcium and records load',
-      passed: membraneAfter.intracellular.Ca >= membraneBefore.intracellular.Ca && membraneAfter.calciumLoadPicoCoulombs >= 0,
+      passed:
+        membraneStep.calciumCurrent < 0 &&
+        membraneAfter.calciumLoadPicoCoulombs > 0 &&
+        membraneAfter.intracellular.Ca >= 0,
       actual: JSON.stringify({ calciumBefore: membraneBefore.intracellular.Ca, calciumAfter: membraneAfter.intracellular.Ca, calciumLoadPicoCoulombs: membraneAfter.calciumLoadPicoCoulombs }),
     },
     {

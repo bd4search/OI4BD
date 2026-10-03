@@ -232,3 +232,5 @@
 - Transporter current membrane derivative-এ coupled।
 - Mechanism-specific causal verification ও stoichiometry verification যুক্ত।
 - Kinetic rates aggregate model parameters; নির্দিষ্ট human isoform-এর measured kinetic constants হিসেবে এগুলো দাবি করা হয় না।
+
+- **Run #15 CI failure:** নতুন Ca2+ extrusion যুক্ত হওয়ার পর পুরোনো test net intracellular Ca বৃদ্ধিকে Ca2+ influx-এর প্রমাণ হিসেবে ব্যবহার করছিল। PMCA/NCX একই timestep-এ Ca2+ সরিয়ে দেওয়ায় এটি causal test ছিল না। সংশোধন: channel-specific inward Ca current এবং calcium-load signal আলাদাভাবে যাচাই করা হয়; net Ca state-কে influx-এর একমাত্র প্রমাণ হিসেবে ব্যবহার করা হয় না।
