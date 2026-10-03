@@ -17,16 +17,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
+          bun-version: latest
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
 
       - name: Type-check
-        run: npm run lint
+        run: bun run lint
 
       - name: Phase 1 cellular verification
-        run: npx tsx src/biophysics/runPhase1Verification.ts
+        run: bunx tsx src/biophysics/runPhase1Verification.ts
