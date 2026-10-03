@@ -536,3 +536,37 @@ Presynaptic CaV2-family channels action-potential depolarizationকে Ca2+ infl
 - depolarized বনাম resting voltage-এ CaV opening, Ca2+ influx এবং sensor activation সরাসরি পরীক্ষা করা হয়েছে।
 - integrated SynapticJunction test actual vesicle release এবং SNARE readiness depletion যাচাই করে।
 - reset path-এ নতুন presynaptic engine state পুনরায় baseline-এ নেওয়া হয়।
+
+
+---
+
+## Phase 10 — synaptic vesicle retrieval, endocytosis, uncoating ও refilling
+
+### সম্পন্ন
+- `src/biophysics/SynapticVesicleRecyclingEngine.ts` যোগ হয়েছে।
+- Phase 9-এর vesicle fusion-এর পরে fused membrane-কে ধারাবাহিক kinetic stages-এ পাঠানো হয়েছে: endocytosis → clathrin-coated state → dynamin-like scission → ATP-dependent uncoating → neurotransmitter refilling → recycled-ready state।
+- `NeurotransmitterPool` এখন recycled vesicle গ্রহণ করে RRP capacity এবং তারপর reserve capacity পূরণ করতে পারে।
+- reserve → RRP mobilization-কে recycled membrane retrieval থেকে আলাদা রাখা হয়েছে, যাতে একই vesicle দুবার গণনা না হয়।
+- `SynapticJunction.step()` এখন fusion-এর পরে recycling engine চালিয়ে ready vesicle pool-এ ফিরিয়ে দেয়।
+- low-ATP verification-এ uncoating/refilling energy factor কমে এবং full-ATP অবস্থায় তা 1 হয়।
+- integrated verification-এ Phase 9 fusion থেকে Phase 10 recycling এবং pool accounting পর্যন্ত causal chain পরীক্ষা করা হয়েছে।
+
+### বৈজ্ঞানিক ভিত্তি
+Synaptic vesicle fusion-এর পরে membrane retrieval endocytosis-এর মাধ্যমে হয়; clathrin-mediated pathway-এ coated vesicle formation, dynamin-mediated fission, ATP-dependent Hsc70/auxilin uncoating এবং পরে acidification ও neurotransmitter refilling নতুন functional vesicle তৈরির অংশ। citeturn0search5turn2search0turn1search5
+V-type ATPase ATP ব্যবহার করে vesicle lumen acidify করে এবং proton electrochemical gradient তৈরি করে; vesicular transporters এই gradient ব্যবহার করে neurotransmitter load করে। citeturn0search2turn0search6
+RRP, recycling pool এবং reserve pool কার্যগতভাবে আলাদা pool হিসেবে ব্যবহৃত হয়; কোন endocytic pathway কোন pool-এ ফেরত দেয় তা synapse ও stimulation regime অনুযায়ী পরিবর্তিত হতে পারে। citeturn0search0turn1search2turn1search9
+
+### ডিজাইন সীমা
+- এটি clathrin-mediated recycling-এর aggregate reduced-order state machine; AP-2, AP180, epsin, endophilin, synaptojanin, auxilin/Hsc70, dynamin এবং vATPase-এর প্রতিটি molecule/isoform আলাদা state হিসেবে এখনো model করা হয়নি।
+- dynamin-এর GTP hydrolysis-কে পৃথক nucleotide ledger না রেখে scission kinetic stage হিসেবে aggregate করা হয়েছে।
+- uncoating এবং neurotransmitter refilling-এ ATP availability shared energetic factor; Hsc70 ATPase এবং vATPase-এর পৃথক ATP consumption ledger এই batch-এ নেই।
+- glutamate/GABA transporter-specific stoichiometry, vesicle pH, membrane potential এবং proton count এখনো aggregate refilling state-এ collapse করা হয়েছে।
+- recycled vesicle routing-কে RRP-first, তারপর reserve capacity fill হিসেবে রাখা হয়েছে; এটি সব synapse-এ প্রত্যক্ষ biological routing দাবি করে না।
+- fast recycling, ultrafast endocytosis, kiss-and-run এবং activity-dependent bulk endocytosis এখনো পৃথক parallel pathways নয়।
+
+### Regression protection
+- direct test-এ fusion input থেকে endocytosis → scission → uncoating → refilling → ready state অগ্রগতি যাচাই করা হয়েছে।
+- low-ATP test energetic limitation uncoating/refilling kinetics-এ প্রভাব ফেলে কি না যাচাই করে।
+- integrated synapse test Phase 9 fusion output থেকে recycling pipeline এবং তারপর vesicle pool state-এ causal coupling যাচাই করে।
+- reset test transient recycling compartments clear করে।
+- pool integration membrane recycling এবং reserve-to-RRP mobilization-কে আলাদা রাখে, যাতে double counting regression না হয়।

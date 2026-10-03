@@ -72,21 +72,50 @@ export class NeurotransmitterPool {
    * @param atpMultiplier এটিপি অনুপাত (0.1 থেকে 1.0)
    */
   public replenish(dtMs: number, atpMultiplier: number = 1.0): void {
+    this.mobilizeReserveToRrp(dtMs, atpMultiplier);
+  }
+
+  public getMoleculesPerVesicle(): number {
+    return this.config.moleculesPerVesicle;
+  }
+
+  public acceptRecycledVesicles(vesicleCount: number): number {
+    if (!Number.isFinite(vesicleCount) || vesicleCount < 0) {
+      throw new Error('vesicleCount must be finite and non-negative');
+    }
+    const rrpCapacity = Math.max(0, this.config.maxRRP - this.rrp);
+    const toRrp = Math.min(vesicleCount, rrpCapacity);
+    this.rrp += toRrp;
+    const remaining = vesicleCount - toRrp;
+    const reserveCapacity = Math.max(0, this.config.maxReserve - this.reserve);
+    const toReserve = Math.min(remaining, reserveCapacity);
+    this.reserve += toReserve;
+    const accepted = toRrp + toReserve;
+    this.recycledVesicles += accepted;
+    return accepted;
+  }
+
+  public mobilizeReserveToRrp(dtMs: number, atpMultiplier: number = 1.0): number {
+    if (!Number.isFinite(dtMs) || dtMs < 0) {
+      throw new Error('dtMs must be finite and non-negative');
+    }
+    if (!Number.isFinite(atpMultiplier) || atpMultiplier < 0) {
+      throw new Error('atpMultiplier must be finite and non-negative');
+    }
     const atpFactor = Math.max(0.08, Math.min(1.0, atpMultiplier));
-    if (this.rrp < this.config.maxRRP && this.reserve > 0) {
-      const deficit = this.config.maxRRP - this.rrp;
-      // এটিপি ঘাটতিতে ভেসিকল লোডিং মন্থর হয়
-      const refilled = (deficit / this.config.replenishTimeConstantMs) * dtMs * atpFactor;
-      const actualRefill = Math.min(this.reserve, refilled);
-
-      this.rrp = Math.min(this.config.maxRRP, this.rrp + actualRefill);
-      this.reserve = Math.max(0, this.reserve - actualRefill);
+    if (this.rrp >= this.config.maxRRP || this.reserve <= 0 || dtMs <= 0) {
+      this.reserveMobilizedVesicles = 0;
+      return 0;
     }
-
-    // দীর্ঘ মেয়াদে রিজার্ভ পুল এন্ডোসাইটোসিস দ্বারা সামান্য রিকভার করে (এটিপি ডিপেন্ডেন্ট)
-    if (this.reserve < this.config.maxReserve) {
-      this.reserve = Math.min(this.config.maxReserve, this.reserve + (0.5 / 1000.0) * dtMs * atpFactor);
-    }
+    const deficit = this.config.maxRRP - this.rrp;
+    const mobilized = Math.min(
+      this.reserve,
+      (deficit / this.config.replenishTimeConstantMs) * dtMs * atpFactor,
+    );
+    this.rrp += mobilized;
+    this.reserve -= mobilized;
+    this.reserveMobilizedVesicles = mobilized;
+    return mobilized;
   }
 
   public getState(): PoolState {

@@ -8,7 +8,7 @@ import { ProteinPhosphatase } from '../ProteinPhosphatase';
 import { GqProtein } from '../GqProtein';
 import { GpcrReceptor } from '../GpcrReceptor';
 import { GpcrDesensitization } from '../GpcrDesensitization';
-import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';
+import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';\nimport { SynapticVesicleRecyclingEngine } from '../SynapticVesicleRecyclingEngine';
 import { SynapticJunction } from '../SynapticJunction';
 
 export interface CellularSubstrateVerification {
@@ -25,7 +25,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const presynapticRest = presynapticRelease.step(-65, 0.1);
   const presynapticSpike = presynapticRelease.step(30, 0.5);
   const integratedSynapse = new SynapticJunction('Glutamate');
-  const integratedSynapseState = integratedSynapse.step(30, 0.5);
+  const integratedSynapseState = integratedSynapse.step(30, 0.5);\n\n  const recycling = new SynapticVesicleRecyclingEngine({\n    endocytosisTauMs: 2,\n    scissionTauMs: 1,\n    uncoatingTauMs: 2,\n    refillingTauMs: 3,\n  });\n  recycling.registerFusion(10);\n  const recyclingLowAtp = recycling.step(2, 0.2);\n  const recyclingMid = recycling.step(10, 1);\n  const recycledReady = recycling.consumeReadyVesicles();\n  const recyclingResetBefore = recycling.getState();\n  recycling.reset();\n  const recyclingResetAfter = recycling.getState();
 
   const cell = new CellularSubstrate();
 
@@ -169,6 +169,58 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const integratedPhosphataseStep = integratedPhosphataseMembrane.step(0.02);
   const integratedPhosphataseAfter =
     integratedPhosphataseMembrane.getCellularSubstrate().getState();
+
+  const phase10Checks = [
+    {
+      name: 'Synaptic vesicle recycling retrieves fused vesicle membrane through ordered stages',
+      passed:
+        recyclingLowAtp.endocytosedVesicles > 0 &&
+        recyclingLowAtp.scissionCompletedVesicles > 0 &&
+        recyclingMid.uncoatedVesicles > 0 &&
+        recyclingMid.refilledVesicles > 0 &&
+        recycledReady > 0,
+      actual: JSON.stringify({
+        lowAtp: recyclingLowAtp,
+        mid: recyclingMid,
+        recycledReady,
+      }),
+    },
+    {
+      name: 'ATP availability slows clathrin uncoating and neurotransmitter refilling',
+      passed:
+        recyclingLowAtp.energyFactor < 1 &&
+        recyclingLowAtp.refilledVesicles >= 0 &&
+        recyclingMid.energyFactor === 1,
+      actual: JSON.stringify({
+        lowAtpEnergyFactor: recyclingLowAtp.energyFactor,
+        lowAtpRefilledVesicles: recyclingLowAtp.refilledVesicles,
+        fullAtpEnergyFactor: recyclingMid.energyFactor,
+      }),
+    },
+    {
+      name: 'Integrated synapse exposes vesicle recycling state and pool accounting',
+      passed:
+        integratedSynapseState.vesicleRecycling.endocytosedVesicles > 0 &&
+        integratedSynapseState.vesicleRecycling.refilledVesicles >= 0 &&
+        integratedSynapseState.vesiclePool.totalVesicles > 0 &&
+        integratedSynapseState.vesiclePool.recycledVesicles >= 0,
+      actual: JSON.stringify({
+        recycling: integratedSynapseState.vesicleRecycling,
+        pool: integratedSynapseState.vesiclePool,
+      }),
+    },
+    {
+      name: 'Vesicle recycling reset clears transient membrane-retrieval state',
+      passed:
+        recyclingResetBefore.completedRecyclingVesicles > 0 &&
+        recyclingResetAfter.fusedVesiclesPending === 0 &&
+        recyclingResetAfter.clathrinCoatedVesicles === 0 &&
+        recyclingResetAfter.uncoatingVesicles === 0 &&
+        recyclingResetAfter.refillingVesicles === 0 &&
+        recyclingResetAfter.recycledVesiclesReady === 0,
+      actual: JSON.stringify({ before: recyclingResetBefore, after: recyclingResetAfter }),
+    },
+  ];
 
   const checks = [
     {

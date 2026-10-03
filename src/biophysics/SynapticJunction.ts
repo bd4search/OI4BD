@@ -121,7 +121,7 @@ export class SynapticJunction {
         );
       }
     }
-    this.vesiclePool.replenish(dt, atpMultiplier);
+    if (releasedMolecules > 0) {\n      this.vesicleRecycling.registerFusion(\n        releasedMolecules / this.vesiclePool.getMoleculesPerVesicle(),\n      );\n    }\n\n    // ৫. ফিউশন → endocytosis → dynamin-like scission → uncoating → refilling।\n    const vesicleRecycling = this.vesicleRecycling.step(dt, atpMultiplier);\n    const recycledVesicles = this.vesicleRecycling.consumeReadyVesicles();\n    this.vesiclePool.acceptRecycledVesicles(recycledVesicles);\n    this.vesiclePool.mobilizeReserveToRrp(dt, atpMultiplier);
 
     // ২০nm ক্লেফটে ট্রান্সমিটার ঘনত্ব বৃদ্ধি (যেমন প্রতি ভেসিকলে ~০.০৮ mM পিক)
     const addedTransmitterMm = (releasedMolecules / 3000) * 0.08;
