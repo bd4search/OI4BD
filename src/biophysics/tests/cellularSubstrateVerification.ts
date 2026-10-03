@@ -3,6 +3,7 @@ import { NaKAtpase } from '../NaKAtpase';
 import { CellMembrane } from '../CellMembrane';
 import { Ip3Receptor } from '../Ip3Receptor';
 import { PhospholipaseC } from '../PhospholipaseC';
+import { ProteinKinaseC } from '../ProteinKinaseC';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -61,6 +62,24 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   integratedPlcMembrane.setPhospholipaseCActivation(1);
   const integratedPlcStep = integratedPlcMembrane.step(0.02);
   const integratedPlcState = integratedPlcMembrane.getCellularSubstrate().getState();
+
+  const pkcCell = new CellularSubstrate({ initialDagConcentrationUm: 2 });
+  pkcCell.setIonConcentration('intracellular', 'Ca', 0.001);
+  const pkcBefore = pkcCell.getState();
+  const pkc = new ProteinKinaseC({ maxCatalyticCyclesPerMs: 1 });
+  const pkcResult = pkc.step(pkcCell, 10);
+  const pkcAfter = pkcCell.getState();
+
+  const integratedPkcMembrane = new CellMembrane();
+  integratedPkcMembrane.getCellularSubstrate().setDagConcentrationUm(2);
+  integratedPkcMembrane.getCellularSubstrate().setIonConcentration(
+    'intracellular',
+    'Ca',
+    0.001,
+  );
+  const integratedPkcBefore = integratedPkcMembrane.getCellularSubstrate().getState();
+  const integratedPkcStep = integratedPkcMembrane.step(0.02);
+  const integratedPkcAfter = integratedPkcMembrane.getCellularSubstrate().getState();
 
   const checks = [
     {
@@ -247,6 +266,51 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         plc: integratedPlcStep.phospholipaseC,
         ip3: integratedPlcState.ip3ConcentrationUm,
         ip3Receptor: integratedPlcStep.ip3Receptor,
+      }),
+    },
+    {
+      name: 'Conventional PKC requires Ca2+ and DAG for activation',
+      passed:
+        pkcResult.calciumBindingFraction > 0 &&
+        pkcResult.dagBindingFraction > 0 &&
+        pkcResult.activeFraction > 0 &&
+        pkcResult.membraneRecruitmentFraction > 0,
+      actual: JSON.stringify(pkcResult),
+    },
+    {
+      name: 'PKC converts activation into ATP-dependent phosphorylation',
+      passed:
+        pkcResult.completedCatalyticCycles > 0 &&
+        pkcResult.phosphorylationEvents > 0 &&
+        pkcResult.atpUnitsConsumed > 0 &&
+        pkcAfter.atpUnits < pkcBefore.atpUnits &&
+        pkcAfter.pkcPhosphorylatedSubstrateSites >
+          pkcBefore.pkcPhosphorylatedSubstrateSites &&
+        Math.abs(
+          pkcResult.atpUnitsConsumed *
+            pkc.getConfig().atpMoleculesPerUnit -
+            pkcResult.phosphorylationEvents,
+        ) < 1e-12,
+      actual: JSON.stringify({
+        result: pkcResult,
+        atpBefore: pkcBefore.atpUnits,
+        atpAfter: pkcAfter.atpUnits,
+        phosphorylatedSites:
+          pkcAfter.pkcPhosphorylatedSubstrateSites,
+      }),
+    },
+    {
+      name: 'Integrated membrane exposes DAG/Ca2+-driven PKC activity',
+      passed:
+        integratedPkcStep.proteinKinaseC.activeFraction > 0 &&
+        integratedPkcStep.proteinKinaseC.phosphorylationEvents > 0 &&
+        integratedPkcStep.proteinKinaseC.atpUnitsConsumed > 0 &&
+        integratedPkcAfter.pkcPhosphorylatedSubstrateSites >
+          integratedPkcBefore.pkcPhosphorylatedSubstrateSites,
+      actual: JSON.stringify({
+        pkc: integratedPkcStep.proteinKinaseC,
+        phosphorylatedSites:
+          integratedPkcAfter.pkcPhosphorylatedSubstrateSites,
       }),
     },
     {
