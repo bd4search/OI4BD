@@ -16,6 +16,10 @@
 
 import { CellMembrane } from './CellMembrane';
 import { NeurotransmitterPool, type PoolState } from './NeurotransmitterPool';
+import {
+  PresynapticCalciumReleaseEngine,
+  type PresynapticCalciumReleaseResult,
+} from './PresynapticCalciumReleaseEngine';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -40,12 +44,14 @@ export interface SynapseState {
   postsynapticVoltageMv: number;
   vesiclePool: PoolState;
   releasedMolecules: number;
+  presynapticRelease: PresynapticCalciumReleaseResult;
 }
 
 export class SynapticJunction {
   private config: SynapseConfig;
   private postsynapticSpine: CellMembrane;
   private vesiclePool: NeurotransmitterPool;
+  private presynapticRelease: PresynapticCalciumReleaseEngine;
 
   // গতিশীল বায়োকেমিক্যাল স্টেট
   private presynapticVoltage: number = -65.0;
@@ -78,6 +84,10 @@ export class SynapticJunction {
     // পোস্ট-সিন্যাপ্টিক ডেনড্রাইটিক স্পাইন
     this.postsynapticSpine = new CellMembrane();
     this.vesiclePool = new NeurotransmitterPool();
+    this.presynapticRelease = new PresynapticCalciumReleaseEngine({
+      calciumConductanceUs: this.config.gCa_uS,
+      calciumReversalPotentialMv: this.config.ECa_mV,
+    });
   }
 
   /**
@@ -90,33 +100,26 @@ export class SynapticJunction {
   public step(presynapticVm: number, dt: number, atpMultiplier: number = 1.0): SynapseState {
     this.presynapticVoltage = presynapticVm;
 
-    // ১. ভোল্টেজ-গেটেড ক্যালসিয়াম চ্যানেল (Ca_v) এক্টিভেশন
-    // V_half = -10 mV, k = 6.0 mV
-    const mCaInf = 1.0 / (1.0 + Math.exp(-(presynapticVm - (-10.0)) / 6.0));
-    const tauCa = 0.6; // ms
-    this.mCa = mCaInf + (this.mCa - mCaInf) * Math.exp(-dt / tauCa);
-
-    // ক্যালসিয়াম ইনফ্লাক্স: I_Ca = g_Ca * m_Ca^2 * (V - E_Ca)
-    // যখন V > 0 mV, প্রচণ্ড ড্রাইভিং ফোর্সে ক্যালসিয়াম কোষে প্রবেশ করে (ইনওয়ার্ড কারেন্ট = ঋণাত্মক)
-    this.calciumCurrentNa = this.config.gCa_uS * Math.pow(this.mCa, 2) * (presynapticVm - this.config.ECa_mV);
-
-    // ২. অ্যাক্টিভ জোনে সাব-মেমব্রেন মাইক্রোডোমেইন [Ca²⁺] ডায়নামিক্স
-    // ইনফ্লাক্সে ঘনত্ব বাড়ে এবং পাম্পিং/বাফারিংয়ে স্বাভাবিক ০.১ μM-এ ফিরে যায় (τ = 1.0 ms)
-    const caInfluxRate = Math.max(0, -this.calciumCurrentNa) * 0.08; // μM / ms
-    const caClearance = (this.calciumConcUm - 0.1) / 1.0;
-    this.calciumConcUm += (caInfluxRate - caClearance) * dt;
-    this.calciumConcUm = Math.max(0.1, this.calciumConcUm);
-
-    // ৩. ভেসিকল ফিউশন কো-অপারেটিভিটি (সিন্যাপটোট্যাগমিনে ৪টি Ca²⁺ আয়ন)
-    // Hill coefficient = 4, K_D = 12.0 μM
-    const caRatio = this.calciumConcUm / (this.calciumConcUm + 12.0);
-    // এটিপি ঘাটতিতে ফিউশন সক্ষমতা হ্রাস পায়
-    const fusionProbability = Math.pow(caRatio, 4) * Math.min(1.0, atpMultiplier * 1.2);
+    // ১-৩. CaV activation → presynaptic Ca²⁺ nanodomain → Synaptotagmin/SNARE fusion gate
+    const presynapticRelease = this.presynapticRelease.step(
+      presynapticVm,
+      dt,
+      atpMultiplier,
+    );
+    this.mCa = presynapticRelease.calciumChannelOpenFraction;
+    this.calciumCurrentNa = presynapticRelease.calciumCurrentNa;
+    this.calciumConcUm = presynapticRelease.calciumNanodomainMicroMolar;
+    const fusionProbability = presynapticRelease.fusionProbability;
 
     // ৪. কোয়ান্টাল রিলিজ ও ক্লেফটে ট্রান্সমিটার ব্যাপন (mM)
     let releasedMolecules = 0;
-    if (fusionProbability > 0.05) {
+    if (presynapticRelease.fusionTriggered) {
       releasedMolecules = this.vesiclePool.triggerRelease(fusionProbability);
+      if (releasedMolecules > 0) {
+        this.presynapticRelease.registerFusion(
+          Math.min(1, releasedMolecules / (3000 * 30)),
+        );
+      }
     }
     this.vesiclePool.replenish(dt, atpMultiplier);
 
@@ -158,6 +161,7 @@ export class SynapticJunction {
       postsynapticVoltageMv: this.postsynapticSpine.getState().membranePotentialMv,
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules,
+      presynapticRelease: this.presynapticRelease.getState(),
     };
   }
 
@@ -177,6 +181,7 @@ export class SynapticJunction {
       postsynapticVoltageMv: vPost,
       vesiclePool: this.vesiclePool.getState(),
       releasedMolecules: 0,
+      presynapticRelease: this.presynapticRelease.getState(),
     };
   }
 
@@ -188,6 +193,10 @@ export class SynapticJunction {
     return this.vesiclePool;
   }
 
+  public getPresynapticReleaseEngine(): PresynapticCalciumReleaseEngine {
+    return this.presynapticRelease;
+  }
+
   public reset(): void {
     this.presynapticVoltage = -65.0;
     this.mCa = 0;
@@ -196,6 +205,7 @@ export class SynapticJunction {
     this.cleftTransmitterMm = 0;
     this.receptorFraction = 0;
     this.vesiclePool.reset();
+    this.presynapticRelease.reset();
     this.postsynapticSpine.reset();
   }
 }

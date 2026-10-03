@@ -8,6 +8,8 @@ import { ProteinPhosphatase } from '../ProteinPhosphatase';
 import { GqProtein } from '../GqProtein';
 import { GpcrReceptor } from '../GpcrReceptor';
 import { GpcrDesensitization } from '../GpcrDesensitization';
+import { PresynapticCalciumReleaseEngine } from '../PresynapticCalciumReleaseEngine';
+import { SynapticJunction } from '../SynapticJunction';
 
 export interface CellularSubstrateVerification {
   passed: boolean;
@@ -19,6 +21,12 @@ export interface CellularSubstrateVerification {
 }
 
 export function verifyCellularSubstrate(): CellularSubstrateVerification {
+  const presynapticRelease = new PresynapticCalciumReleaseEngine();
+  const presynapticRest = presynapticRelease.step(-65, 0.1);
+  const presynapticSpike = presynapticRelease.step(30, 0.5);
+  const integratedSynapse = new SynapticJunction('Glutamate');
+  const integratedSynapseState = integratedSynapse.step(30, 0.5);
+
   const cell = new CellularSubstrate();
 
   const initial = cell.getState();
@@ -163,6 +171,30 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
     integratedPhosphataseMembrane.getCellularSubstrate().getState();
 
   const checks = [
+    {
+      name: 'Presynaptic CaV opening converts depolarization into Ca2+ nanodomain and Synaptotagmin activation',
+      passed:
+        presynapticRest.calciumChannelOpenFraction < presynapticSpike.calciumChannelOpenFraction &&
+        presynapticSpike.calciumCurrentNa < 0 &&
+        presynapticSpike.calciumNanodomainMicroMolar >
+          presynapticRest.calciumNanodomainMicroMolar &&
+        presynapticSpike.synaptotagminBoundFraction > 0,
+      actual: JSON.stringify({ rest: presynapticRest, spike: presynapticSpike }),
+    },
+    {
+      name: 'Ca2+-dependent Synaptotagmin/SNARE gate drives vesicle fusion',
+      passed:
+        integratedSynapseState.presynapticRelease.fusionTriggered &&
+        integratedSynapseState.presynapticRelease.fusionProbability > 0 &&
+        integratedSynapseState.releasedMolecules > 0 &&
+        integratedSynapseState.vesiclePool.lastReleasedVesicles > 0 &&
+        integratedSynapseState.presynapticRelease.snareReadyFraction < 1,
+      actual: JSON.stringify({
+        release: integratedSynapseState.presynapticRelease,
+        releasedMolecules: integratedSynapseState.releasedMolecules,
+        vesiclePool: integratedSynapseState.vesiclePool,
+      }),
+    },
     {
       name: 'Initial physiological membrane potential',
       passed: initial.membranePotentialMv === -65,
