@@ -23,6 +23,7 @@ import { NaKAtpase, type NaKAtpaseResult } from './NaKAtpase';
 import { CalciumChlorideChannels } from './CalciumChlorideChannels';
 import { CalciumHomeostasis, CalciumHomeostasisResult } from './CalciumHomeostasis';
 import { Serca, type SercaResult } from './Serca';
+import { CalciumBuffering, type CalciumBufferingResult } from './CalciumBuffering';
 
 export interface MembraneConfig {
   surfaceAreaUm2: number;
@@ -45,6 +46,7 @@ export interface MembraneStepResult {
   chlorideCurrent: number;
   calciumHomeostasis: CalciumHomeostasisResult;
   sercaResult: SercaResult;
+  calciumBuffering: CalciumBufferingResult;
 }
 
 export interface MembraneState {
@@ -112,6 +114,8 @@ export class CellMembrane {
   private lastCalciumHomeostasisResult: CalciumHomeostasisResult;
   private serca: Serca;
   private lastSercaResult: SercaResult;
+  private calciumBuffering: CalciumBuffering;
+  private lastCalciumBufferingResult: CalciumBufferingResult;
 
   // পৃথক আয়ন রিভার্সাল
   private eK: number = -77.0;
@@ -154,6 +158,8 @@ export class CellMembrane {
     this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
     this.serca = new Serca();
     this.lastSercaResult = this.createEmptySercaResult();
+    this.calciumBuffering = new CalciumBuffering();
+    this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
   }
 
   /**
@@ -232,6 +238,7 @@ export class CellMembrane {
         chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
         calciumHomeostasis: this.lastCalciumHomeostasisResult,
         sercaResult: this.lastSercaResult,
+        calciumBuffering: this.lastCalciumBufferingResult,
       };
     }
 
@@ -279,6 +286,7 @@ export class CellMembrane {
       );
 
       this.lastCalciumHomeostasisResult = this.calciumHomeostasis.step(this.cellularSubstrate, this.Vm, subDt);
+      this.lastCalciumBufferingResult = this.calciumBuffering.step(this.cellularSubstrate, subDt);
       this.lastSercaResult = this.serca.step(this.cellularSubstrate, subDt);
 
       // Legacy current-proportional mitochondrial pump-cost আর authoritative নয়।
@@ -304,6 +312,7 @@ export class CellMembrane {
       chlorideCurrent: this.config.activeChannelsEnabled ? this.calciumChlorideChannels.calculateChlorideCurrent(this.Vm) : 0,
       calciumHomeostasis: this.lastCalciumHomeostasisResult,
       sercaResult: this.lastSercaResult,
+      calciumBuffering: this.lastCalciumBufferingResult,
     };
   }
 
@@ -378,6 +387,7 @@ export class CellMembrane {
     this.calciumChlorideChannels.reset();
     this.lastCalciumHomeostasisResult = this.createEmptyCalciumHomeostasisResult();
     this.lastSercaResult = this.createEmptySercaResult();
+    this.lastCalciumBufferingResult = this.createEmptyCalciumBufferingResult();
     this.cellularSubstrate.setMembranePotential(this.Vm);
   }
 
@@ -409,6 +419,14 @@ export class CellMembrane {
     return { ...this.lastCalciumHomeostasisResult };
   }
 
+  public getCalciumBuffering(): CalciumBuffering {
+    return this.calciumBuffering;
+  }
+
+  public getLastCalciumBufferingResult(): CalciumBufferingResult {
+    return { ...this.lastCalciumBufferingResult };
+  }
+
   public getSerca(): Serca {
     return this.serca;
   }
@@ -423,6 +441,19 @@ export class CellMembrane {
 
   private createEmptyCalciumHomeostasisResult(): CalciumHomeostasisResult {
     return { pmcaRequestedCycles: 0, pmcaCompletedCycles: 0, pmcaAtpUnitsConsumed: 0, pmcaCalciumExtrudedMolecules: 0, pmcaCalciumIntracellularDeltaMm: 0, ncxRequestedCycles: 0, ncxCompletedCycles: 0, ncxCalciumExtrudedMolecules: 0, ncxSodiumImportedMolecules: 0, ncxCalciumIntracellularDeltaMm: 0, ncxSodiumIntracellularDeltaMm: 0, pmcaCurrentNa: 0, ncxCurrentNa: 0 };
+  }
+
+  private createEmptyCalciumBufferingResult(): CalciumBufferingResult {
+    return {
+      bindingRequestedMm: 0,
+      bindingCompletedMm: 0,
+      unbindingRequestedMm: 0,
+      unbindingCompletedMm: 0,
+      netBoundCalciumDeltaMm: 0,
+      freeCalciumDeltaMm: 0,
+      bufferOccupancyFraction: 0,
+      bufferPowerKappa: 0,
+    };
   }
 
   private createEmptySercaResult(): SercaResult {

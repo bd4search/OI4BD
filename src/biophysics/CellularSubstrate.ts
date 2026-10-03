@@ -40,6 +40,7 @@ export interface CellularSubstrateState {
   totalChargePicoCoulombs: number;
   calciumLoadPicoCoulombs: number;
   endoplasmicReticulumCalciumMm: number;
+  cytosolicCalciumBufferBoundMm: number;
 }
 
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -56,6 +57,7 @@ export class CellularSubstrate {
   private metabolicDemandRate = 0;
   private calciumLoadPicoCoulombs = 0;
   private endoplasmicReticulumCalciumMm: number;
+  private cytosolicCalciumBufferBoundMm = 0;
 
   constructor(custom?: Partial<CellularSubstrateConfig>) {
     this.config = {
@@ -114,6 +116,7 @@ export class CellularSubstrate {
         this.config.capacitanceNanoFarads * this.membranePotentialMv,
       calciumLoadPicoCoulombs: this.calciumLoadPicoCoulombs,
       endoplasmicReticulumCalciumMm: this.endoplasmicReticulumCalciumMm,
+      cytosolicCalciumBufferBoundMm: this.cytosolicCalciumBufferBoundMm,
     };
   }
 
@@ -254,6 +257,42 @@ export class CellularSubstrate {
     };
   }
 
+  public bindCytosolicCalciumToBuffer(calciumMm: number): number {
+    if (!Number.isFinite(calciumMm) || calciumMm < 0) {
+      throw new Error('calcium buffer binding must be finite and non-negative');
+    }
+
+    const freeCa = this.intracellular.Ca;
+    const availableCapacity = Math.max(
+      0,
+      0.02 - this.cytosolicCalciumBufferBoundMm,
+    );
+    const transferred = Math.min(
+      calciumMm,
+      freeCa,
+      availableCapacity,
+    );
+
+    this.intracellular.Ca -= transferred;
+    this.cytosolicCalciumBufferBoundMm += transferred;
+    return transferred;
+  }
+
+  public releaseCalciumFromCytosolicBuffer(calciumMm: number): number {
+    if (!Number.isFinite(calciumMm) || calciumMm < 0) {
+      throw new Error('calcium buffer release must be finite and non-negative');
+    }
+
+    const released = Math.min(
+      calciumMm,
+      this.cytosolicCalciumBufferBoundMm,
+    );
+
+    this.cytosolicCalciumBufferBoundMm -= released;
+    this.intracellular.Ca += released;
+    return released;
+  }
+
   public consumeAtp(units: number): number {
     if (!Number.isFinite(units) || units < 0) {
       throw new Error('ATP consumption must be finite and non-negative');
@@ -301,5 +340,6 @@ export class CellularSubstrate {
       0,
       this.config.restingEndoplasmicReticulumCalciumMm,
     );
+    this.cytosolicCalciumBufferBoundMm = 0;
   }
 }

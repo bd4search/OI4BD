@@ -253,3 +253,17 @@
 - **Root cause:** নতুন compartment-transfer helper-এর local unit-conversion dependency সম্পূর্ণভাবে encapsulate করা হয়নি।
 - **Design lesson:** কোনো নতুন biochemical state-transfer method যোগ করলে তার সব physical conversion constants একই authoritative module-এ explicit থাকতে হবে; অন্য module-এর একই নামের constants-এর উপর implicit নির্ভরতা রাখা যাবে না।
 - **Regression protection:** repair commit-এ constants সরাসরি `CellularSubstrate.ts`-এ যুক্ত করা হয়েছে; পরবর্তী CI-তে TypeScript compilation এবং Phase 1 verification দুটোই পুনরায় চালানো হবে।
+
+
+## Phase 1 Batch F — Cytosolic Ca2+ buffering
+
+- `CalciumBuffering.ts` যুক্ত হয়েছে: `Ca2+ + B <-> CaB` reversible binding/unbinding mechanism।
+- Buffer free Ca2+ concentration কমায়, কিন্তু Ca2+ তৈরি/ধ্বংস করে না; free + bound cytosolic Ca2+ conservation বজায় থাকে।
+- Binding kinetics-এ explicit (k_on), (k_off), (K_d), এবং total buffer-site concentration রাখা হয়েছে।
+- Buffer occupancy ও differential buffering power (kappa = [B]_{Tot}K_d/(Ca+K_d)^2) runtime result-এ দেওয়া হয়েছে।
+- `CellularSubstrate`-এ bound cytosolic Ca2+ state authoritativeভাবে রাখা হয়েছে।
+- Membrane Ca2+ influx-এর পরে এবং PMCA/NCX ও SERCA-এর আগে buffering step চলে, ফলে extrusion/sequestration free Ca2+ state-এর উপর কাজ করে।
+- Verification-এ reversible binding, free-Ca decrease, bound-Ca increase এবং free+bound Ca2+ conservation পরীক্ষা যুক্ত হয়েছে।
+- Parameters aggregate buffer model; এগুলো কোনো একক neuronal calcium-binding protein-এর measured human kinetic constants হিসেবে দাবি করা হয় না।
+- বৈজ্ঞানিক ভিত্তি: neuronal cytosolic Ca2+ buffering Ca2+ signal-এর amplitude ও time-course নিয়ন্ত্রণ করে; buffer kinetics-এ (k_on/k_off) এবং affinity গুরুত্বপূর্ণ। citeturn0search0turn1search0
+

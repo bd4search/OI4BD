@@ -37,6 +37,7 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membranePump = membraneStep.pumpResult;
   const membraneCalciumHomeostasis = membraneStep.calciumHomeostasis;
   const membraneSerca = membraneStep.sercaResult;
+  const membraneCalciumBuffering = membraneStep.calciumBuffering;
   const membraneState = membrane.getState();
 
   const checks = [
@@ -116,6 +117,42 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
         membraneCalciumHomeostasis.ncxCalciumIntracellularDeltaMm <= 0 &&
         membraneCalciumHomeostasis.ncxSodiumIntracellularDeltaMm >= 0,
       actual: JSON.stringify(membraneCalciumHomeostasis),
+    },
+    {
+      name: 'Cytosolic Ca2+ buffer binds free calcium reversibly',
+      passed:
+        membraneCalciumBuffering.bindingCompletedMm > 0 &&
+        membraneCalciumBuffering.netBoundCalciumDeltaMm > 0 &&
+        membraneCalciumBuffering.freeCalciumDeltaMm < 0 &&
+        membraneAfter.cytosolicCalciumBufferBoundMm >
+          membraneBefore.cytosolicCalciumBufferBoundMm &&
+        membraneCalciumBuffering.bufferOccupancyFraction > 0 &&
+        Number.isFinite(membraneCalciumBuffering.bufferPowerKappa),
+      actual: JSON.stringify({
+        buffering: membraneCalciumBuffering,
+        bufferBoundBefore:
+          membraneBefore.cytosolicCalciumBufferBoundMm,
+        bufferBoundAfter:
+          membraneAfter.cytosolicCalciumBufferBoundMm,
+      }),
+    },
+    {
+      name: 'Cytosolic Ca2+ buffering conserves free-plus-bound calcium',
+      passed:
+        Math.abs(
+          (membraneBefore.intracellular.Ca +
+            membraneBefore.cytosolicCalciumBufferBoundMm) -
+          (membraneAfter.intracellular.Ca +
+            membraneAfter.cytosolicCalciumBufferBoundMm),
+        ) < 1e-12,
+      actual: JSON.stringify({
+        before:
+          membraneBefore.intracellular.Ca +
+          membraneBefore.cytosolicCalciumBufferBoundMm,
+        after:
+          membraneAfter.intracellular.Ca +
+          membraneAfter.cytosolicCalciumBufferBoundMm,
+      }),
     },
     {
       name: 'SERCA actively sequesters Ca2+ into the ER',
