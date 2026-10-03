@@ -1,0 +1,96 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * Module 5: GlymphaticEngine — গ্লিম্ফ্যাটিক সিস্টেম ও নিদ্রাকালীন বর্জ্য নিষ্কাশন
+ * 
+ * প্রধান দায়িত্ব:
+ *   ১. জাগ্রত অবস্থায় নিউরোনাল ও সিন্যাপ্টিক কার্যকলাপের ফলে জমা হওয়া টক্সিক বর্জ্য
+ *      (যেমন বিটা-অ্যামাইলয়েড, মেটাবলিক বাইপ্রোডাক্টস) ট্র্যাক করা।
+ *   ২. নিদ্রাকালীন সাইকেল (Simulated Sleep Phase): ইন্টারস্টিশিয়াল স্পেস ৬০% প্রসারিত হয়,
+ *      CSF কনভেক্টিভ প্রবাহ বহুগুণ বৃদ্ধি পায় এবং জমা হওয়া ৯০%+ বর্জ্য দ্রুত ফ্ল্যাশ করে বের করে দেওয়া হয়।
+ */
+
+export interface GlymphaticConfig {
+  awakeClearanceRate: number; // s^-1 (জাগ্রত অবস্থায় ধীর ক্লিয়ারেন্স)
+  sleepClearanceRate: number; // s^-1 (ঘুমন্ত অবস্থায় ১০-২০ গুণ দ্রুত কনভেক্টিভ ক্লিয়ারেন্স)
+  interstitialExpansionFactor: number; // +60% প্রসারণ
+}
+
+export interface GlymphaticState {
+  isSleeping: boolean;
+  interstitialVolumeRatio: number;
+  wasteLevelUnits: number;
+  totalWasteFlushed: number;
+  clearanceEfficiencyPercentage: number;
+}
+
+export class GlymphaticEngine {
+  private config: GlymphaticConfig;
+  private isSleeping: boolean = false;
+  private wasteLevelUnits: number = 0;
+  private totalWasteFlushed: number = 0;
+  private peakWasteRecorded: number = 0;
+
+  constructor(customConfig?: Partial<GlymphaticConfig>) {
+    this.config = {
+      awakeClearanceRate: 0.05,
+      sleepClearanceRate: 2.2,
+      interstitialExpansionFactor: 1.6, // 160% volume during sleep
+      ...customConfig,
+    };
+  }
+
+  public setSleepState(sleeping: boolean): void {
+    this.isSleeping = sleeping;
+  }
+
+  public depositMetabolicWaste(amount: number): void {
+    this.wasteLevelUnits += amount;
+    if (this.wasteLevelUnits > this.peakWasteRecorded) {
+      this.peakWasteRecorded = this.wasteLevelUnits;
+    }
+  }
+
+  /**
+   * এক টাইম স্টেপ dt (ms)-এ গ্লিম্ফ্যাটিক ড্রেনেজ
+   */
+  public step(dtMs: number): void {
+    if (this.wasteLevelUnits <= 0) return;
+
+    const rate = this.isSleeping
+      ? this.config.sleepClearanceRate
+      : this.config.awakeClearanceRate;
+
+    const flushed = this.wasteLevelUnits * (rate / 1000.0) * dtMs;
+    const actualFlushed = Math.min(this.wasteLevelUnits, flushed);
+
+    this.wasteLevelUnits -= actualFlushed;
+    this.totalWasteFlushed += actualFlushed;
+  }
+
+  public getState(): GlymphaticState {
+    const volumeRatio = this.isSleeping
+      ? this.config.interstitialExpansionFactor
+      : 1.0;
+
+    const efficiency = this.peakWasteRecorded > 0
+      ? Math.max(0, Math.min(100, ((this.peakWasteRecorded - this.wasteLevelUnits) / this.peakWasteRecorded) * 100))
+      : 100;
+
+    return {
+      isSleeping: this.isSleeping,
+      interstitialVolumeRatio: volumeRatio,
+      wasteLevelUnits: this.wasteLevelUnits,
+      totalWasteFlushed: this.totalWasteFlushed,
+      clearanceEfficiencyPercentage: efficiency,
+    };
+  }
+
+  public reset(): void {
+    this.isSleeping = false;
+    this.wasteLevelUnits = 0;
+    this.totalWasteFlushed = 0;
+    this.peakWasteRecorded = 0;
+  }
+}

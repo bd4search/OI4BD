@@ -1,0 +1,7 @@
+{
+  "name": "Organic Intelligence (OI) - Cellular Engine",
+  "description": "বায়োলজিক্যাল নিউরাল আর্কিটেকচার ও সেলুলার মেমব্রেন ডায়নামিক্সের লাইভ সিমুলেশন ও অর্গানিক ইন্টেলিজেন্স ইঞ্জিন।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

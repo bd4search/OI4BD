@@ -1,0 +1,380 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * Module 7, 9 & 10: NeuralCircuit — ক্লোজড-লুপ মাল্টি-কম্পার্টমেন্ট কর্টিক্যাল সার্কিট
+ * 
+ * মানব মস্তিষ্কের সম্পূর্ণ সেলুলার ইন্টিগ্রেশন:
+ *   ১. মাল্টি-কম্পার্টমেন্ট ডেনড্রাইটিক ক্যাবল (DendriticArbor): সোমা, ব্যাসাল, এপিক্যাল ট্রাঙ্ক ও টাফট।
+ *   ২. ব্যাক-প্রোপাগেটিং অ্যাকশন পটেনশিয়াল (bAP) ও মিলি-সেকেন্ড STDP (Bi & Poo 1998)।
+ *   ৩. অ্যাক্সন ট্র‍্যাক্ট সল্টেটরি কন্ডাকশন (Nodes of Ranvier) ও কেমিক্যাল সিন্যাপ্স (২০nm ক্লেফট)।
+ *   ৪. অ্যাস্ট্রোসাইটিক K⁺ বাফারিং ও ANLS ল্যাকটেট এনার্জি শাটল।
+ *   ৫. মাইক্রোগ্লিয়াল প্রুনিং, CSF প্রেসার, রেট্রোগ্রেড সিগন্যালিং ও PNN মেমরি শিল্ড।
+ *   ৬. গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন ও PING ৪০ Hz গামা ব্রেন ওয়েভ অসিলেটর।
+ */
+
+import { CellMembrane, type MembraneState } from './CellMembrane';
+import { SynapticJunction } from './SynapticJunction';
+import { NMDAReceptor } from './NMDAReceptor';
+import { PlasticityEngine } from './PlasticityEngine';
+import { Astrocyte } from './Astrocyte';
+import { Microglia } from './Microglia';
+import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
+import { RetrogradeSignaling } from './RetrogradeSignaling';
+import { PerineuronalNets } from './PerineuronalNets';
+import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
+import { AxonTract } from './AxonTract';
+import { DendriticArbor, type ArborState } from './DendriticArbor';
+import { GlymphaticEngine, type GlymphaticState } from './GlymphaticEngine';
+import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
+
+export interface SynapticConnection {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  type: 'Excitatory' | 'Inhibitory';
+  targetCompartment: 'basal' | 'tuft';
+  axon: AxonTract;
+  synapse: SynapticJunction;
+  nmda?: NMDAReceptor;
+  plasticity?: PlasticityEngine;
+  retrograde?: RetrogradeSignaling;
+  pnn?: PerineuronalNets;
+}
+
+export interface CircuitState {
+  timeMs: number;
+  neuronVoltages: Record<string, number>;
+  neuronAtpLevels: Record<string, number>;
+  synapticWeights: Record<string, number>;
+  dendriticStates: Record<string, ArborState>;
+  lastStdpEvents: Record<string, { deltaTMs: number; event: 'LTP' | 'LTD' | 'Neutral' }>;
+  extracellularKMm: number;
+  neuromodulators: NeuromodulatorLevels;
+  csf: CSFState;
+  glymphatic: GlymphaticState;
+  oscillator: OscillatorState;
+}
+
+export class NeuralCircuit {
+  private neurons: Map<string, CellMembrane> = new Map();
+  private arbors: Map<string, DendriticArbor> = new Map();
+  private connections: Map<string, SynapticConnection> = new Map();
+  private astrocyte: Astrocyte;
+  private microglia: Microglia;
+  private neuromodulators: NeuromodulatorSystem;
+  private csf: CerebrospinalFluid;
+  private glymphatic: GlymphaticEngine;
+  private oscillator: NeuralOscillator;
+  private timeMs: number = 0;
+
+  // স্পাইক ডিটেকশন ট্র্যাকার
+  private previousVoltages: Map<string, number> = new Map();
+
+  constructor() {
+    this.astrocyte = new Astrocyte();
+    this.microglia = new Microglia({ silenceThresholdMs: 150.0 });
+    this.neuromodulators = new NeuromodulatorSystem();
+    this.csf = new CerebrospinalFluid();
+    this.glymphatic = new GlymphaticEngine();
+    this.oscillator = new NeuralOscillator();
+  }
+
+  public addNeuron(id: string, isExcitatory: boolean = true): CellMembrane {
+    const neuron = new CellMembrane({ activeChannelsEnabled: true });
+    const arbor = new DendriticArbor();
+    this.neurons.set(id, neuron);
+    this.arbors.set(id, arbor);
+    this.previousVoltages.set(id, -65.0);
+    return neuron;
+  }
+
+  public connect(
+    sourceId: string,
+    targetId: string,
+    type: 'Excitatory' | 'Inhibitory' = 'Excitatory',
+    initialWeight: number = 0.5,
+    targetCompartment: 'basal' | 'tuft' = 'basal'
+  ): SynapticConnection {
+    const id = `${sourceId}->${targetId}`;
+    const axon = new AxonTract({
+      numNodes: 3,
+      internodesPerNode: 2,
+      isMyelinated: true,
+      axialResistanceMohm: 12.0,
+    });
+    const synapse = new SynapticJunction(type === 'Excitatory' ? 'Glutamate' : 'GABA');
+
+    let nmda: NMDAReceptor | undefined;
+    let plasticity: PlasticityEngine | undefined;
+    let retrograde: RetrogradeSignaling | undefined;
+    let pnn: PerineuronalNets | undefined;
+
+    if (type === 'Excitatory') {
+      nmda = new NMDAReceptor();
+      plasticity = new PlasticityEngine({ initialWeight });
+      retrograde = new RetrogradeSignaling();
+      pnn = new PerineuronalNets();
+    }
+
+    const connection: SynapticConnection = {
+      id,
+      sourceId,
+      targetId,
+      type,
+      targetCompartment,
+      axon,
+      synapse,
+      nmda,
+      plasticity,
+      retrograde,
+      pnn,
+    };
+
+    this.connections.set(id, connection);
+    this.microglia.registerSynapse(id, this.timeMs);
+    return connection;
+  }
+
+  public setSleepMode(isSleeping: boolean): void {
+    this.glymphatic.setSleepState(isSleeping);
+    this.oscillator.setMode(isSleeping ? 'slowWaveSleep' : 'active');
+  }
+
+  public step(dt: number, externalInjections: Map<string, number> = new Map()): CircuitState {
+    const preVoltages = new Map<string, number>();
+
+    // ১. বায়োকেমিক্যাল নিউরোমডুলেশন ও এক্সাইটাবিলিটি গেইন
+    this.neuromodulators.step(dt);
+    const plasticityMultiplier = this.neuromodulators.getPlasticityMultiplier();
+    const excitabilityGain = this.neuromodulators.getExcitabilityGain();
+
+    // ২. প্রতিটি নিউরনের পূর্ববর্তী ভোল্টেজ ক্যাপচার
+    this.neurons.forEach((neuron, id) => {
+      preVoltages.set(id, neuron.getState().membranePotentialMv);
+    });
+
+    // ৩. ক্লোজড-লুপ সিন্যাপ্টিক ও অ্যাক্সন সঞ্চালন
+    const targetSynapticCurrents = new Map<string, number>();
+    const lastStdpEvents: Record<string, { deltaTMs: number; event: 'LTP' | 'LTD' | 'Neutral' }> = {};
+    let totalVesiclesReleased = 0;
+
+    this.connections.forEach((conn) => {
+      const isProtected = conn.pnn?.isProtectedFromPruning() ?? false;
+      if (!isProtected && this.microglia.isSynapsePruned(conn.id)) return;
+
+      const vSource = preVoltages.get(conn.sourceId) ?? -65.0;
+      const targetNeuron = this.neurons.get(conn.targetId);
+      const targetArbor = this.arbors.get(conn.targetId);
+      const vTargetSoma = targetNeuron ? targetNeuron.getState().membranePotentialMv : -65.0;
+
+      // প্রি-নিউরনের মাইটোকনড্রিয়াল এটিপি
+      const sourceNeuron = this.neurons.get(conn.sourceId);
+      const mito = sourceNeuron ? sourceNeuron.getMitochondria() : undefined;
+      const atpPercentage = mito ? mito.getState().atpPercentage : 100.0;
+      const atpMultiplier = Math.max(0.1, atpPercentage / 100.0);
+
+      // (ক) অ্যাক্সন ট্র‍্যাক্ট ড্রাইভ ও সল্টেটরি কন্ডাকশন (Nodes of Ranvier)
+      conn.axon.driveFromSomaVoltage(vSource);
+      conn.axon.step(dt);
+      const presynapticTerminalVm = conn.axon.getTerminalVoltage();
+
+      // (খ) রেট্রোগ্রেড সিগন্যালিং মডুলেশন
+      const retroFactor = conn.retrograde?.getPresynapticReleaseMultiplier() ?? 1.0;
+
+      // (গ) অ্যাক্সন টার্মিনাল ভোল্টেজ ও এটিপি সাপেক্ষে সিন্যাপ্টিক ভেসিকল রিলিজ
+      const synState = conn.synapse.step(presynapticTerminalVm, dt, atpMultiplier);
+      totalVesiclesReleased += synState.releasedMolecules;
+
+      // (ঘ) ভেসিকল নিঃসরণে এটিপি ব্যয়
+      if (mito && synState.releasedMolecules > 0) {
+        mito.consumeDirectAtp(synState.releasedMolecules * 0.015);
+      }
+
+      // (ঙ) গ্লুটামেট নির্গমনে অ্যাস্ট্রোসাইটের গ্লুটামেট শোষণ (GLT-1 Uptake)
+      if (synState.cleftTransmitterMm > 0) {
+        this.astrocyte.absorbSynapticGlutamate(synState.cleftTransmitterMm, dt);
+      }
+
+      if (vSource > 0) {
+        this.microglia.recordSynapticActivity(conn.id, this.timeMs);
+        this.astrocyte.accumulateExtracellularPotassium(0.04);
+      }
+
+      let weightMultiplier = 1.0;
+
+      if (conn.type === 'Excitatory' && conn.nmda && conn.plasticity && conn.retrograde && conn.pnn) {
+        const cleftGlu = synState.cleftTransmitterMm * retroFactor;
+
+        // ডেনড্রাইটিক bAP আনব্লক ফ্যাক্টর: যদি সিন্যাপ্স এপিক্যাল টাফটে যুক্ত থাকে
+        const tuftUnblock = targetArbor ? targetArbor.getNMDAUnblockFactor() : 1.0;
+        const vEffective = conn.targetCompartment === 'tuft' && targetArbor
+          ? targetArbor.getTuftVoltage()
+          : vTargetSoma;
+
+        const nmdaState = conn.nmda.step(vEffective, cleftGlu, dt);
+
+        // রেট্রোগ্রেড মেসেঞ্জার তৈরি
+        const targetCa = vEffective > 0 ? 5.0 : (vEffective > -30 ? 1.8 : 0.1);
+        conn.retrograde.generateRetrogradeMessengers(vEffective, targetCa, dt);
+
+        // PNN রেজিস্ট্যান্স ও bAP সমন্বিত ক্যালসিয়াম ইনফ্লাক্স
+        const pnnResistance = conn.pnn.getPlasticityResistance();
+        const effectiveCaCurrent = nmdaState.calciumCurrentNa * plasticityMultiplier * pnnResistance * (0.8 + 0.4 * tuftUnblock);
+
+        conn.plasticity.step(effectiveCaCurrent, dt);
+        weightMultiplier = conn.plasticity.getWeight();
+
+        // PNN ম্যাট্রিক্স ঘনীভবন
+        conn.pnn.updateMatrix(weightMultiplier, dt);
+
+        const plastState = conn.plasticity.getState();
+        lastStdpEvents[conn.id] = {
+          deltaTMs: plastState.lastDeltaTMs,
+          event: plastState.lastPlasticityEvent,
+        };
+      }
+
+      const synapticCurrent = -synState.synapticCurrentNa * weightMultiplier * excitabilityGain;
+      const currentSum = targetSynapticCurrents.get(conn.targetId) ?? 0;
+      targetSynapticCurrents.set(conn.targetId, currentSum + synapticCurrent);
+    });
+
+    // ৪. প্রতিটি নিউরনে কারেন্ট প্রয়োগ, সোমা মেমব্রেন ও ডেনড্রাইটিক ক্যাবল আপডেট
+    const neuronVoltages: Record<string, number> = {};
+    const neuronAtpLevels: Record<string, number> = {};
+    const dendriticStates: Record<string, ArborState> = {};
+    let totalSpikesThisStep = 0;
+
+    this.neurons.forEach((neuron, id) => {
+      const extInj = externalInjections.get(id) ?? 0;
+      const synInj = targetSynapticCurrents.get(id) ?? 0;
+      const totalInj = extInj + synInj;
+
+      const vmBefore = preVoltages.get(id) ?? -65.0;
+      neuron.injectCurrent(totalInj);
+      neuron.step(dt);
+
+      const vm = neuron.getState().membranePotentialMv;
+      neuronVoltages[id] = vm;
+      neuronAtpLevels[id] = neuron.getMitochondria().getState().atpPercentage;
+
+      if (vmBefore <= -15.0 && vm > 0) {
+        totalSpikesThisStep++;
+        this.connections.forEach((conn) => {
+          if (conn.sourceId === id) {
+            conn.plasticity?.registerPreSpike(this.timeMs, plasticityMultiplier);
+          }
+          if (conn.targetId === id) {
+            conn.plasticity?.registerPostSpike(this.timeMs, plasticityMultiplier);
+          }
+        });
+      }
+
+      // ডেনড্রাইটিক ক্যাবল ও bAP পরিবহন সমাধান:
+      const arbor = this.arbors.get(id);
+      if (arbor) {
+        dendriticStates[id] = arbor.step(dt, vm, synInj * 0.4, extInj * 0.3);
+      }
+
+      this.previousVoltages.set(id, vm);
+    });
+
+    // ৫. গ্লিয়াল সাপোর্ট ও ANLS ল্যাকটেট এনার্জি শাটল
+    this.astrocyte.bufferPotassium(dt);
+    this.neurons.forEach((neuron) => {
+      this.astrocyte.shuttleLactateToNeuron(neuron.getMitochondria(), dt);
+    });
+    this.microglia.step(this.timeMs, dt);
+    const csfState = this.csf.step(0, dt);
+
+    // ৬. গ্লিম্ফ্যাটিক বর্জ্য সঞ্চয় ও নিষ্কাশন (মেটাবলিক ক্লোজড-লুপ)
+    if (totalSpikesThisStep > 0 || totalVesiclesReleased > 0) {
+      this.glymphatic.depositMetabolicWaste(totalSpikesThisStep * 0.08 + totalVesiclesReleased * 0.015);
+    }
+    this.glymphatic.step(dt);
+    const glymphaticState = this.glymphatic.getState();
+
+    // ৭. ফিল্ড পটেনশিয়াল ও ৪০ Hz গামা অসিলেশন সমাধান
+    const oscState = this.oscillator.step(dt, excitabilityGain);
+
+    this.timeMs += dt;
+
+    // ওজনের রেকর্ড
+    const synapticWeights: Record<string, number> = {};
+    this.connections.forEach((conn) => {
+      synapticWeights[conn.id] = conn.plasticity ? conn.plasticity.getWeight() : 1.0;
+    });
+
+    return {
+      timeMs: this.timeMs,
+      neuronVoltages,
+      neuronAtpLevels,
+      synapticWeights,
+      dendriticStates,
+      lastStdpEvents,
+      extracellularKMm: this.astrocyte.getExtracellularKMm(),
+      neuromodulators: this.neuromodulators.getLevels(),
+      csf: csfState,
+      glymphatic: glymphaticState,
+      oscillator: oscState,
+    };
+  }
+
+  public getNeuron(id: string): CellMembrane | undefined {
+    return this.neurons.get(id);
+  }
+
+  public getArbor(id: string): DendriticArbor | undefined {
+    return this.arbors.get(id);
+  }
+
+  public getConnection(id: string): SynapticConnection | undefined {
+    return this.connections.get(id);
+  }
+
+  public getAstrocyte(): Astrocyte {
+    return this.astrocyte;
+  }
+
+  public getMicroglia(): Microglia {
+    return this.microglia;
+  }
+
+  public getNeuromodulatorSystem(): NeuromodulatorSystem {
+    return this.neuromodulators;
+  }
+
+  public getCSF(): CerebrospinalFluid {
+    return this.csf;
+  }
+
+  public getGlymphatic(): GlymphaticEngine {
+    return this.glymphatic;
+  }
+
+  public getOscillator(): NeuralOscillator {
+    return this.oscillator;
+  }
+
+  public reset(): void {
+    this.timeMs = 0;
+    this.neurons.forEach((n) => n.reset());
+    this.arbors.forEach((a) => a.reset());
+    this.previousVoltages.clear();
+    this.connections.forEach((c) => {
+      c.axon.reset();
+      c.synapse.reset();
+      c.nmda?.reset();
+      c.plasticity?.reset();
+      c.retrograde?.reset();
+      c.pnn?.reset();
+    });
+    this.astrocyte.reset();
+    this.microglia.reset();
+    this.neuromodulators.reset();
+    this.csf.reset();
+    this.glymphatic.reset();
+    this.oscillator.reset();
+  }
+}

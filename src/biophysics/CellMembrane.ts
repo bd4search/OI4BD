@@ -1,0 +1,316 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * Module 1 & 2: CellMembrane with Voltage-Gated Ion Channels (Na+, K+) & ATP Engine
+ * 
+ * লিপিড বাইলেয়ার ক্যাপাসিট্যান্স, হজকিন-হাক্সলি (Hodgkin-Huxley) অ্যাক্টিভ আয়ন চ্যানেল
+ * এবং মাইটোকনড্রিয়াল এটিপি শক্তি ব্যবহারের সমন্বিত জৈবিক ইঞ্জিন।
+ * 
+ * গতিশীল সমীকরণ:
+ *   C_m * (dV/dt) = I_inj - I_leak - I_Na - I_K
+ *   I_Na = g_Na * m^3 * h * (V - E_Na)
+ *   I_K  = g_K  * n^4 * (V - E_K)
+ *   I_leak = g_L * (V - E_L)
+ */
+
+import { IonGates, type GateState } from './IonGates';
+import { Mitochondria, type MitochondriaState } from './Mitochondria';
+import { DEFAULT_PHYSIOLOGICAL_ENV, type PhysiologicalEnvironment } from './constants';
+import { calculateNernstPotential, calculateGHKRestingPotential, DEFAULT_RESTING_PERMEABILITY, type MembranePermeabilities } from './nernstGHK';
+
+export interface MembraneConfig {
+  surfaceAreaUm2: number;
+  specificCapacitanceUfPerCm2: number;
+  specificLeakConductanceMsPerCm2: number;
+  environment: PhysiologicalEnvironment;
+  permeabilities: MembranePermeabilities;
+  activeChannelsEnabled: boolean; // Na_v ও K_v সক্রিয় কি না
+}
+
+export interface MembraneStepResult {
+  membranePotential: number; // mV
+  leakCurrent: number;       // nA
+  sodiumCurrent: number;     // nA
+  potassiumCurrent: number;  // nA
+  atpUnits: number;          // ATP
+  isSpiking: boolean;        // V_m > 0 mV
+}
+
+export interface MembraneState {
+  timeMs: number;
+  membranePotential: number;       // mV
+  membranePotentialMv: number;     // mV
+  restingPotential: number;        // mV
+  restingPotentialMv: number;      // mV
+  capacitance: number;             // nF
+  capacitancePf: number;           // pF
+  leakConductance: number;         // μS
+  resistanceMohm: number;          // MΩ
+  membraneResistanceMohm: number;  // MΩ
+  timeConstantTauMs: number;       // ms
+  storedChargePicoCoulombs: number;// pC
+  chargePicoCoulombs: number;      // pC
+  injectedCurrent: number;         // nA
+  injectedCurrentPa: number;       // pA
+  leakCurrent: number;             // nA
+  sodiumCurrent: number;           // nA
+  potassiumCurrent: number;        // nA
+  activeChannelsEnabled: boolean;
+  gates: GateState;
+  mitochondria: MitochondriaState;
+  ionicCurrents: {
+    kCurrentPa: number;
+    naCurrentPa: number;
+    clCurrentPa: number;
+    totalLeakPa: number;
+  };
+  nernstPotentials: {
+    eK: number;
+    eNa: number;
+    eCl: number;
+    eCa: number;
+  };
+}
+
+export type CellMembraneState = MembraneState;
+
+export class CellMembrane {
+  private config: MembraneConfig;
+
+  // গতিশীল ভ্যারিয়েবলস
+  private timeMs: number = 0;
+  private Vm: number;                     // mV
+  private injectedCurrentNanoAmps: number = 0; // nA
+
+  // বায়োফিজিক্যাল প্যারামিটার
+  private Cm_nF: number = 1.0;            // 1.0 nF
+  private gL_uS: number = 0.3;            // 0.3 μS (Hodgkin-Huxley leak)
+  private EL_mV: number = -54.4;          // -54.4 mV (Hodgkin-Huxley leak balance)
+  private Vrest_mV: number = -65.0;       // -65.0 mV (Standard HH resting potential)
+
+  // আয়ন চ্যানেল ও এনার্জি সাব-সিস্টেম
+  private ionGates: IonGates;
+  private mitochondria: Mitochondria;
+
+  // পৃথক আয়ন রিভার্সাল
+  private eK: number = -77.0;
+  private eNa: number = 50.0;
+  private eCl: number = -64.1;
+  private eCa: number = 132.3;
+
+  constructor(configPartial?: Partial<MembraneConfig>) {
+    this.config = {
+      surfaceAreaUm2: 1200,
+      specificCapacitanceUfPerCm2: 1.0,
+      specificLeakConductanceMsPerCm2: 0.3,
+      environment: JSON.parse(JSON.stringify(DEFAULT_PHYSIOLOGICAL_ENV)),
+      permeabilities: { ...DEFAULT_RESTING_PERMEABILITY },
+      activeChannelsEnabled: true,
+      ...configPartial,
+    };
+
+    this.Vm = this.Vrest_mV;
+    this.ionGates = new IonGates(
+      { ENa: this.eNa, gNa: 120.0, EK: this.eK, gK: 36.0 },
+      this.Vm
+    );
+    this.mitochondria = new Mitochondria();
+  }
+
+  /**
+   * প্যাচ-ক্ল্যাম্প ইলেক্ট্রোড দিয়ে কারেন্ট ইনজেক্ট করা (nanoAmps)
+   */
+  public injectCurrent(currentInNanoAmps: number): void {
+    this.injectedCurrentNanoAmps = currentInNanoAmps;
+  }
+
+  public getInjectedCurrent(): number {
+    return this.injectedCurrentNanoAmps;
+  }
+
+  public calculateLeakCurrent(v: number = this.Vm): number {
+    return this.gL_uS * (v - this.EL_mV);
+  }
+
+  /**
+   * তাৎক্ষণিক ভোল্টেজ পরিবর্তন dV/dt (mV/ms) গণনা:
+   * dV/dt = (I_inj - I_leak - I_Na - I_K) / C_m
+   */
+  public calculateDerivative(v: number, injCurrent: number = this.injectedCurrentNanoAmps): number {
+    const leak = this.calculateLeakCurrent(v);
+
+    let iNa = 0;
+    let iK = 0;
+    if (this.config.activeChannelsEnabled) {
+      iNa = this.ionGates.calculateSodiumCurrent(v);
+      iK = this.ionGates.calculatePotassiumCurrent(v);
+    }
+
+    const netCurrent = injCurrent - leak - iNa - iK; // nA
+    return netCurrent / this.Cm_nF;                  // mV/ms
+  }
+
+  /**
+   * নির্দিষ্ট সময় স্টেপ dt (ms)-এ ডিফারেনশিয়াল সমাধান (RK4 + এক্সপোনেনশিয়াল গেটিং)
+   */
+  public step(dt: number): MembraneStepResult {
+    if (dt <= 0) {
+      return {
+        membranePotential: this.Vm,
+        leakCurrent: this.calculateLeakCurrent(this.Vm),
+        sodiumCurrent: this.ionGates.calculateSodiumCurrent(this.Vm),
+        potassiumCurrent: this.ionGates.calculatePotassiumCurrent(this.Vm),
+        atpUnits: this.mitochondria.getState().currentAtp,
+        isSpiking: this.Vm > 0,
+      };
+    }
+
+    // উচ্চ নির্ভুলতার জন্য সাব-স্টেপিং (সর্বোচ্চ 0.02 ms)
+    const maxSubDt = 0.02;
+    const subSteps = Math.max(1, Math.ceil(dt / maxSubDt));
+    const subDt = dt / subSteps;
+
+    for (let i = 0; i < subSteps; i++) {
+      // ১. মেটাবলিক স্পিড ফ্যাক্টর
+      const kineticFactor = this.mitochondria.getKineticSpeedFactor();
+
+      // ২. ভোল্টেজ ও গেটিং ভেরিয়েবল RK4 সমাধান
+      const k1 = this.calculateDerivative(this.Vm);
+      const k2 = this.calculateDerivative(this.Vm + 0.5 * subDt * k1);
+      const k3 = this.calculateDerivative(this.Vm + 0.5 * subDt * k2);
+      const k4 = this.calculateDerivative(this.Vm + subDt * k3);
+
+      const dV = (subDt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+      this.Vm += dV;
+
+      // ৩. আয়ন গেটগুলোর স্টেট আপডেট (m, h, n)
+      if (this.config.activeChannelsEnabled) {
+        this.ionGates.step(this.Vm, subDt, kineticFactor);
+      }
+
+      // ৪. মাইটোকনড্রিয়াল এটিপি খরচ ও রিজেনারেশন
+      const currentNa = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
+      const currentK = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
+      this.mitochondria.step(currentNa, currentK, subDt);
+
+      this.timeMs += subDt;
+    }
+
+    const leakCurrent = this.calculateLeakCurrent(this.Vm);
+    const sodiumCurrent = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
+    const potassiumCurrent = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
+
+    return {
+      membranePotential: this.Vm,
+      leakCurrent,
+      sodiumCurrent,
+      potassiumCurrent,
+      atpUnits: this.mitochondria.getState().currentAtp,
+      isSpiking: this.Vm > 0,
+    };
+  }
+
+  /**
+   * বর্তমান সম্পূর্ণ মেমব্রেন স্টেট ভেক্টর
+   */
+  public getState(): MembraneState {
+    const leakCurrent = this.calculateLeakCurrent(this.Vm);
+    const sodiumCurrent = this.config.activeChannelsEnabled ? this.ionGates.calculateSodiumCurrent(this.Vm) : 0;
+    const potassiumCurrent = this.config.activeChannelsEnabled ? this.ionGates.calculatePotassiumCurrent(this.Vm) : 0;
+
+    const membraneResistanceMohm = 1.0 / this.gL_uS;
+    const timeConstantTauMs = membraneResistanceMohm * this.Cm_nF;
+    const capacitancePf = this.Cm_nF * 1000.0;
+    const storedChargePicoCoulombs = this.Cm_nF * this.Vm;
+    const injectedCurrentPa = this.injectedCurrentNanoAmps * 1000.0;
+
+    const gateState = this.ionGates.getState(this.Vm);
+    const mitoState = this.mitochondria.getState();
+
+    return {
+      timeMs: this.timeMs,
+      membranePotential: this.Vm,
+      membranePotentialMv: this.Vm,
+      restingPotential: this.Vrest_mV,
+      restingPotentialMv: this.Vrest_mV,
+      capacitance: this.Cm_nF,
+      capacitancePf,
+      leakConductance: this.gL_uS,
+      resistanceMohm: membraneResistanceMohm,
+      membraneResistanceMohm,
+      timeConstantTauMs,
+      storedChargePicoCoulombs,
+      chargePicoCoulombs: storedChargePicoCoulombs,
+      injectedCurrent: this.injectedCurrentNanoAmps,
+      injectedCurrentPa,
+      leakCurrent,
+      sodiumCurrent,
+      potassiumCurrent,
+      activeChannelsEnabled: this.config.activeChannelsEnabled,
+      gates: gateState,
+      mitochondria: mitoState,
+      ionicCurrents: {
+        kCurrentPa: potassiumCurrent * 1000.0,
+        naCurrentPa: sodiumCurrent * 1000.0,
+        clCurrentPa: 0,
+        totalLeakPa: leakCurrent * 1000.0,
+      },
+      nernstPotentials: {
+        eK: this.eK,
+        eNa: this.eNa,
+        eCl: this.eCl,
+        eCa: this.eCa,
+      },
+    };
+  }
+
+  public setActiveChannels(enabled: boolean): void {
+    this.config.activeChannelsEnabled = enabled;
+  }
+
+  public reset(toVRest: boolean = true): void {
+    this.timeMs = 0;
+    this.injectedCurrentNanoAmps = 0;
+    if (toVRest) {
+      this.Vm = this.Vrest_mV;
+    }
+    this.ionGates.reset(this.Vm);
+    this.mitochondria.reset();
+  }
+
+  public getIonGates(): IonGates {
+    return this.ionGates;
+  }
+
+  public getMitochondria(): Mitochondria {
+    return this.mitochondria;
+  }
+
+  public setIonConcentration(
+    ionKey: 'K' | 'Na' | 'Cl' | 'Ca',
+    compartment: 'extracellular' | 'intracellular',
+    valueMm: number
+  ): void {
+    if (valueMm <= 0) return;
+    this.config.environment[ionKey][compartment] = valueMm;
+  }
+
+  public setSurfaceArea(areaUm2: number): void {
+    if (areaUm2 <= 0) return;
+    this.config.surfaceAreaUm2 = areaUm2;
+  }
+
+  public setSpecificCapacitance(ufPerCm2: number): void {
+    if (ufPerCm2 <= 0) return;
+    this.config.specificCapacitanceUfPerCm2 = ufPerCm2;
+  }
+
+  public setPermeability(pK: number, pNa: number, pCl: number): void {
+    this.config.permeabilities = { pK, pNa, pCl };
+  }
+
+  public getConfig(): MembraneConfig {
+    return JSON.parse(JSON.stringify(this.config));
+  }
+}

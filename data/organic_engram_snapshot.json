@@ -1,0 +1,367 @@
+{
+  "version": "1.0-biological-engram",
+  "savedAt": "2026-10-03T14:37:02.952Z",
+  "brainIdentity": {
+    "name": "Abu Hurayra",
+    "learnedUserIdentity": null
+  },
+  "hippocampus": {
+    "ca3Weights": [
+      [
+        0,
+        1.08,
+        0,
+        1.35,
+        0.7200000000000001,
+        0,
+        1.35,
+        0.7200000000000001
+      ],
+      [
+        1.08,
+        0,
+        0.36000000000000004,
+        1.4400000000000002,
+        0.5760000000000002,
+        0.45,
+        1.4400000000000002,
+        0.5760000000000002
+      ],
+      [
+        0,
+        0.36000000000000004,
+        0,
+        0.2880000000000001,
+        0,
+        0.36000000000000004,
+        0.2880000000000001,
+        0
+      ],
+      [
+        1.35,
+        1.4400000000000002,
+        0.2880000000000001,
+        0,
+        0.7200000000000001,
+        0.81,
+        1.9980000000000002,
+        0.7200000000000001
+      ],
+      [
+        0.7200000000000001,
+        0.5760000000000002,
+        0,
+        0.7200000000000001,
+        0,
+        0,
+        0.7200000000000001,
+        0.5760000000000002
+      ],
+      [
+        0,
+        0.45,
+        0.36000000000000004,
+        0.81,
+        0,
+        0,
+        0.7200000000000001,
+        0
+      ],
+      [
+        1.35,
+        1.4400000000000002,
+        0.2880000000000001,
+        1.9980000000000002,
+        0.7200000000000001,
+        0.7200000000000001,
+        0,
+        0.7200000000000001
+      ],
+      [
+        0.7200000000000001,
+        0.5760000000000002,
+        0,
+        0.7200000000000001,
+        0.5760000000000002,
+        0,
+        0.7200000000000001,
+        0
+      ]
+    ],
+    "memoryLibrary": [
+      [
+        0,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ]
+    ],
+    "lastAccuracy": 100
+  },
+  "cortex": {
+    "dynamicConcepts": [
+      {
+        "id": "doc_oxford_handbook_of_respiratory_medicine_c0",
+        "keys": [
+          "asthma",
+          "characterized",
+          "chronic",
+          "airway",
+          "inflammation",
+          "bronchial",
+          "hyperreactivity",
+          "oxford",
+          "handbook",
+          "respiratory",
+          "medicine"
+        ],
+        "valence": 0.7,
+        "threatLevel": 0,
+        "category": "memory",
+        "knowledgeSnippet": "Asthma is characterized by chronic airway inflammation and bronchial hyperreactivity. Pleural effusion involves an increase in capillary permeability and impaired fluid resorption. Community-acquired pneumonia presents with cough, fever, and chest pain.",
+        "documentTitle": "Oxford Handbook Of Respiratory Medicine"
+      },
+      {
+        "id": "doc_oxford_handbook_of_respiratory_medicine_c1",
+        "keys": [
+          "asthma",
+          "characterized",
+          "chronic",
+          "airway",
+          "inflammation",
+          "bronchial",
+          "hyperreactivity",
+          "oxford",
+          "handbook",
+          "respiratory",
+          "medicine"
+        ],
+        "valence": 0.7,
+        "threatLevel": 0,
+        "category": "memory",
+        "knowledgeSnippet": "Asthma is characterized by chronic airway inflammation and bronchial hyperreactivity.",
+        "documentTitle": "Oxford Handbook Of Respiratory Medicine"
+      },
+      {
+        "id": "doc_oxford_handbook_of_respiratory_medicine_c2",
+        "keys": [
+          "pleural",
+          "effusion",
+          "involves",
+          "increase",
+          "capillary",
+          "permeability",
+          "impaired",
+          "oxford",
+          "handbook",
+          "respiratory",
+          "medicine"
+        ],
+        "valence": 0.7,
+        "threatLevel": 0,
+        "category": "memory",
+        "knowledgeSnippet": "Pleural effusion involves an increase in capillary permeability and impaired fluid resorption.",
+        "documentTitle": "Oxford Handbook Of Respiratory Medicine"
+      },
+      {
+        "id": "doc_oxford_handbook_of_respiratory_medicine_c3",
+        "keys": [
+          "community",
+          "acquired",
+          "pneumonia",
+          "presents",
+          "cough",
+          "fever",
+          "chest",
+          "oxford",
+          "handbook",
+          "respiratory",
+          "medicine"
+        ],
+        "valence": 0.7,
+        "threatLevel": 0,
+        "category": "memory",
+        "knowledgeSnippet": "Community-acquired pneumonia presents with cough, fever, and chest pain.",
+        "documentTitle": "Oxford Handbook Of Respiratory Medicine"
+      }
+    ]
+  },
+  "documents": [
+    [
+      "Oxford Handbook Of Respiratory Medicine",
+      {
+        "title": "Oxford Handbook Of Respiratory Medicine",
+        "fileType": "text/plain",
+        "factCount": 4,
+        "facts": [
+          {
+            "conceptId": "doc_oxford_handbook_of_respiratory_medicine_c0",
+            "topic": "asthma characterized chronic",
+            "statement": "Asthma is characterized by chronic airway inflammation and bronchial hyperreactivity. Pleural effusion involves an increase in capillary permeability and impaired fluid resorption. Community-acquired pneumonia presents with cough, fever, and chest pain.",
+            "keywords": [
+              "asthma",
+              "characterized",
+              "chronic",
+              "airway",
+              "inflammation",
+              "bronchial",
+              "hyperreactivity",
+              "oxford",
+              "handbook",
+              "respiratory",
+              "medicine"
+            ],
+            "vector": [
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1
+            ],
+            "synapticWeight": 1.5
+          },
+          {
+            "conceptId": "doc_oxford_handbook_of_respiratory_medicine_c1",
+            "topic": "asthma characterized chronic",
+            "statement": "Asthma is characterized by chronic airway inflammation and bronchial hyperreactivity.",
+            "keywords": [
+              "asthma",
+              "characterized",
+              "chronic",
+              "airway",
+              "inflammation",
+              "bronchial",
+              "hyperreactivity",
+              "oxford",
+              "handbook",
+              "respiratory",
+              "medicine"
+            ],
+            "vector": [
+              1,
+              1,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0
+            ],
+            "synapticWeight": 1.55
+          },
+          {
+            "conceptId": "doc_oxford_handbook_of_respiratory_medicine_c2",
+            "topic": "pleural effusion involves",
+            "statement": "Pleural effusion involves an increase in capillary permeability and impaired fluid resorption.",
+            "keywords": [
+              "pleural",
+              "effusion",
+              "involves",
+              "increase",
+              "capillary",
+              "permeability",
+              "impaired",
+              "oxford",
+              "handbook",
+              "respiratory",
+              "medicine"
+            ],
+            "vector": [
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0
+            ],
+            "synapticWeight": 1.6
+          },
+          {
+            "conceptId": "doc_oxford_handbook_of_respiratory_medicine_c3",
+            "topic": "community acquired pneumonia",
+            "statement": "Community-acquired pneumonia presents with cough, fever, and chest pain.",
+            "keywords": [
+              "community",
+              "acquired",
+              "pneumonia",
+              "presents",
+              "cough",
+              "fever",
+              "chest",
+              "oxford",
+              "handbook",
+              "respiratory",
+              "medicine"
+            ],
+            "vector": [
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1
+            ],
+            "synapticWeight": 1.65
+          }
+        ],
+        "learnedAt": "02:36 PM"
+      }
+    ]
+  ],
+  "stats": {
+    "totalDocuments": 1,
+    "totalFacts": 4,
+    "totalMemories": 5
+  }
+}
