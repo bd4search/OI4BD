@@ -21,6 +21,8 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   cell.setMembranePotential(-55);
   cell.step(0.1);
 
+  const after = cell.getState();
+
   const pump = new NaKAtpase({ atpMoleculesPerUnit: 1000, maxCyclesPerMs: 100000 });
   const pumpBefore = cell.getState();
   const pumpResult = pump.pump(cell, 100, 0.001);
