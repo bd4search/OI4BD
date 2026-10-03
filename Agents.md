@@ -749,3 +749,42 @@ Action potential সাধারণত axon initial segment-এ initiate হয�
 - subtype-specific dendritic specialization
 - integrated NeuralCircuit state exposure
 - reset-এর পর neuron engine registration অক্ষুণ্ণ থাকা
+
+## Phase 21–24 — astrocyte, oligodendrocyte, microglia ও neuron–glia metabolic interaction
+
+### Dependency map
+- বিদ্যমান Astrocyte-কে authoritative extracellular K+ buffering ও glutamate uptake owner হিসেবে রাখা হয়েছে; Phase 21-এ glutamate→glutamine pool/conversion lifecycle যোগ হয়েছে।
+- Oligodendrocyte myelin fraction, node spacing, saltatory-conduction velocity এবং axonal metabolic/K+ support-এর reduced-order state owner।
+- ComplementSynapseSurveillance C1q/C3-like activity-dependent tagging ও phagocytic drive-এর state owner; বিদ্যমান Microglia pruning/phagocytosis lifecycle অপরিবর্তিত রাখা হয়েছে।
+- GlialMetabolicInteractionEngine neuronal activity, ATP demand এবং astrocyte/oligodendrocyte support-কে একত্র করে metabolic coupling state প্রকাশ করে।
+- NeuralCircuit neuron প্রতি oligodendrocyte state এবং global glial metabolic/complement state expose করে।
+
+### বৈজ্ঞানিক ভিত্তি
+Astrocytes EAAT-mediated glutamate uptake, Kir4.1-mediated K+ buffering এবং glutamate–glutamine cycling-এ গুরুত্বপূর্ণ; astrocyte-neuron lactate coupling-এর বিভিন্ন experimental interpretation রয়েছে, তাই engine lactate-কে একমাত্র neuronal fuel হিসেবে ধরে না। citeturn0search9turn0search2turn0search10
+Oligodendrocytes axonal myelination, node organization এবং metabolic support-এ সক্রিয় ভূমিকা রাখে; myelin শুধুই passive insulation নয়। citeturn0search15turn0search16turn0search18
+Microglial C1q/C3/CR3 complement signaling activity-dependent synaptic pruning ও plasticity-তে ভূমিকা রাখে। citeturn0search17
+
+### Implementation boundary
+- Astrocyte K+/glutamate dynamics aggregate compartment model; individual Kir4.1/EAAT molecular kinetics নয়।
+- Lactate support optional metabolic contribution; neuronal glucose oxidation/mitochondrial ATP remains authoritative, কারণ lactate shuttle-এর quantitative importance বিতর্কিত।
+- Oligodendrocyte myelination is a functional state variable; multilamellar membrane wrapping-এর nanometer-scale geometry বা exact internodal ultrastructure নয়।
+- Complement surveillance C1q/C3-like reduced-order tagging; full complement proteolytic cascade বা immune-cell transcriptomics নয়।
+- Microglia existing pruning state owner; নতুন surveillance engine duplicate pruning করে না।
+
+### Failure → root cause → design lesson → regression protection
+- ANLS-কে mandatory fuel করলে disputed biology hard-coded হয়ে যেত। Design lesson: glial metabolic support must modulate, not replace, neuronal mitochondrial fuel.
+- নতুন myelin model-কে AxonTract-এর replacement করলে validated saltatory propagation হারানোর ঝুঁকি থাকত। Design lesson: oligodendrocyte support remains a parallel glial state owner.
+- complement tagging-কে সরাসরি pruning সিদ্ধান্তে hard-wire করলে existing Microglia pruning semantics বদলে যেত। Design lesson: surveillance এবং phagocytic state আলাদা owner।
+- glial state reset ভুলে গেলে long-lived K+/metabolic state regression ঘটতে পারত। Regression protection: direct reset checks এবং integrated NeuralCircuit reset verification।
+
+### Verification
+- Astrocyte K+ buffering
+- glutamate uptake → glutamine pool → conversion
+- activity-dependent oligodendrocyte myelination
+- myelination → conduction/metabolic support
+- silent synapse → microglial pruning
+- active synapse → reduced complement phagocytic drive
+- neuronal activity → metabolic demand
+- astrocyte/oligodendrocyte support → glial metabolic state
+- integrated NeuralCircuit glial state exposure
+- reset clears glial metabolic state
