@@ -48,7 +48,7 @@ export class DistributedConnectomeEngine{
       edge.weight=c(0.92*edge.weight+0.08*plasticWeight,0.05,2);
       const signed= (edge.type==='Glutamate'?1:-1)*c(Math.abs(syn.synapticCurrentNa)/2,0,1)*edge.weight;
       incoming.set(edge.to,(incoming.get(edge.to)??0)+signed);
-      weightSum+=edge.weight;plasticity+=c(syn.synapticStateMemory.retentionStrength);
+      weightSum+=edge.weight;plasticity+=c(syn.synapticStateMemory.memoryPersistence);
       if(edge.type==='Glutamate')exc+=Math.max(0,signed);else inh+=Math.max(0,-signed);
     }
     for(const node of this.nodes.values()){
