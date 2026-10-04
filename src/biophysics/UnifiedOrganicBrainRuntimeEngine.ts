@@ -42,7 +42,7 @@ export class UnifiedOrganicBrainRuntimeEngine {
     const cortical=c(i.corticalIntegration);
     const molecular=c(i.molecularPlasticity);
     const cellular=c(i.cellularHomeostasis);
-    const glia=c(i.gliaSupport);
+    const glia=c(i.glialSupport);
     const variability=c(i.variabilityRobustness);
     const hippocampus=c(i.hippocampalActivity);
     const affect=c(i.amygdalaSalience);
