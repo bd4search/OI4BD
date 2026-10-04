@@ -1763,3 +1763,35 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - এই batch একটি continuous organic-body/interoceptive control substrate তৈরি করে; এটি সম্পূর্ণ মানবদেহের anatomical simulation দাবি করে না।
 - পরবর্তী roadmap: Phase 169–172 — continuous external sensory/world loop।
+
+
+## Phase 169–172 — Continuous External World / Multisensory / Embodied Loop
+
+### Phase 169 — External World State
+- `ExternalWorldStateEngine.ts` visual, auditory, tactile, vestibular, olfactory, gustatory এবং nociceptive input-এর পাশাপাশি novelty, threat, world change ও world stability-এর continuous state তৈরি করে।
+- action impact আবার world change-এ feedback দেয়।
+
+### Phase 170 — Multisensory World Fusion
+- `MultisensoryWorldFusionEngine.ts` visual-auditory, somatic-vestibular এবং chemical sensory binding, nociceptive priority, cross-modal coherence, sensory precision এবং world prediction error একত্র করে।
+- thalamic gating, attention এবং predictive precision sensory integration-কে modulate করে।
+
+### Phase 171 — Continuous World Loop
+- `ContinuousWorldLoopEngine.ts` perception → world-model update → action impact → environmental feedback → sensorimotor closure-এর continuous cycle তৈরি করে।
+- active-inference drive, world-loop stability এবং action/environment contingency runtime state হিসেবে থাকে।
+
+### Phase 172 — Embodied World Integration
+- `EmbodiedWorldIntegrationEngine.ts` external world, multisensory perception, continuous action loop এবং Phase 165–168 body state-কে একত্র করে।
+- embodied perception, world-action contingency, organism-world stability এবং closed-loop integrity এখন authoritative organism-level outputs।
+
+### Authoritative Integration
+- `NeuralCircuit169to172` Phase 165–168-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 169–172 circuit ব্যবহার করে।
+- `OrganicBrain.step(..., externalWorld)` optional external sensory/world drive গ্রহণ করে।
+
+### Verification
+- `src/biophysics/tests/phase169To172Verification.ts` দীর্ঘ continuous world-loop test, multisensory fusion, active inference, embodied coupling, boundedness এবং reset পরীক্ষা করে।
+- CI-তে Phase 169–172 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই batch continuous external-world/brain/body loop-এর computational substrate তৈরি করে; এটি সম্পূর্ণ মানব visual cortex, auditory cortex বা physical world simulator দাবি করে না।
+- পরবর্তী roadmap: Phase 173–176 — sensorimotor world/action loop refinement।
