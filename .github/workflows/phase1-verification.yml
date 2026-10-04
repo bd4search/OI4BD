@@ -96,3 +96,6 @@ jobs:
 
       - name: Phase 76-78 working memory flexibility metacognition verification
         run: bunx tsx src/biophysics/tests/phase76To78Verification.ts
+
+      - name: Phase 79-81 large scale network cross frequency global state verification
+        run: bunx tsx src/biophysics/tests/phase79To81Verification.ts
