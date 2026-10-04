@@ -533,6 +533,8 @@ export class OrganicBrain {
       brainstemState,
       distributedConnectomeState,
       developmentalPlasticityState: developmentalState,
+      structuralRemodelingState,
+      molecularRegulationState,
       retinaState,
       cochleaState,
       spinalCordState,
