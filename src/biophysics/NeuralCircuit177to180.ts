@@ -28,7 +28,7 @@ export class NeuralCircuit177to180 extends NeuralCircuit173to176 {
   public step(dt:number,externalInjections:Map<string,number>=new Map(),input:OrganicBrain177to180Input={}):OrganicBrain177to180State{
     const base=super.step(dt,externalInjections,input);
     const goal=c(base.goalDecision?.goalUtility??base.actionPolicy.actionValue??.4);
-    const urgency=c(base.actionPolicy.urgency);
+    const urgency=c(base.actionPolicy.actionUrgency);
     const threat=c(base.amygdala?.salience??.2);
     const predictionError=c(base.predictiveProcessing.globalPredictionError);
     const workingMemory=c(base.workingMemoryDynamics.workingMemoryStability);
