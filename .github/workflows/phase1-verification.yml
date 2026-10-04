@@ -132,5 +132,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase149To152Verification.ts
       - name: Phase 153-156 person encounter memory verification
         run: bunx tsx src/biophysics/tests/phase153To156Verification.ts
+      - name: Phase 157-160 personal memory 2.0 verification
+        run: bunx tsx src/biophysics/tests/phase157To160Verification.ts
       - name: Phase 129-132 intrinsic curiosity active learning verification
         run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
