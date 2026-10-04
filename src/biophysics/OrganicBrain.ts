@@ -60,6 +60,68 @@ export interface OrganicBrainState {
   developmentalPlasticityState: DevelopmentalPlasticityState;
 }
 
+*
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * Module 13-19: OrganicBrain — unified multi-scale biological brain architecture
+ * 
+ * বর্তমান authoritative coverage: multi-scale reduced biological substrate; full human neuroanatomical fidelity remains an active roadmap.
+ *   ১. নিওকর্টেক্স (Neocortex): ৬-স্তরী কর্টেক্স (Sensory A1/A2 ও Associative B1/B2) এবং ৪-কম্পার্টমেন্ট ক্যাবল ডেনড্রাইট।
+ *   ২. থ্যালামাস ও থ্যালামো-কর্টিক্যাল গেট (Thalamus): সচেতনতা ও সেন্সরি ফিল্টারিং।
+ *   ৩. হিপোক্যাম্পাস (Hippocampal Complex): EC -> DG (প্যাটার্ন সেপারেশন) -> CA3 (অটো-অ্যাসোসিয়েশন) -> CA1 -> Subiculum।
+ *   ৪. অ্যামিগডালা (Amygdala): আবেগীয় মূল্যায়ন (Valence), ফিয়ার কন্ডিশনিং ও সেলিয়েন্স অ্যারাইজাল।
+ *   ৫. ব্যাসাল গ্যাংলিয়া (Basal Ganglia): স্ট্রায়াটাল D1 ("Go") বনাম D2 ("No-Go") অ্যাকশন সিলেকশন ও থ্যালামিক ডিসইনহিবিশন।
+ *   ৬. সেরিবেলাম (Cerebellum): পুরকিঞ্জে কোষ, প্যারালাল ফাইবার ও ক্লাইম্বিং ফাইবার দ্বারা মিলি-সেকেন্ড মোটর/কগনিটিভ এরর কারেকশন (LTD)।
+ *   ৭. হাইপোথ্যালামাস (Hypothalamus): SCN সার্কাডিয়ান ক্লক (২৪ ঘণ্টা), মেলাটোনিন, ওরেক্সিন ও শক্তি হোমিওস্ট্যাসিস।
+ *   ৮. নিউরোভাসকুলার ইউনিট (NVU & BBB): রক্ত-মস্তিষ্ক প্রাচীর (Claudin-5), পেরিসাইট ও সেরিব্রাল ব্লাড ফ্লো (CBF)।
+ *   ৯. ইলেকট্রিক্যাল সিন্যাপ্স (Cx36 Gap Junctions): সাব-মিলি-সেকেন্ড আয়নিক ইন্টারনিউরন কাপলিং।
+ *   ১০. গ্লিয়াল নেটওয়ার্ক, সিএসএফ ও গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন: Kir4.1 K⁺ বাফারিং, ANLS ল্যাকটেট, ও নিদ্রাকালীন ক্লিয়ারেন্স।
+ */
+
+import { NeuralCircuit185to188, type OrganicBrain185to188State, type OrganicBrain185to188Input } from './NeuralCircuit185to188';
+import { HippocampusCircuit, type HippocampusState } from './HippocampusCircuit';
+import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
+import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
+import { GlymphaticEngine, type GlymphaticState } from './GlymphaticEngine';
+import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
+import { Amygdala, type AmygdalaState } from './Amygdala';
+import { BasalGanglia, type BasalGangliaState } from './BasalGanglia';
+import { Cerebellum, type CerebellumState } from './Cerebellum';
+import { Hypothalamus, type HypothalamusState } from './Hypothalamus';
+import { NeurovascularUnit, type NeurovascularState } from './NeurovascularUnit';
+import { GapJunction, type GapJunctionState } from './GapJunction';
+import { Thalamus, type ThalamusState } from './Thalamus';
+import { CorticalLaminarArchitecture, type CorticalLaminarState } from './CorticalLaminarArchitecture';
+import { Brainstem, type BrainstemState } from './Brainstem';
+import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
+import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
+
+export interface OrganicBrainState {
+  timeMs: number;
+  isSleeping: boolean;
+  cortexState: OrganicBrain185to188State;
+  hippocampusState: HippocampusState;
+  amygdalaState: AmygdalaState;
+  basalGangliaState: BasalGangliaState;
+  cerebellumState: CerebellumState;
+  hypothalamusState: HypothalamusState;
+  neurovascularState: NeurovascularState;
+  gapJunctionState: GapJunctionState;
+  neuromodulators: NeuromodulatorLevels;
+  csf: CSFState;
+  glymphatic: GlymphaticState;
+  oscillator: OscillatorState;
+  thalamocorticalGating: number; // ০ হতে ১ (Sensory Filter)
+  corticoHippocampalFeedback: number[]; // সাবিকুলাম থেকে কর্টেক্সে ফিরে আসা সিগন্যাল
+  wholeBrainAtpPercentage: number;
+  thalamusState: ThalamusState;
+  corticalLaminarState: CorticalLaminarState;
+  brainstemState: BrainstemState;
+  distributedConnectomeState: DistributedConnectomeArchitectureState;
+  developmentalPlasticityState: DevelopmentalPlasticityState;
+}
+
 
 function cortexStateFallbackEnergy(cortex: NeuralCircuit185to188): number {
   const state = cortex.getState();
@@ -71,7 +133,7 @@ function cortexStateFallbackEnergy(cortex: NeuralCircuit185to188): number {
 
 function hippocampusProxy(hippocampus: HippocampusCircuit): number {
   const state = hippocampus.getState();
-  const values = [...state.subiculumOutput, ...state.ca1Output];
+  const values = [...state.subiculumOutput, ...state.ca1Activity];
   if (values.length === 0) return 0;
   return Math.max(0, Math.min(1, values.reduce((a, b) => a + Math.abs(b), 0) / values.length));
 }
@@ -187,7 +249,7 @@ export class OrganicBrain {
       dtMs: dt,
       biologicalAgeDays: this.biologicalAgeDays,
       activityLevel: Math.min(1, Math.max(0, rawSensoryIntensity / 10)),
-      trophicSupport: Math.min(1, Math.max(0.4, cortexStateFallbackEnergy(this.neocortex))),
+      trophicSupport: 0.85,
       sensoryExperience: Math.min(1, Math.max(0, rawSensoryIntensity / 10)),
       sleepQuality: this.isSleeping ? 0.9 : 0.65,
     });
@@ -221,7 +283,7 @@ export class OrganicBrain {
       auditoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 14)),
       somatosensoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 16)),
       motorDrive: motorGoalTarget,
-      cognitiveDrive: Math.min(1, Math.max(0, cortexStateFallbackEnergy(this.neocortex))),
+      cognitiveDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
       limbicDrive: amygdalaState.salienceArousal,
       corticalFeedback: previousLaminar.layer6CorticothalamicOutput,
       brainstemArousal: brainstemState.ascendingArousalDrive,
