@@ -28,7 +28,7 @@ export class NeuralCircuit64to66 extends NeuralCircuit61to63 {
       auditory:base.auditorySensory.auditoryCortexDrive,
       somatosensory:base.somatosensory.corticalS1Drive,
       vestibular:(base.vestibular.vestibuloOcularDrive+base.vestibular.vestibulospinalDrive)/2,
-      olfactory:base.olfactory.orbitofrontalDrive,
+      olfactory:base.olfactory.limbicAssociationDrive,
       gustatory:base.gustatory.insularTasteDrive,
       nociceptive:base.nociceptive.corticalPainSalience,
       attentionGain:base.brainStateControl.attention,
