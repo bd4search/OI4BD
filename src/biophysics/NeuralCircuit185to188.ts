@@ -32,7 +32,7 @@ export class NeuralCircuit185to188 extends NeuralCircuit181to184{
   });
 
   const executive=c(base.executiveIntegration.executiveStability);
-  const motorPrediction=c(base.motorExecutionPrediction.predictionAccuracy);
+  const motorPrediction=c(base.motorExecutionPrediction.executionPrecision);
   const actionOutcome=c(base.sensorimotorLearning.actionOutcomeLearning);
   const planning=c(base.executiveIntegration.planningControl);
   const capability=this.selfCapabilityAgencyEngine.step({
