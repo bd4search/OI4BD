@@ -1504,3 +1504,35 @@ Phase 125–126-এর conversation-learning foundation-কে ধারাব�
 ### Boundary
 - Phase 128 সম্পূর্ণ হলেও এটি মানবসমমান open-domain conversation বা সাধারণ জ্ঞান অর্জনের পূর্ণ সমাধান নয়।
 - পরবর্তী roadmap: Phase 129–132 intrinsic curiosity/active learning; এরপর social learning, complete text learning, full-document learning এবং website/world learning।
+
+
+## Phase 129–132 — Intrinsic Curiosity, Information Gain and Active Learning
+
+### Phase 129 — Intrinsic Curiosity
+- `IntrinsicCuriosityEngine.ts` novelty, uncertainty, prediction error, learning progress এবং homeostatic reserve থেকে curiosity drive, information value, attention priority, exploration pressure এবং intrinsic reward তৈরি করে।
+- Curiosity existing unified memory, organic language learning এবং continuous conversation context-এর উপর নির্ভর করে; আলাদা curiosity-memory database নেই।
+- Curiosity state bounded এবং resettable।
+
+### Phase 130 — Information Gain
+- `InformationGainEngine.ts` knowledge gap, prediction improvement, uncertainty reduction, model-update drive, semantic expansion এবং memory-encoding priority তৈরি করে।
+- Feedback/source confidence information acquisition-এর gating signal হিসেবে ব্যবহৃত হয়।
+- Information gain existing memory/language state-এ ফিরে যায়; কোনো external knowledge table brain-memory হিসেবে যোগ করা হয়নি।
+
+### Phase 131 — Active Learning
+- `ActiveLearningEngine.ts` uncertainty sampling, query selection, sampling priority, exploration selection, attention reallocation, learning efficiency এবং action readiness model করে।
+- Goal relevance, action bias, cognitive load, curiosity এবং information gain একত্রে learning attention কোথায় যাবে তা নির্ধারণ করে।
+
+### Phase 132 — Intrinsic Learning Integration
+- `IntrinsicLearningIntegrationEngine.ts` curiosity → information gain → active learning → plasticity/reconsolidation → long-term knowledge growth closed loop তৈরি করে।
+- Existing unified memory, reconsolidation, language plasticity, sleep consolidation এবং homeostasis-এর সঙ্গে causal coupling থাকে।
+- `NeuralCircuit129to132` Phase 127–128-এর উপর authoritative layer এবং `OrganicBrain` এখন এই layer-কে live circuit root হিসেবে ব্যবহার করে।
+- Raw curiosity/query logs বা external database brain-memory substrate হিসেবে ব্যবহার করা হয়নি।
+
+### Verification
+- `src/biophysics/tests/phase129To132Verification.ts` bounded multi-step curiosity/learning, information gain, exploration selection, long-term knowledge growth, finite-state checks, authoritative `OrganicBrain` exposure এবং reset পরীক্ষা করে।
+- CI historical verification-এর পরে Phase 129–132 gate চালায়।
+- Phase 129–132 human-level curiosity বা autonomous general intelligence-এর প্রমাণ নয়; এটি biological-style intrinsic learning dynamics-এর পরবর্তী executable layer।
+
+### Next Roadmap
+- Phase 133–136: social learning এবং multi-person social knowledge dynamics।
+- এরপর Phase 137–140: complete text learning; Phase 141–144: whole-document/PDF learning 2.0; Phase 145–148: website/world learning।
