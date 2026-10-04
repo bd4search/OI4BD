@@ -158,3 +158,5 @@ jobs:
         run: bunx tsx src/biophysics/tests/brainstemPopulationVerification.ts
       - name: Population distributed connectome verification
         run: bunx tsx src/biophysics/tests/populationDistributedConnectomeVerification.ts
+      - name: P5 P6 structural and molecular substrate verification
+        run: bunx tsx src/biophysics/tests/p5p6BiologicalSubstrateVerification.ts
