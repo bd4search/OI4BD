@@ -4,6 +4,7 @@ import { SpinalCord } from '../SpinalCord';
 import { NeuromuscularJunction } from '../NeuromuscularJunction';
 import { Muscle } from '../Muscle';
 import { CorpusCallosum } from '../CorpusCallosum';
+import { OrganicBrain } from '../OrganicBrain';
 
 const bounded=(x:number)=>Number.isFinite(x)&&x>=-1e-9&&x<=1+1e-9;
 const retina=new Retina(), cochlea=new Cochlea(), spinal=new SpinalCord(), nmu=new NeuromuscularJunction(), muscle=new Muscle(), callosum=new CorpusCallosum();
@@ -21,4 +22,17 @@ const before=muscle.getState().force;
 if(before<=0) throw new Error('Motor chain did not produce force');
 retina.reset(); cochlea.reset(); spinal.reset(); nmu.reset(); muscle.reset(); callosum.reset();
 if(retina.getState().opticNerveDrive!==0||cochlea.getState().auditoryNerveDrive!==0||spinal.getState().motorNeuronDrive!==0||nmu.getState().endplatePotential!==0||muscle.getState().force!==0||callosum.getState().leftToRight!==0) throw new Error('Peripheral reset failed');
-console.log('P1 peripheral sensorimotor substrate verification: GREEN');
+const brain=new OrganicBrain();
+for(let i=0;i<600;i++){
+  const state=brain.step(1,new Map([
+    ['Visual_Afferent',8],['Auditory_Afferent',7],['Somatosensory_Afferent',6],
+  ]),0.1,0.75);
+  for(const v of [state.retinaState.opticNerveDrive,state.cochleaState.auditoryNerveDrive,state.spinalCordState.motorNeuronDrive,state.neuromuscularJunctionState.endplatePotential,state.muscleState.force,state.corpusCallosumState.bilateralCoherence]) if(!bounded(v)) throw new Error('Integrated peripheral state out of bounds');
+}
+const integrated=brain.step(1,new Map([['Visual_Afferent',8],['Auditory_Afferent',7],['Somatosensory_Afferent',6]]),0.1,0.75);
+if(integrated.retinaState.opticNerveDrive<=0||integrated.cochleaState.auditoryNerveDrive<=0) throw new Error('OrganicBrain peripheral sensory transduction did not propagate');
+if(integrated.muscleState.force<=0) throw new Error('OrganicBrain motor chain did not reach muscle force');
+brain.reset();
+const resetBrain=brain.step(1,new Map(),0,0);
+if(resetBrain.retinaState.opticNerveDrive!==0||resetBrain.cochleaState.auditoryNerveDrive!==0||resetBrain.muscleState.force!==0) throw new Error('OrganicBrain peripheral reset failed');
+console.log('P1 peripheral sensorimotor verification: GREEN');
