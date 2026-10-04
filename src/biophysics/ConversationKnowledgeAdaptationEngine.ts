@@ -24,12 +24,12 @@ export class ConversationKnowledgeAdaptationEngine {
     const target={
       timeMs:this.state.timeMs+dt,
       correctionSensitivity:c(.45*correction+.30*i.reconsolidation.memoryUpdating+.25*novelty),
-      beliefRevision:c(.50*correction+.25*i.reconsolidation.reconsolidationDrive+.25*i.memory.retrievalGain),
-      conceptUpdate:c(.40*i.language.wordConceptBinding+.25*i.language.semanticGrounding+.20*correction+.15*i.memory.encodingGain),
+      beliefRevision:c(.40*correction+.25*feedback+.20*i.reconsolidation.reconsolidationDrive+.15*i.memory.retrievalGain),
+      conceptUpdate:c(.35*correction+.25*confidence+.20*i.language.wordConceptBinding+.10*i.language.semanticGrounding+.10*i.memory.encodingGain),
       conversationalSchema:c(.35*i.conversation.contextTracking+.30*i.conversation.dialoguePrediction+.20*i.language.compositionalLearning+.15*i.contextStability),
       feedbackLearning:c(.45*feedback+.25*correction+.20*i.language.languagePlasticity+.10*novelty),
       sourceReliability:c(.55*confidence+.20*(1-correction)+.15*i.memory.semantic+.10*i.conversation.semanticIntegration),
-      transferToLongTerm:c(.40*i.memory.semantic+.25*i.memory.unifiedMemoryStability+.20*i.reconsolidation.retainedMemoryStrength+.15*confidence),
+      transferToLongTerm:c(.30*confidence+.25*i.memory.semantic+.20*i.memory.unifiedMemoryStability+.15*i.reconsolidation.retainedMemoryStrength+.10*feedback),
       adaptationStability:c(.35*i.memory.unifiedMemoryStability+.25*i.reconsolidation.interferenceResistance+.20*i.language.languageKnowledgeRetention+.20*i.contextStability)
     };
     for(const k of Object.keys(target) as (keyof ConversationKnowledgeAdaptationState)[]) this.state[k]=k==='timeMs'?target[k]:s(this.state[k],target[k],dt);
