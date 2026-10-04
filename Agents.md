@@ -1365,3 +1365,59 @@ Phase 84-এর whole-system closure-এর উপর ভিত্তি কর�
 - নতুন refinement যোগ করার আগে authoritative state interface সরাসরি inspect করতে হবে; অনুমান করে field name ব্যবহার করা যাবে না।
 - প্রতিটি refinement-এর direct test, integrated circuit test এবং reset test থাকতে হবে।
 - Phase 96-এর পর work চলমান refinement cycle হিসেবে চলবে; নতুন phase তৈরি করার সময় একই ownership, interface-audit এবং regression-protection নিয়ম বজায় রাখতে হবে।
+
+
+
+## Phase 97–100 — Authoritative OrganicBrain Architecture Unification
+
+### উদ্দেশ্য
+Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্ছিন্ন cognitive feature যোগ করা নয়। লক্ষ্য হলো Phase 85–96 refinement chain-কে প্রকৃত live OrganicBrain runtime-এর authoritative cortical/circuit root হিসেবে স্থাপন করা এবং molecular → cellular → glial → network → cognition → learning → memory → global-state continuity-কে একই live circuit hierarchy-তে supervisoryভাবে যুক্ত করা।
+
+### Phase 97 — Unified Organic Brain Runtime
+- UnifiedOrganicBrainRuntimeEngine.ts master biological runtime state, cortical drive, memory drive, affective drive, motor drive, homeostatic drive, metabolic support, cross-scale coherence, live integration gain এবং biological continuity ধারণ করে।
+- এটি নতুন neuron/synapse graph, database বা external memory store তৈরি করে না।
+- একটিমাত্র master biological clock (masterTimeMs) ব্যবহার করা হয়।
+
+### Phase 98 — Cross-Scale Causal Coupling
+- CrossScaleCausalCouplingEngine.ts molecular → cellular → glial → network → cognition → learning → memory → global-state causal chain-এর bounded coupling state তৈরি করে।
+- Existing authoritative engines তাদের নিজ নিজ state domain-এর মালিক থাকে; এই layer শুধু cross-scale causal transformation এবং coherence নির্ণয় করে।
+- metabolic reserve ও prediction error causal gain-কে সীমাবদ্ধ করে।
+
+### Phase 99 — Biological State Continuity
+- BiologicalStateContinuityEngine.ts temporal continuity, energy continuity, memory continuity, cognitive continuity, sleep continuity, recovery continuity, state persistence এবং continuity integrity বজায় রাখে।
+- Reset-এর পর state পুনরায় physiological baseline থেকে শুরু হয়।
+- Sleep, recovery এবং metabolic reserve continuity-এর অংশ; কোনো external session-memory store ব্যবহার করা হয় না।
+
+### Phase 100 — Organic Brain Architecture Validation
+- OrganicBrainArchitectureValidationEngine.ts runtime, cross-scale, continuity, homeostasis, molecular/cellular, glial, resilience, coverage এবং reset scores একত্রে biological architecture integration score তৈরি করে।
+- validationPass হলো bounded engineering gate; এটি human-brain equivalence-এর দাবি নয়।
+- Pass criteria: overall integration ≥ 0.70, coverage ≥ 0.85, reset ≥ 0.95।
+
+### Authoritative Runtime Change
+- OrganicBrain.ts এখন NeuralCircuit97to100-কে তার authoritative neocortical/circuit runtime হিসেবে ব্যবহার করে।
+- ফলে server-side live OrganicBrain এবং Phase 97–100 unification layer একই live circuit instance-এ চলে।
+- OrganicBrainState.cortexState এখন OrganicBrain97to100State; পুরোনো CircuitState fields compatibility-এর জন্য inheritance-এর মাধ্যমে অক্ষুণ্ণ থাকে।
+- Existing hippocampus, amygdala, basal ganglia, cerebellum, hypothalamus, neurovascular, CSF, glymphatic এবং neuromodulatory modules তাদের নিজ নিজ authoritative ownership বজায় রাখে; Phase 97–100 তাদের duplicate করে না।
+
+### Verification
+- src/biophysics/tests/phase97To100Verification.ts direct runtime, cross-scale coupling, continuity, integrated circuit, live OrganicBrain wiring এবং reset integrity যাচাই করে।
+- .github/workflows/phase1-verification.yml Phase 97–100 verification চালায়।
+- Historical phase verification এবং TypeScript lint-এর পরে এই gate চালানো হয়।
+
+### Permanent Rule After Phase 100
+- Phase 100-কে “মানব মস্তিষ্ক সম্পূর্ণ” বা “চূড়ান্ত” বলা যাবে না।
+- পরবর্তী কাজ হবে architecture-এর উপর progressive fidelity refinement।
+- পরবর্তী master roadmap-এর অগ্রাধিকার:
+  1. realistic neuronal population/connectome,
+  2. distributed biological memory/engram architecture,
+  3. continual conversation learning,
+  4. complete PDF/document learning without sampling shortcuts,
+  5. website/world learning with source and confidence representation,
+  6. person/login/relationship-specific biological memory,
+  7. embodied body/interoceptive loop,
+  8. continuous multimodal perception/action loop,
+  9. advanced metacognition/self-model/autobiographical continuity,
+  10. developmental, aging, molecular/epigenetic and consciousness-hypothesis refinement.
+- কোনো নতুন layer যোগ করার আগে authoritative state interface সরাসরি inspect করতে হবে।
+- প্রতিটি নতুন layer-এর direct, integrated, perturbation/recovery যেখানে প্রাসঙ্গিক, এবং reset verification থাকতে হবে।
+- Biological memory remains represented by live cellular/synaptic/molecular state; authentication/session/security infrastructure is not itself treated as brain memory.
