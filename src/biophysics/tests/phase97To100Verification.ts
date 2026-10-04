@@ -16,7 +16,7 @@ for(let i=0;i<80;i++) runtimeState=runtime.step({
   corticalIntegration:.9,
   molecularPlasticity:.85,
   cellularHomeostasis:.9,
-  gliaSupport:.88,
+  glialSupport:.88,
   variabilityRobustness:.92,
   hippocampalActivity:.8,
   amygdalaSalience:.55,
