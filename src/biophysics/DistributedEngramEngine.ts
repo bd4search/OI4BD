@@ -60,7 +60,7 @@ export class DistributedEngramEngine {
     }
     const vals=[...this.elements.values()];
     const n=Math.max(1,vals.length);
-    const active=vals.filter(e=>e.allocation>0.2).length;
+    const active=vals.filter(e=>e.allocation>0.001).length;
     const meanTrace=vals.reduce((s,e)=>s+e.synapticTrace,0)/n;
     const structural=vals.reduce((s,e)=>s+e.structuralStability,0)/n;
     const biochemical=vals.reduce((s,e)=>s+e.biochemicalPersistence,0)/n;
