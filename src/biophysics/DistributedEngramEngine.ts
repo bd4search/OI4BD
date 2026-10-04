@@ -56,7 +56,7 @@ export class DistributedEngramEngine {
       e.structuralStability=c(e.structuralStability+consolidationRate*(0.5*sleep+0.25*learning-e.structuralStability*0.05));
       e.biochemicalPersistence=c(e.biochemicalPersistence+consolidationRate*(0.6*sleep+0.25*e.synapticTrace-e.biochemicalPersistence*0.08));
       e.allocation=c(e.allocation*(1-0.00003*i.dtMs)+0.00002*i.dtMs*(sleep+cue));
-      if(e.allocation<0.001&&e.synapticTrace<0.001)this.elements.delete(e.edgeId);
+      if(e.allocation<0.000001&&e.synapticTrace<0.000001)this.elements.delete(e.edgeId);
     }
     const vals=[...this.elements.values()];
     const n=Math.max(1,vals.length);
