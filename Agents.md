@@ -1321,3 +1321,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - Existing `NeuralOscillator`, `ThalamocorticalRelayEngine`, `DefaultModeCognitionEngine`, `CognitiveWorkspaceEngine`, `GlobalCognitiveIntegrationEngine`, `PrefrontalExecutiveControlEngine` and metabolic/homeostatic systems remain authoritative.
 - No second oscillator, duplicate synaptic/network graph or external state store was introduced.
 - Dedicated verification: `src/biophysics/tests/phase79To81Verification.ts`; CI executes it after Phase 76–78 verification.
+
+
+### Phase 82–84 — Whole-System Homeostasis + Whole-Brain Closed-Loop Integration + Biological Integration Validation
+- Phase 82: `WholeSystemHomeostasisEngine` supervises cellular energy, metabolic reserve/stress, autonomic/endocrine stability, network stability, cognitive stability, recovery capacity and whole-system homeostatic reserve.
+- Phase 83: `WholeBrainClosedLoopIntegrationEngine` explicitly closes brain→body→metabolism→network→cognition→learning→memory→global-state feedback paths and exposes closed-loop error, gain, coherence and integration integrity.
+- Phase 84: `BiologicalIntegrationValidationEngine` produces deterministic stability, closure, feedback, network, cognitive, recovery, coverage and reset scores and a bounded validation-pass state.
+- Integration is implemented through `NeuralCircuit82to84`, extending `NeuralCircuit79to81`; existing cellular, metabolic, endocrine, autonomic, cognitive, memory and network engines remain authoritative.
+- No duplicate whole-brain neuron graph, external database, memory store or replacement homeostatic controller was introduced.
+- Dedicated verification: `src/biophysics/tests/phase82To84Verification.ts`; CI executes it after Phase 79–81 verification.
+- Phase 84 validation separates structural coverage/reset checks from dynamic stability metrics; it does not claim that a single scalar score is equivalent to biological equivalence.
