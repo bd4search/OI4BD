@@ -34,6 +34,12 @@ import { CorticalLaminarArchitecture, type CorticalLaminarState } from './Cortic
 import { Brainstem, type BrainstemState } from './Brainstem';
 import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
 import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
+import { Retina, type RetinaState } from './Retina';
+import { Cochlea, type CochleaState } from './Cochlea';
+import { SpinalCord, type SpinalCordState } from './SpinalCord';
+import { NeuromuscularJunction, type NeuromuscularJunctionState } from './NeuromuscularJunction';
+import { Muscle, type MuscleState } from './Muscle';
+import { CorpusCallosum, type CorpusCallosumState } from './CorpusCallosum';
 
 export interface OrganicBrainState {
   timeMs: number;
@@ -58,6 +64,12 @@ export interface OrganicBrainState {
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
+  retinaState: RetinaState;
+  cochleaState: CochleaState;
+  spinalCordState: SpinalCordState;
+  neuromuscularJunctionState: NeuromuscularJunctionState;
+  muscleState: MuscleState;
+  corpusCallosumState: CorpusCallosumState;
 }
 
 /**
@@ -129,6 +141,12 @@ export class OrganicBrain {
   private distributedConnectome: DistributedConnectomeArchitecture;
   private developmentalPlasticity: DevelopmentalPlasticityEngine;
   private biologicalAgeDays = 9000;
+  private retina: Retina;
+  private cochlea: Cochlea;
+  private spinalCord: SpinalCord;
+  private neuromuscularJunction: NeuromuscularJunction;
+  private muscle: Muscle;
+  private corpusCallosum: CorpusCallosum;
 
   // ২. বায়োকেমিক্যাল ও তরল পরিবেশ
   private neuromodulators: NeuromodulatorSystem;
@@ -154,6 +172,12 @@ export class OrganicBrain {
     this.brainstem = new Brainstem();
     this.distributedConnectome = new DistributedConnectomeArchitecture();
     this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
+    this.retina = new Retina();
+    this.cochlea = new Cochlea();
+    this.spinalCord = new SpinalCord();
+    this.neuromuscularJunction = new NeuromuscularJunction();
+    this.muscle = new Muscle();
+    this.corpusCallosum = new CorpusCallosum();
 
     this.neuromodulators = new NeuromodulatorSystem();
     this.csf = new CerebrospinalFluid();
@@ -212,7 +236,13 @@ export class OrganicBrain {
     let totalSensoryIntensity = 0;
     let rawSensoryIntensity = 0;
     externalSensoryInput.forEach((current) => { rawSensoryIntensity += Math.abs(current); });
-    const preGatingSensoryIntensity = Math.min(1, Math.max(0, rawSensoryIntensity / 10));
+    const visualAfferent = Math.min(1, Math.max(0, Math.abs(externalSensoryInput.get('Visual_Afferent') ?? 0) / 10));
+    const auditoryAfferent = Math.min(1, Math.max(0, Math.abs(externalSensoryInput.get('Auditory_Afferent') ?? 0) / 10));
+    const somatosensoryAfferent = Math.min(1, Math.max(0, Math.abs(externalSensoryInput.get('Somatosensory_Afferent') ?? 0) / 10));
+    const retinaState = this.retina.step(dt, visualAfferent, 0.5);
+    const cochleaState = this.cochlea.step(dt, auditoryAfferent, auditoryAfferent);
+    const peripheralSensoryDrive = Math.max(retinaState.opticNerveDrive, cochleaState.auditoryNerveDrive, somatosensoryAfferent);
+    const preGatingSensoryIntensity = Math.min(1, Math.max(0, Math.max(rawSensoryIntensity / 10, peripheralSensoryDrive)));
     if (hypoState.recommendedBrainState === 'Sleep' && !this.isSleeping) {
       // সার্কাডিয়ান ও মেলাটোনিন ড্রাইভের কারণে স্বয়ংক্রিয় নিদ্রা প্রস্তুতি
       this.thalamocorticalGating = 0.05;
@@ -254,9 +284,9 @@ export class OrganicBrain {
     const previousLaminar = this.corticalLaminar.getState();
     const thalamusState = this.thalamus.step({
       dtMs: dt,
-      visualDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 12)),
-      auditoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 14)),
-      somatosensoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 16)),
+      visualDrive: Math.max(retinaState.opticNerveDrive, Math.min(1, Math.max(0, rawSensoryIntensity / 12))),
+      auditoryDrive: Math.max(cochleaState.auditoryNerveDrive, Math.min(1, Math.max(0, rawSensoryIntensity / 14))),
+      somatosensoryDrive: Math.max(somatosensoryAfferent, Math.min(1, Math.max(0, rawSensoryIntensity / 16))),
       motorDrive: motorGoalTarget,
       cognitiveDrive: preGatingSensoryIntensity,
       limbicDrive: amygdalaState.salienceArousal,
@@ -279,6 +309,9 @@ export class OrganicBrain {
     // ৭. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
     const socialSignal = Math.max(0, Math.min(1, amygdalaState.salienceArousal));
     const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: socialSignal, socialCue: socialSignal, observedBehavior: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedEmotion: socialSignal, observedOutcome: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), identityCue: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialNovelty: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedAction: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialFeedback: socialSignal, socialReward: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedReliability: Math.max(0, Math.min(1, 1 - socialSignal * 0.2)), reciprocity: socialSignal, personEncounter, personalMemory2, organicBody, externalWorld, ...sensorimotor });
+    const leftCorticalDrive = Math.max(0, Math.min(1, ((cortexState.neuronVoltages['Sensory_A1'] ?? -65) + 70) / 100));
+    const rightCorticalDrive = Math.max(0, Math.min(1, ((cortexState.neuronVoltages['Sensory_A2'] ?? -65) + 70) / 100));
+    const corpusCallosumState = this.corpusCallosum.step(dt, leftCorticalDrive, rightCorticalDrive, developmentalState.structuralPlasticity);
     
     // ৮. ছয়-স্তরী cortical laminar loop: L4 entry -> L2/3 -> L5 -> L6 -> thalamus
     const corticalLaminarState = this.corticalLaminar.step({
@@ -362,6 +395,22 @@ export class OrganicBrain {
     ];
     const actualMotorPerformance = bgState.thalamicDisinhibition * 0.8;
     const cerebellumState = this.cerebellum.step(sensoryContext8, actualMotorPerformance, motorGoalTarget);
+    const spinalCordState = this.spinalCord.step(
+      dt,
+      somatosensoryAfferent,
+      Math.max(bgState.thalamicDisinhibition, cerebellumState.deepNuclearOutput),
+      unconditionedThreat,
+    );
+    const neuromuscularJunctionState = this.neuromuscularJunction.step(
+      dt,
+      spinalCordState.motorNeuronDrive,
+      Math.max(0.2, neuromodLevels.acetylcholineUm / 1.0),
+    );
+    const muscleState = this.muscle.step(
+      dt,
+      neuromuscularJunctionState.endplatePotential,
+      motorGoalTarget,
+    );
 
     // ১০. নিউরোভাসকুলার ইউনিট ও ব্লাড-ব্রেন ব্যারিয়ার (CBF & Glucose Supply)
     const corticalActivityNorm = Math.min(1.0, Math.max(0.1, (vA1 + vB1 + 130) / 100));
@@ -405,6 +454,12 @@ export class OrganicBrain {
       brainstemState,
       distributedConnectomeState,
       developmentalPlasticityState: developmentalState,
+      retinaState,
+      cochleaState,
+      spinalCordState,
+      neuromuscularJunctionState,
+      muscleState,
+      corpusCallosumState,
     };
   }
 
@@ -482,6 +537,12 @@ export class OrganicBrain {
   public getBrainstem(): Brainstem { return this.brainstem; }
   public getDistributedConnectome(): DistributedConnectomeArchitecture { return this.distributedConnectome; }
   public getDevelopmentalPlasticity(): DevelopmentalPlasticityEngine { return this.developmentalPlasticity; }
+  public getRetina(): Retina { return this.retina; }
+  public getCochlea(): Cochlea { return this.cochlea; }
+  public getSpinalCord(): SpinalCord { return this.spinalCord; }
+  public getNeuromuscularJunction(): NeuromuscularJunction { return this.neuromuscularJunction; }
+  public getMuscle(): Muscle { return this.muscle; }
+  public getCorpusCallosum(): CorpusCallosum { return this.corpusCallosum; }
   public setBiologicalAgeDays(ageDays: number): void {
     if (!Number.isFinite(ageDays) || ageDays < 0) throw new Error('ageDays must be finite and non-negative');
     this.biologicalAgeDays = ageDays;
@@ -508,5 +569,11 @@ export class OrganicBrain {
     this.brainstem.reset();
     this.distributedConnectome.reset();
     this.developmentalPlasticity.reset();
+    this.retina.reset();
+    this.cochlea.reset();
+    this.spinalCord.reset();
+    this.neuromuscularJunction.reset();
+    this.muscle.reset();
+    this.corpusCallosum.reset();
   }
 }
