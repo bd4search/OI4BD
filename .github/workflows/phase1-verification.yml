@@ -110,3 +110,6 @@ jobs:
 
       - name: Phase 101-104 cellular population architecture verification
         run: bunx tsx src/biophysics/tests/phase101To104Verification.ts
+
+      - name: Phase 105-108 distributed connectome verification
+        run: bunx tsx src/biophysics/tests/phase105To108Verification.ts
