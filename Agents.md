@@ -1731,3 +1731,35 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - Phase 157–160 personal autobiographical continuity architecture সম্পন্ন করে, কিন্তু সম্পূর্ণ human autobiographical consciousness বা unrestricted lifelong identity দাবি করে না।
 - পরবর্তী roadmap: Phase 161–164 — Social Relationship Network ও multi-person relational dynamics।
+
+
+## Phase 165–168 — Organic Body / Interoception / Brain–Body Closure
+
+### Phase 165 — Organic Body State
+- `OrganicBodyStateEngine.ts` cardiovascular load, respiratory load, O2/CO2, glucose, energy reserve, hydration, electrolytes, temperature, metabolic demand, fatigue এবং recovery-এর continuous coupled state তৈরি করে।
+- body state external database নয়; এটি runtime biological state এবং timestep dynamics-এর অংশ।
+
+### Phase 166 — Interoceptive Encoding
+- `InteroceptiveEncodingEngine.ts` body state থেকে cardiovascular, respiratory, energy, hydration, thermal, electrolyte এবং fatigue interoceptive signals তৈরি করে।
+- brain homeostasis, stress এবং prediction precision-এর সঙ্গে interoceptive prediction error ও coherence যুক্ত হয়।
+
+### Phase 167 — Brain–Body Closed Loop
+- `BrainBodyClosedLoopEngine.ts` interoceptive drive → autonomic/endocrine drive → body response → updated body state-এর feedback loop মডেল করে।
+- brain-body coupling, closed-loop stability এবং allostatic load runtime state হিসেবে থাকে।
+
+### Phase 168 — Whole Organism Homeostasis
+- `WholeOrganismHomeostasisEngine.ts` energy, respiration, fluid, thermal, electrolyte, autonomic এবং interoceptive homeostasis একত্র করে।
+- whole-organism stability এবং organismic integration final organism-level state হিসেবে নির্ণয় করা হয়।
+
+### Authoritative Integration
+- `NeuralCircuit165to168` Phase 157–160-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 165–168 circuit ব্যবহার করে।
+- `OrganicBrain.step(..., organicBody)` optional body-state drive গ্রহণ করে।
+
+### Verification
+- `src/biophysics/tests/phase165To168Verification.ts` দীর্ঘ runtime body/interoceptive/closed-loop test, boundedness, stability, integration এবং reset পরীক্ষা করে।
+- CI-তে Phase 165–168 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই batch একটি continuous organic-body/interoceptive control substrate তৈরি করে; এটি সম্পূর্ণ মানবদেহের anatomical simulation দাবি করে না।
+- পরবর্তী roadmap: Phase 169–172 — continuous external sensory/world loop।
