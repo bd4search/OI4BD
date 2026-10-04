@@ -19,6 +19,7 @@ assert(state.personalMemoryReconsolidation.retainedPersonalMemory>.08,'Retained 
 assert(state.personalContinuityRecall.autobiographicalRecall>.08,'Autobiographical recall did not emerge');
 assert(state.personalContinuityRecall.temporalSelfContinuity>.08,'Temporal self continuity did not emerge');
 assert(state.personalContinuityRecall.identityContinuity>.08,'Identity continuity did not emerge');
+console.log('CONTINUITY_DIAG',JSON.stringify({stability:state.personalContinuityRecall.personalContinuityStability,retained:state.personalMemoryReconsolidation.retainedPersonalMemory,auto:state.autobiographicalMemory.autobiographicalStability,pref:state.personalPreferenceExperience.preferenceStability,personal:state.personOrganicMemory.personalMemoryStability,recon:state.personalMemoryReconsolidation.reconsolidationStability}));
 assert(state.personalContinuityRecall.personalContinuityStability>.08,'Personal continuity stability did not emerge');
 circuit.reset();const reset=circuit.step(.1);assert(reset.autobiographicalMemory.timeMs<1&&reset.personalPreferenceExperience.timeMs<1&&reset.personalMemoryReconsolidation.timeMs<1&&reset.personalContinuityRecall.timeMs<1,'Phase 157-160 reset failed');
 const brain=new OrganicBrain();let bs=brain.step(.1,new Map(),0,.8,person,personalMemory2);
