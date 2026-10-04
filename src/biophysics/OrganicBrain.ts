@@ -210,16 +210,15 @@ export class OrganicBrain {
     // ১. হাইপোথ্যালামাস সার্কাডিয়ান ড্রাইভ ও স্লিপ-ওয়েক রিকমেন্ডেশন
     const hypoState = this.hypothalamus.step(dt, this.isSleeping, 0.02);
     let totalSensoryIntensity = 0;
+    let rawSensoryIntensity = 0;
+    externalSensoryInput.forEach((current) => { rawSensoryIntensity += Math.abs(current); });
     const preGatingSensoryIntensity = Math.min(1, Math.max(0, rawSensoryIntensity / 10));
     if (hypoState.recommendedBrainState === 'Sleep' && !this.isSleeping) {
       // সার্কাডিয়ান ও মেলাটোনিন ড্রাইভের কারণে স্বয়ংক্রিয় নিদ্রা প্রস্তুতি
       this.thalamocorticalGating = 0.05;
     }
 
-    // ২. বাহ্যিক sensory drive-এর raw magnitude: developmental ও brainstem loop-এর প্রাথমিক drive
-    let rawSensoryIntensity = 0;
-    externalSensoryInput.forEach((current) => { rawSensoryIntensity += Math.abs(current); });
-
+    // ২. বাহ্যিক sensory drive-এর raw magnitude উপরের pre-gating causal path-এ ব্যবহৃত হয়েছে।
     // ৩. developmental substrate: বয়স, অভিজ্ঞতা ও structural plasticity
     const developmentalState = this.developmentalPlasticity.step({
       dtMs: dt,
