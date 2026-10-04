@@ -144,5 +144,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase177To180Verification.ts
       - name: Phase 181-184 metacognitive verification
         run: bunx tsx src/biophysics/tests/phase181To184Verification.ts
+      - name: Phase 185-188 self-model verification
+        run: bunx tsx src/biophysics/tests/phase185To188Verification.ts
       - name: Phase 129-132 intrinsic curiosity active learning verification
         run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
