@@ -1164,3 +1164,36 @@ Decision making depends on interacting prefrontal, limbic and basal-ganglia netw
 - Failure risk: treating theory-of-mind output as literal mind reading. Root cause: mentalizing terminology can overstate what neural inference represents. Design lesson: Phase 53 exposes inference/confidence-like state variables only.
 - Failure risk: bypassing existing basal-ganglia action selection. Root cause: decision-making models often collapse decision and action into one box. Design lesson: Phase 54 computes decision evidence/commitment and consumes the existing basal-ganglia/motor states.
 - Regression protection: direct Phase 52–54 verification, integrated reset checks, and full historical CI.
+
+
+## Phase 55–57 — speech motor control, procedural skill learning, predictive processing
+
+### Dependency map
+- Phase 55 consumes Phase 52 language/semantic articulation planning, Phase 40–42 auditory/somatosensory states, Phase 38 cerebellar correction and Phase 39 motor readiness to model speech motor planning and sensory feedback correction.
+- Phase 56 consumes Phase 54 value/reward context, Phase 37 basal-ganglia selection, Phase 38 cerebellar prediction error, Phase 39 execution confidence, cortical drive and hippocampal context to model procedural skill acquisition.
+- Phase 57 consumes multimodal sensory, interoceptive, social, language and motor states together with Phase 50 attention/workspace and Phase 51 global broadcast to compute distributed prediction and prediction-error states.
+- Existing owners remain authoritative: BasalGangliaActionSelectionEngine owns action selection; CerebellarMotorLearningEngine owns motor prediction/correction; SynapticPlasticityEngine owns synaptic weight plasticity; BiologicalMemorySubstrateEngine/HippocampusCircuit own memory substrate; NeuromodulatorSystem owns neuromodulator chemistry.
+
+### বৈজ্ঞানিক ভিত্তি
+Speech production integrates auditory, somatosensory and motor information, with feedforward motor control and feedback correction driven by discrepancies between predicted and incoming sensory feedback (PMID 16887139; PMID 25989242). citeturn0search19turn0search7
+Procedural skill learning involves interacting cortex–basal-ganglia and cortex–cerebellum loops; reinforcement, error-based and repetition-dependent learning contribute in parallel (PMID 12015240; PMID 26330521; PMID 42512469). citeturn0search3turn0search4turn0search18
+Predictive processing links predictions, incoming evidence and prediction errors to perception and learning, while current literature also cautions against assuming one universal canonical prediction/error microcircuit (PMID 41370861; PMID 35017672; PMID 42447944). citeturn0search0turn0search6turn0search8
+
+### Implementation boundaries
+- SpeechMotorControlEngine is a reduced-order distributed speech-motor state model; it does not reconstruct individual speech muscles, laryngeal biomechanics, phoneme acoustics or detailed Broca/M1/cerebellar microcircuits.
+- ProceduralSkillLearningEngine models parallel learning-state variables and consolidation/automaticity; it does not create an external procedural-memory database or replace existing basal-ganglia/cerebellar controllers.
+- PredictiveProcessingEngine is a cross-system population/state layer, not a claim that every cortical area contains identical prediction/error neurons. It explicitly preserves domain-specific errors and a bounded global error summary.
+- No duplicate ATP ledger, neuromodulator store, synaptic graph or memory database was introduced.
+
+### Verification and regression protection
+- Phase 55 verifies stronger semantic/articulation and sensory-motor signals increase articulation and feedforward motor command, plus reset.
+- Phase 56 verifies reward/dopamine, error and repetition increase reinforcement/error learning and automaticity, plus reset.
+- Phase 57 verifies multimodal mismatch increases global prediction error and learning drive, plus reset.
+- Integrated NeuralCircuit checks exposure and reset of all three states.
+- CI keeps all historical verification suites through Phase 54 mandatory before Phase 55–57.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: treating speech as a text-to-speech symbolic subsystem. Root cause: language and motor speech are often separated architecturally. Design lesson: Phase 55 consumes neural language state and closes the loop through existing auditory/somatosensory and cerebellar/motor state.
+- Failure risk: creating a second procedural memory store. Root cause: skill learning is frequently represented as a standalone skill table. Design lesson: Phase 56 stores only dynamic learning/consolidation state and consumes authoritative motor-learning signals.
+- Failure risk: claiming a universal predictive-coding microcircuit. Root cause: predictive processing is a broad computational framework with active empirical debate. Design lesson: Phase 57 uses distributed bounded prediction/error variables and documents the implementation limit.
+- Regression protection: direct Phase 55–57 verification, integrated reset checks, and full historical CI.

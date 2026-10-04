@@ -72,3 +72,6 @@ jobs:
 
       - name: Phase 52-54 language social decision verification
         run: bunx tsx src/biophysics/tests/phase52To54Verification.ts
+
+      - name: Phase 55-57 speech skill prediction verification
+        run: bunx tsx src/biophysics/tests/phase55To57Verification.ts
