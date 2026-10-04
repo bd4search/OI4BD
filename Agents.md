@@ -1458,3 +1458,16 @@ Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্�
 - Retrieval cue engram-এর existing synaptic trace-কে পুনরায় সক্রিয় করে; এটি future reconsolidation/forgetting logic-এর ভিত্তি।
 - `EngramPersistenceEngine`-এর file snapshot এখনো legacy infrastructure হিসেবে বিদ্যমান; Phase 109–112-এর biological engram substrate তার উপর নির্ভরশীল নয়। Brain-memory authority cellular/synaptic state-এই থাকে।
 - CI verification bounded learning, distributed allocation, consolidation bounds, retrieval gain, reset এবং live `OrganicBrain` exposure পরীক্ষা করে।
+
+
+## Phase 113–126 — Unified Memory, Reconsolidation, Organic Language and Conversation
+
+- Phase 113–116: `UnifiedMemoryArchitectureEngine` episodic, semantic, working, procedural ও emotional memory-কে একই distributed engram/connectome substrate-এর উপর একত্র করে; encoding, retrieval, cross-memory coherence এবং stability প্রকাশ করে।
+- Phase 117–120: `MemoryReconsolidationForgettingEngine` retrieval-induced destabilization, reconsolidation, selective forgetting, trace protection, interference resistance ও memory updating causalভাবে যুক্ত করে।
+- Phase 121–124: `OrganicLanguageLearningEngine` এবং existing `LanguageSemanticProcessingEngine` phonology, lexicon, grammar, semantic grounding, word-concept binding ও compositional learning-কে memory/plasticity state-এর সঙ্গে যুক্ত করে।
+- Phase 125–126: `ConversationLearningEngine` turn encoding, dialogue context, speaker/social model, prediction, semantic integration, episodic dialogue memory এবং social learning state তৈরি করে।
+- `NeuralCircuit113to126` Phase 109–112-এর উপর authoritative unified memory/language/conversation layer; `OrganicBrain` এখন এই layer ব্যবহার করে।
+- Existing memory engines (episodic/working/procedural/language) পুনরায় ব্যবহার করে তাদের state-কে distributed engram-এর সঙ্গে causalভাবে সংযুক্ত করা হয়েছে; একই কাজের জন্য duplicate memory database তৈরি করা হয়নি।
+- Conversation learning এখন stateful biological dynamics; raw conversation text storage এই phase-এর brain-memory substrate নয়।
+- CI verification bounded multi-step learning, memory integration, reconsolidation/forgetting bounds, language plasticity/retention, conversation memory/prediction এবং authoritative `OrganicBrain` reset পরীক্ষা করে।
+- Phase 126 সম্পূর্ণ হলেও human-level language comprehension বা open-domain dialogue শেখা দাবি করা হচ্ছে না; পরবর্তী phase-গুলোতে real text/large-document ingestion ও richer conversational learning যুক্ত হবে।
