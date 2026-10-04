@@ -210,6 +210,7 @@ export class OrganicBrain {
     // ১. হাইপোথ্যালামাস সার্কাডিয়ান ড্রাইভ ও স্লিপ-ওয়েক রিকমেন্ডেশন
     const hypoState = this.hypothalamus.step(dt, this.isSleeping, 0.02);
     let totalSensoryIntensity = 0;
+    const preGatingSensoryIntensity = Math.min(1, Math.max(0, rawSensoryIntensity / 10));
     if (hypoState.recommendedBrainState === 'Sleep' && !this.isSleeping) {
       // সার্কাডিয়ান ও মেলাটোনিন ড্রাইভের কারণে স্বয়ংক্রিয় নিদ্রা প্রস্তুতি
       this.thalamocorticalGating = 0.05;
@@ -230,7 +231,7 @@ export class OrganicBrain {
     });
 
     // ৪. অ্যামিগডালা আবেগ ও সেলিয়েন্স প্রসেসিং
-    const amygdalaState = this.amygdala.step(totalSensoryIntensity / 10.0, unconditionedThreat, dt);
+    const amygdalaState = this.amygdala.step(preGatingSensoryIntensity, unconditionedThreat, dt);
     if (amygdalaState.isThreatDetected) {
       // ভয় বা হুমকিতে ব্রেনস্টেম অ্যাক্টিভেশন: ডোপামিন ও নর-এপিনেফ্রিন বৃদ্ধি
       this.neuromodulators.triggerAttentionPulse(1.5);
@@ -240,9 +241,9 @@ export class OrganicBrain {
     const brainstemState = this.brainstem.step({
       dtMs: dt,
       hypothalamicDrive: hypoState.orexinArousalDrive,
-      interoceptiveDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 12)),
+      interoceptiveDrive: Math.min(1, Math.max(0, preGatingSensoryIntensity * 10 / 12)),
       threatDrive: unconditionedThreat,
-      sensoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      sensoryDrive: preGatingSensoryIntensity,
       motorDrive: motorGoalTarget,
       sleepFraction: this.isSleeping ? 1 : 0,
       cardiovascularError: 0.05,
@@ -258,7 +259,7 @@ export class OrganicBrain {
       auditoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 14)),
       somatosensoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 16)),
       motorDrive: motorGoalTarget,
-      cognitiveDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      cognitiveDrive: preGatingSensoryIntensity,
       limbicDrive: amygdalaState.salienceArousal,
       corticalFeedback: previousLaminar.layer6CorticothalamicOutput,
       brainstemArousal: brainstemState.ascendingArousalDrive,
