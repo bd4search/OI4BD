@@ -2132,3 +2132,16 @@ G4 pass না হওয়া পর্যন্ত project-কে complete বল
 ## Verification files
 - src/biophysics/tests/p0DependencyChainVerification.ts
 - src/biophysics/tests/organicBrainP0EndToEndVerification.ts
+
+
+## P1 peripheral substrate batch — ২০২৬-১০-০৪
+নতুন authoritative-capable biological modules যোগ করা হয়েছে:
+- Retina.ts — photoreceptor → bipolar → ganglion → optic-nerve drive
+- Cochlea.ts — basilar membrane → hair-cell → auditory-nerve drive
+- SpinalCord.ts — sensory/interneuron/motor-neuron/reflex substrate
+- NeuromuscularJunction.ts — acetylcholine/endplate transmission
+- Muscle.ts — excitation–contraction/force/proprioceptive feedback
+- CorpusCallosum.ts — bilateral cortical relay/coherence
+
+OrganicBrain এখন এগুলো একই live step-এ চালায় এবং state/reset/getter hooks প্রকাশ করে। P1 verification standalone এবং OrganicBrain-authoritative দুই স্তরেই পরীক্ষা করে।
+এগুলো peripheral/motor foundation; পূর্ণ human sensory organs, spinal laminae, motor-unit diversity এবং bilateral cortical tract topology এখনও আরও গভীর করা প্রয়োজন।
