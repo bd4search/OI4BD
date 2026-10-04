@@ -1434,3 +1434,15 @@ Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্�
 - Reset verification বাধ্যতামূলক; বিশেষ করে microglial tracked synapse population reset-এর পর পুনরায় নিবন্ধিত থাকে।
 - CI: `phase101To104Verification.ts` authoritative integration, bounded runtime, population counts, finite-state checks এবং reset পরীক্ষা করে।
 - Phase 101–104 সম্পন্ন হলেও এটি human-scale neuron count বা full connectome নয়; পরবর্তী authoritative work হলো distributed cellular/connectome architecture।
+
+
+## Phase 105–108 — Distributed Connectome Architecture
+
+- Phase 105: `DistributedConnectomeEngine` cellular population-কে directed recurrent graph-এ যুক্ত করে; excitatory ও inhibitory node এবং দীর্ঘস্থায়ী edge-local `SynapticJunction` state ব্যবহার করা হয়।
+- Phase 106: প্রতিটি connectome edge-এর নিজস্ব neurotransmitter release, calcium, vesicle, receptor, plasticity এবং synaptic-state-memory dynamics থাকে; edge weight runtime-এর synaptic plasticity state থেকে পরিবর্তিত হয়।
+- Phase 107: recurrent excitation/inhibition এবং node activity feedback loop-এর মাধ্যমে presynaptic activity → synapse → postsynaptic drive → পরবর্তী network activity causal path তৈরি হয়েছে।
+- Phase 108: `ConnectomePopulationCouplingEngine` cellular population ↔ distributed connectome দুইমুখী coupling, homeostatic constraint এবং distributed integration মাপে।
+- `NeuralCircuit105to108` Phase 101–104-এর উপর authoritative connectome layer এবং `OrganicBrain` এখন এটিই live cortical root হিসেবে ব্যবহার করে।
+- বর্তমান graph হলো testable distributed architecture: 16 cellular nodes এবং 48 directed synaptic edges। এটি human-scale connectome দাবি করে না; পরবর্তী ধাপে topology scale, long-range tracts, structural plasticity এবং distributed engram উন্নত হবে।
+- Memory/learning state edge-local synaptic and cellular state-এ থাকে; external database brain-memory substrate হিসেবে ব্যবহৃত হয় না।
+- CI-তে type-check, পূর্ববর্তী Phase 1–104 verification এবং `phase105To108Verification.ts` একসঙ্গে চলে। Verification bounded runtime, edge/node counts, finite dynamics, plasticity change, bidirectional coupling এবং reset পরীক্ষা করে।
