@@ -1197,3 +1197,35 @@ Predictive processing links predictions, incoming evidence and prediction errors
 - Failure risk: creating a second procedural memory store. Root cause: skill learning is frequently represented as a standalone skill table. Design lesson: Phase 56 stores only dynamic learning/consolidation state and consumes authoritative motor-learning signals.
 - Failure risk: claiming a universal predictive-coding microcircuit. Root cause: predictive processing is a broad computational framework with active empirical debate. Design lesson: Phase 57 uses distributed bounded prediction/error variables and documents the implementation limit.
 - Regression protection: direct Phase 55–57 verification, integrated reset checks, and full historical CI.
+
+
+## Phase 58–60 — episodic memory dynamics, sleep/circadian regulation, memory replay/consolidation
+
+### Dependency map
+- Phase 58 consumes existing hippocampal-context signals, recurrent cortical state, sensory context, attention, goals and Phase 57 prediction error to model episodic encoding, pattern separation, context/sequence binding, retrieval competition and reinstatement.
+- Phase 59 models sleep/wake regulation as an interaction of homeostatic sleep pressure and circadian drive, with bounded Wake/NREM/REM state, slow-wave activity and spindle-like drive.
+- Phase 60 couples Phase 58 episodic state to Phase 59 sleep state and existing cortical/plasticity/neuromodulatory signals to model replay, ripple/spindle/slow-oscillation coupling, hippocampal-cortical transfer, consolidation and synaptic downscaling pressure.
+- Existing ownership remains authoritative: HippocampusCircuit and BiologicalMemorySubstrateEngine remain memory substrate owners; SynapticPlasticityEngine remains synaptic-weight owner; NeuralOscillator remains oscillatory dynamics owner; NeuromodulatorSystem remains chemical owner. Phase 58–60 introduce no external memory store.
+
+### বৈজ্ঞানিক ভিত্তি
+Sleep regulation is commonly described using interacting homeostatic and circadian processes, with slow-wave activity serving as an important marker of NREM sleep homeostasis (PMID 26762182; PMID 35502706). citeturn0search0turn0search1
+Systems memory-consolidation literature supports coordinated hippocampal replay with cortical slow oscillations, sleep spindles and hippocampal sharp-wave/ripple events, while emphasizing that replay has functions beyond a single consolidation narrative (PMID 37023710; PMID 31451802; PMID 33644760). citeturn0search2turn0search6turn0search13
+
+### Implementation boundaries
+- EpisodicMemoryDynamicsEngine is a reduced-order population/state layer; it does not create a second engram database, duplicate hippocampal circuit, or symbolic episodic-memory table.
+- SleepCircadianRegulationEngine is a bounded sleep-state controller using homeostatic and circadian variables; it does not claim a complete SCN, thalamic reticular nucleus, brainstem sleep-switch or whole-body circadian reconstruction.
+- MemoryConsolidationReplayEngine represents replay/coupling/consolidation drives and downscaling pressure; it does not directly mutate synaptic weights or duplicate BiologicalMemorySubstrateEngine.
+- No duplicate ATP ledger, neuromodulator store, synaptic graph or external storage was introduced.
+
+### Verification and regression protection
+- Phase 58 verifies stronger sensory/hippocampal/contextual drive increases episodic context binding, sequence binding and episodic strength, plus reset.
+- Phase 59 verifies accumulated wake/load increases sleep pressure and NREM drive, plus reset to Wake.
+- Phase 60 verifies NREM replay/rhythm coupling increases hippocampal-cortical transfer and consolidation gain, plus reset.
+- Integrated NeuralCircuit checks all three states and reset behavior.
+- CI extends the complete historical suite through Phase 58–60.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: creating a new episodic-memory database beside the existing hippocampal substrate. Root cause: episodic memory is often represented as an explicit collection of stored events. Design lesson: Phase 58 exposes only dynamic transformation states and consumes existing memory-context signals.
+- Failure risk: treating sleep as a single binary flag. Root cause: high-level simulations often collapse sleep into on/off state. Design lesson: Phase 59 separates homeostatic pressure, circadian drive, Wake/NREM/REM and sleep oscillatory drives.
+- Failure risk: directly editing synaptic weights from replay. Root cause: consolidation is frequently implemented as a single learning shortcut. Design lesson: Phase 60 exposes consolidation/downscaling pressure while existing plasticity and memory substrate owners remain authoritative.
+- Regression protection: direct Phase 58–60 verification, integrated reset checks, full historical CI and explicit ownership documentation.

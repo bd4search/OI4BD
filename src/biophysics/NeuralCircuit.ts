@@ -64,6 +64,9 @@ import { GoalDecisionIntegrationEngine, type GoalDecisionState } from './GoalDec
 import { SpeechMotorControlEngine, type SpeechMotorState } from './SpeechMotorControlEngine';
 import { ProceduralSkillLearningEngine, type ProceduralSkillState } from './ProceduralSkillLearningEngine';
 import { PredictiveProcessingEngine, type PredictiveProcessingState } from './PredictiveProcessingEngine';
+import { EpisodicMemoryDynamicsEngine, type EpisodicMemoryState } from './EpisodicMemoryDynamicsEngine';
+import { SleepCircadianRegulationEngine, type SleepCircadianState } from './SleepCircadianRegulationEngine';
+import { MemoryConsolidationReplayEngine, type MemoryConsolidationState } from './MemoryConsolidationReplayEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -127,6 +130,9 @@ export interface CircuitState {
   speechMotor: SpeechMotorState;
   proceduralSkill: ProceduralSkillState;
   predictiveProcessing: PredictiveProcessingState;
+  episodicMemory: EpisodicMemoryState;
+  sleepCircadian: SleepCircadianState;
+  memoryConsolidation: MemoryConsolidationState;
 }
 
 export class NeuralCircuit {
@@ -168,6 +174,9 @@ export class NeuralCircuit {
   private speechMotor = new SpeechMotorControlEngine();
   private proceduralSkill = new ProceduralSkillLearningEngine();
   private predictiveProcessing = new PredictiveProcessingEngine();
+  private episodicMemory = new EpisodicMemoryDynamicsEngine();
+  private sleepCircadian = new SleepCircadianRegulationEngine();
+  private memoryConsolidation = new MemoryConsolidationReplayEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -819,6 +828,43 @@ export class NeuralCircuit {
       globalBroadcast: globalCognitive.globalBroadcast,
     });
 
+    // Phase 58: episodic dynamics binds sensory context, hippocampal-like drive, cortical context and prediction error.
+    const episodicMemory = this.episodicMemory.step({
+      dtMs: dt,
+      sensoryContext: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive + olfactory.piriformAssociationDrive) / 4),
+      hippocampalDrive: defaultMode.medialTemporalMemoryCoupling,
+      corticalContext: microcircuitState.recurrentAmplification,
+      attention: cognitiveWorkspace.attentionSelection,
+      goalRelevance: prefrontalExecutive.goalRepresentation,
+      predictionError: predictiveProcessing.globalPredictionError,
+      memoryTrace: defaultMode.medialTemporalMemoryCoupling,
+    });
+
+    // Phase 59: sleep/circadian regulation uses homeostatic load, arousal and light-like drive.
+    const sleepCircadian = this.sleepCircadian.step({
+      dtMs: dt,
+      lightDrive: Math.min(1, cognitiveWorkspace.sensoryPriority),
+      activityLoad: Math.min(1, microcircuitState.netDrive),
+      arousal: brainStateControl.arousal,
+      attention: brainStateControl.attention,
+      metabolicStress: energyState.stressFraction,
+      sleepInitiationBias: Math.min(1, 1 - brainStateControl.arousal + hypothalamicHomeostasis.homeostaticError * 0.25),
+    });
+
+    // Phase 60: replay/consolidation couples sleep rhythms to hippocampal-cortical memory transfer.
+    const memoryConsolidation = this.memoryConsolidation.step({
+      dtMs: dt,
+      sleepState: sleepCircadian.sleepState,
+      slowWaveActivity: sleepCircadian.slowWaveActivity,
+      spindleDrive: sleepCircadian.spindleDrive,
+      hippocampalDrive: defaultMode.medialTemporalMemoryCoupling,
+      corticalContext: microcircuitState.recurrentAmplification,
+      episodicStrength: episodicMemory.episodicStrength,
+      memoryTrace: defaultMode.medialTemporalMemoryCoupling,
+      plasticityGate: brainStateControl.learningGate,
+      neuromodulatorySupport: Math.min(1, (neuromodLevels.dopamineUm + neuromodLevels.serotoninUm + neuromodLevels.norepinephrineUm) / 3),
+    });
+
     return {
       timeMs: this.timeMs,
       neuronVoltages,
@@ -867,6 +913,9 @@ export class NeuralCircuit {
       speechMotor,
       proceduralSkill,
       predictiveProcessing,
+      episodicMemory,
+      sleepCircadian,
+      memoryConsolidation,
     };
   }
 
@@ -951,6 +1000,9 @@ export class NeuralCircuit {
   public getSpeechMotor(): SpeechMotorControlEngine { return this.speechMotor; }
   public getProceduralSkill(): ProceduralSkillLearningEngine { return this.proceduralSkill; }
   public getPredictiveProcessing(): PredictiveProcessingEngine { return this.predictiveProcessing; }
+  public getEpisodicMemory(): EpisodicMemoryDynamicsEngine { return this.episodicMemory; }
+  public getSleepCircadian(): SleepCircadianRegulationEngine { return this.sleepCircadian; }
+  public getMemoryConsolidation(): MemoryConsolidationReplayEngine { return this.memoryConsolidation; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -992,6 +1044,9 @@ export class NeuralCircuit {
     this.speechMotor.reset();
     this.proceduralSkill.reset();
     this.predictiveProcessing.reset();
+    this.episodicMemory.reset();
+    this.sleepCircadian.reset();
+    this.memoryConsolidation.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();

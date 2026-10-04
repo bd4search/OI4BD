@@ -75,3 +75,6 @@ jobs:
 
       - name: Phase 55-57 speech skill prediction verification
         run: bunx tsx src/biophysics/tests/phase55To57Verification.ts
+
+      - name: Phase 58-60 memory sleep consolidation verification
+        run: bunx tsx src/biophysics/tests/phase58To60Verification.ts
