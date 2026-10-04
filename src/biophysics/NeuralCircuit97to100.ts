@@ -59,7 +59,7 @@ export class NeuralCircuit97to100 extends NeuralCircuit85to96 {
 
     const molecular=c(base.molecularSignalTransduction.molecularMemoryTrace);
     const cellular=c(base.cellularHomeostasisRefinement.membraneIntegrity);
-    const glia=c(base.gliaImmuneMyelinPlasticity.gliaHomeostasis);
+    const glia=c(base.gliaImmuneMyelinPlasticity.glialHomeostasis);
     const variability=c(base.biologicalVariabilityResilience.robustness);
     const network=c(base.largeScaleNetworkCoupling.networkIntegration);
     const cognition=c(base.globalCognitive.cognitiveIntegration);
@@ -75,11 +75,11 @@ export class NeuralCircuit97to100 extends NeuralCircuit85to96 {
       glialSupport:glia,
       variabilityRobustness:variability,
       hippocampalActivity:c(input.hippocampalActivity ?? base.episodicMemory.episodicStrength),
-      amygdalaSalience:c(input.amygdalaSalience ?? base.amygdala.salienceArousal),
+      amygdalaSalience:c(input.amygdalaSalience ?? base.amygdala.salience),
       actionSelection:c(input.actionSelection ?? base.goalDecision.actionBias),
       cerebellarCorrection:c(input.cerebellarCorrection ?? base.cerebellarMotor.motorCorrection),
       hypothalamicHomeostasis:c(input.hypothalamicHomeostasis ?? base.brainBodyHomeostasis.homeostaticStability),
-      neurovascularSupport:c(input.neurovascularSupport ?? base.neurovascularCoupling.neurovascularResponse),
+      neurovascularSupport:c(input.neurovascularSupport ?? base.neurovascular.neurovascularResponse),
       sleeping:c(input.sleeping ?? c(base.sleepCircadian.nremDrive+base.sleepCircadian.remDrive)),
     };
     const runtime=this.runtime.step(runtimeInput);
