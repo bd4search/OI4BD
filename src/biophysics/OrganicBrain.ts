@@ -17,7 +17,7 @@
  *   ১০. গ্লিয়াল নেটওয়ার্ক, সিএসএফ ও গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন: Kir4.1 K⁺ বাফারিং, ANLS ল্যাকটেট, ও নিদ্রাকালীন ক্লিয়ারেন্স।
  */
 
-import { NeuralCircuit109to112, type OrganicBrain109to112State } from './NeuralCircuit109to112';
+import { NeuralCircuit113to126, type OrganicBrain113to126State } from './NeuralCircuit113to126';
 import { HippocampusCircuit, type HippocampusState } from './HippocampusCircuit';
 import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
 import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
@@ -33,7 +33,7 @@ import { GapJunction, type GapJunctionState } from './GapJunction';
 export interface OrganicBrainState {
   timeMs: number;
   isSleeping: boolean;
-  cortexState: OrganicBrain109to112State;
+  cortexState: OrganicBrain113to126State;
   hippocampusState: HippocampusState;
   amygdalaState: AmygdalaState;
   basalGangliaState: BasalGangliaState;
@@ -52,7 +52,7 @@ export interface OrganicBrainState {
 
 export class OrganicBrain {
   // ১. কেন্দ্রীয় মস্তিষ্ক অঞ্চলসমূহ
-  private neocortex: NeuralCircuit109to112;
+  private neocortex: NeuralCircuit113to126;
   private hippocampus: HippocampusCircuit;
   private amygdala: Amygdala;
   private basalGanglia: BasalGanglia;
@@ -72,7 +72,7 @@ export class OrganicBrain {
   private thalamocorticalGating: number = 1.0;
 
   constructor() {
-    this.neocortex = new NeuralCircuit109to112();
+    this.neocortex = new NeuralCircuit113to126();
     this.hippocampus = new HippocampusCircuit();
     this.amygdala = new Amygdala();
     this.basalGanglia = new BasalGanglia();
@@ -153,7 +153,7 @@ export class OrganicBrain {
     }
 
     // ৪. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
-    const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake' });
+    const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: amygdalaState.salience, socialCue: amygdalaState.salience });
 
     // ৫. ইন্টারনিউরনগুলোর মধ্যে Cx36 ইলেকট্রিক্যাল সিন্যাপ্স (Gap Junctions)
     const vPv1 = cortexState.neuronVoltages['Inhibitory_PV1'] ?? -65.0;
@@ -278,7 +278,7 @@ export class OrganicBrain {
     this.neocortex.getNeuromodulatorSystem().triggerAttentionPulse(amount);
   }
 
-  public getNeocortex(): NeuralCircuit109to112 {
+  public getNeocortex(): NeuralCircuit113to126 {
     return this.neocortex;
   }
 
