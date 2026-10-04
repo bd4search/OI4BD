@@ -1421,3 +1421,16 @@ Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্�
 - কোনো নতুন layer যোগ করার আগে authoritative state interface সরাসরি inspect করতে হবে।
 - প্রতিটি নতুন layer-এর direct, integrated, perturbation/recovery যেখানে প্রাসঙ্গিক, এবং reset verification থাকতে হবে।
 - Biological memory remains represented by live cellular/synaptic/molecular state; authentication/session/security infrastructure is not itself treated as brain memory.
+
+
+## Phase 101–104 — Cellular Population Architecture
+
+- Phase 101: `NeuronPopulationEngine` এখন একাধিক পৃথক `CellMembrane` কোষ-অবজেক্টের জীবন্ত population চালায়; প্রতিটি কোষে membrane potential, ion-channel dynamics এবং mitochondrial ATP state আলাদা থাকে।
+- Phase 102: `AstrocytePopulationEngine` একাধিক পৃথক astrocyte-এর Kir4.1 potassium buffering, glutamate uptake, glutamine turnover এবং metabolic support একত্র করে।
+- Phase 103: `GlialMyelinPopulationEngine` oligodendrocyte-ভিত্তিক myelination, conduction velocity, axonal ATP support ও potassium support চালায়; `MicrogliaPopulationEngine` synaptic surveillance, debris clearance ও complement/pruning state বজায় রাখে।
+- Phase 104: `CellularPopulationIntegrationEngine` neuron–astrocyte–oligodendrocyte–microglia populations-এর causal feedback-কে Phase 97–100 authoritative runtime-এর সঙ্গে যুক্ত করে এবং population coherence/health প্রকাশ করে।
+- `NeuralCircuit101to104` Phase 97–100-এর পরবর্তী authoritative circuit layer; `OrganicBrain` এখন এই layer-ই live cortex হিসেবে ব্যবহার করে।
+- Population memory কোনো external database-এ রাখা হয় না; cellular state, membrane/ATP state, glial state এবং ভবিষ্যৎ synaptic/connectome state-এই ধারাবাহিকতা বহন করবে।
+- Reset verification বাধ্যতামূলক; বিশেষ করে microglial tracked synapse population reset-এর পর পুনরায় নিবন্ধিত থাকে।
+- CI: `phase101To104Verification.ts` authoritative integration, bounded runtime, population counts, finite-state checks এবং reset পরীক্ষা করে।
+- Phase 101–104 সম্পন্ন হলেও এটি human-scale neuron count বা full connectome নয়; পরবর্তী authoritative work হলো distributed cellular/connectome architecture।
