@@ -153,7 +153,7 @@ export class OrganicBrain {
     }
 
     // ৪. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
-    const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: amygdalaState.salience, socialCue: amygdalaState.salience });
+    const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: amygdalaState.salienceArousal, socialCue: amygdalaState.salienceArousal });
 
     // ৫. ইন্টারনিউরনগুলোর মধ্যে Cx36 ইলেকট্রিক্যাল সিন্যাপ্স (Gap Junctions)
     const vPv1 = cortexState.neuronVoltages['Inhibitory_PV1'] ?? -65.0;
