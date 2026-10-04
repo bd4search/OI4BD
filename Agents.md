@@ -2165,3 +2165,13 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - `OrganicBrain`-এ brainstem population drive authoritative thalamocortical arousal path-এ যুক্ত হয়েছে এবং reset/getter/state hooks যুক্ত হয়েছে।
 - dedicated CI verification যুক্ত হয়েছে।
 - এটি population-level substrate; পূর্ণ human brainstem neuron census/tract anatomy এখনো পরবর্তী refinement।
+
+
+## P4 population distributed connectome batch — ২০২৬-১০-০৪
+- `PopulationDistributedConnectome.ts` যোগ করা হয়েছে।
+- V1/A1/S1/M1/PFC/Parietal/Temporal/Insula/Cingulate সহ Thalamus, Hippocampus, Amygdala, BasalGanglia, Cerebellum, Brainstem, Hypothalamus ও SpinalCord population nodes যুক্ত।
+- directed population projections-এ weight, delay, excitation/inhibition এবং activity-dependent plasticity trace যুক্ত হয়েছে।
+- `OrganicBrain` এখন cortical column, thalamus, hippocampus, limbic, motor, brainstem, hypothalamic এবং spinal states থেকে population connectome drive তৈরি করে।
+- sensorimotor closure ও population integration authoritative `OrganicBrainState`-এ প্রকাশিত।
+- dedicated CI verification যুক্ত হয়েছে।
+- বর্তমান topology population-scale substrate; পূর্ণ anatomical tract census ও human-scale neuron count এখনো G1/G2 refinement-এর অংশ।
