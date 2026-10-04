@@ -698,7 +698,7 @@ export class NeuralCircuit {
       dtMs: dt,
       auditoryDrive: auditorySensory.auditoryCortexDrive,
       visualOrthographicDrive: visualSensory.v1FeatureDrive,
-      lexicalCue: globalCognitive.broadcastAvailability,
+      lexicalCue: cognitiveWorkspace.broadcastAvailability,
       memoryContext: defaultMode.medialTemporalMemoryCoupling,
       workspaceBroadcast: globalCognitive.globalBroadcast,
       attention: cognitiveWorkspace.attentionSelection,
