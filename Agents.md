@@ -1604,3 +1604,32 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - এই phase সামাজিক learning dynamics সম্পূর্ণ করে; এটি এখনো সম্পূর্ণ multi-person world simulation, autonomous social environment বা open-world social agency নয়।
 - পরবর্তী roadmap: Phase 137–140 complete text learning; তারপর Phase 141–144 whole-document learning 2.0।
+
+
+## Phase 141–148 — Whole-PDF Learning 2.0 এবং Website/World Learning
+
+### Phase 141–144 — Whole-PDF Learning 2.0
+- `WholeDocumentLearningEngine.ts`: সম্পূর্ণ document coverage, hierarchical section/chapter learning, cross-section binding, semantic coherence এবং document-level stability।
+- `PdfWholeBookIntegrationEngine.ts`: page/section/chapter coverage, cross-page continuity, table/figure integration এবং whole-book recall।
+- `DocumentKnowledgeConsolidationEngine.ts`: episodic-to-semantic transfer, schema formation, interference resistance, reconsolidation এবং long-term document knowledge।
+- `WholePdfLearningIntegrationEngine.ts`: ingestion → coverage → hierarchy → recall → consolidation-এর unified whole-PDF state।
+- লক্ষ্য: পুরনো sampling-only document pathway-এর পরিবর্তে full-document progression এবং hierarchical biological consolidation।
+
+### Phase 145–148 — Website/World Learning
+- `WebSourceLearningEngine.ts`: source content coverage, parsing, reliability, novelty extraction, semantic grounding এবং web knowledge encoding।
+- `WebKnowledgeFusionEngine.ts`: বহু উৎসের agreement/conflict, confidence calibration, cross-source binding এবং semantic transfer।
+- `WorldLearningIntegrationEngine.ts`: source diversity, generalization, uncertainty calibration, world-model update এবং curiosity-driven acquisition।
+- web input brain-এর semantic/memory substrate-এ প্রবেশ করে; external web data নিজে brain memory database হিসেবে ব্যবহৃত হয় না।
+
+### Authoritative Integration
+- `NeuralCircuit141to148` Phase 133–136-এর উপর Phase 141–148 authoritative layer।
+- `OrganicBrain` এখন Phase 141–148 circuit ব্যবহার করে।
+- document/PDF → consolidation এবং web → source fusion → world-model update একই unified biological memory/cognitive chain-এর সঙ্গে যুক্ত।
+
+### Verification
+- `src/biophysics/tests/phase141To148Verification.ts` long-run bounded learning, whole-document coverage, whole-PDF recall, long-term knowledge, web fusion, world-model update এবং reset পরীক্ষা করে।
+- CI-তে Phase 141–148 verification gate যুক্ত হয়েছে।
+
+### Important Boundary
+- Phase 141–148 whole-document/web learning architecture সম্পূর্ণ করে, কিন্তু কোনো external source-কে অন্ধভাবে সত্য ধরে না; source confidence এবং conflict calibration বজায় থাকে।
+- `DocumentLearningEngine`-এর legacy 35-chunk sampling path এখনো বিদ্যমান; এই phase-এর authoritative runtime layer hierarchical whole-document state তৈরি করে। ভবিষ্যৎ refinement-এ legacy ingestion path-ও সরাসরি এই full-coverage engine-এ স্থানান্তর করতে হবে।
