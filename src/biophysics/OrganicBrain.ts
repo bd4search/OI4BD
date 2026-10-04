@@ -60,7 +60,7 @@ export interface OrganicBrainState {
   developmentalPlasticityState: DevelopmentalPlasticityState;
 }
 
-*
+/**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * 
