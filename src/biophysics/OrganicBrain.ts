@@ -398,7 +398,7 @@ export class OrganicBrain {
     const spinalCordState = this.spinalCord.step(
       dt,
       somatosensoryAfferent,
-      Math.max(bgState.thalamicDisinhibition, cerebellumState.deepNuclearOutput),
+      Math.max(bgState.thalamicDisinhibition, cerebellumState.deepCerebellarOutput),
       unconditionedThreat,
     );
     const neuromuscularJunctionState = this.neuromuscularJunction.step(
