@@ -62,7 +62,7 @@ export class NeuralCircuit97to100 extends NeuralCircuit85to96 {
     const glia=c(base.gliaImmuneMyelinPlasticity.gliaHomeostasis);
     const variability=c(base.biologicalVariabilityResilience.robustness);
     const network=c(base.largeScaleNetworkCoupling.networkIntegration);
-    const cognition=c(base.globalCognitive.globalIntegration);
+    const cognition=c(base.globalCognitive.cognitiveIntegration);
     const learning=c(base.predictiveProcessing.learningDrive);
     const memory=c(base.forgettingReconsolidation.memoryStability);
     const reserve=c(base.wholeSystemHomeostasis.homeostaticReserve);
@@ -74,10 +74,10 @@ export class NeuralCircuit97to100 extends NeuralCircuit85to96 {
       cellularHomeostasis:cellular,
       glialSupport:glia,
       variabilityRobustness:variability,
-      hippocampalActivity:c(input.hippocampalActivity ?? base.episodicMemory.episodicRecallStrength),
+      hippocampalActivity:c(input.hippocampalActivity ?? base.episodicMemory.episodicStrength),
       amygdalaSalience:c(input.amygdalaSalience ?? base.amygdala.salienceArousal),
-      actionSelection:c(input.actionSelection ?? base.goalDecision.actionSelection),
-      cerebellarCorrection:c(input.cerebellarCorrection ?? base.cerebellarMotor.predictionErrorCorrection),
+      actionSelection:c(input.actionSelection ?? base.goalDecision.actionBias),
+      cerebellarCorrection:c(input.cerebellarCorrection ?? base.cerebellarMotor.motorCorrection),
       hypothalamicHomeostasis:c(input.hypothalamicHomeostasis ?? base.brainBodyHomeostasis.homeostaticStability),
       neurovascularSupport:c(input.neurovascularSupport ?? base.neurovascularCoupling.neurovascularResponse),
       sleeping:c(input.sleeping ?? c(base.sleepCircadian.nremDrive+base.sleepCircadian.remDrive)),
