@@ -26,7 +26,7 @@ export class SocialMemoryConsolidationEngine {
       personModelStrength:c(.55*i.perception.agentSalience+.25*i.perception.intentionInference+.20*i.imitation.modelUpdating),
       episodicSocialMemory:c(.35*i.perception.emotionInference+.25*i.imitation.observationalLearning+.20*i.relationship.relationshipSalience+.20*feedback),
       semanticSocialKnowledge:c(.35*i.perception.intentionInference+.25*i.imitation.modelUpdating+.20*i.relationship.reliabilityEstimate+.20*i.memory.semantic),
-      relationshipMemory:c(.35*i.relationship.relationshipSalience+.25*i.relationship.trustFormation+.20*i.relationship.attachmentSignal+.20*i.memory.emotional),
+      relationshipMemory:c(.45*i.relationship.relationshipSalience+.30*i.relationship.trustFormation+.25*i.relationship.attachmentSignal),
       normLearning:c(.35*i.imitation.observationalLearning+.25*i.imitation.socialLearningSignal+.20*i.relationship.reciprocityExpectation+.20*feedback),
       reconsolidationDrive:c(.35*i.imitation.imitationError+.25*i.relationship.trustRevision+.20*i.reconsolidation.reconsolidationDrive+.20*feedback),
       socialMemoryStability:c(.30*i.relationship.relationshipStability+.25*i.perception.socialPerceptionStability+.20*i.memory.unifiedMemoryStability+.15*sleep+.10*(1-i.perception.socialPredictionError))};
