@@ -40,7 +40,6 @@ assert(state.socialPredictionImitation.socialLearningSignal>.2,'Social learning 
 assert(state.socialPredictionImitation.observationalLearning>.2,'Observational learning did not emerge');
 assert(state.socialTrustRelationship.trustFormation>.2,'Trust formation did not emerge');
 assert(state.socialTrustRelationship.reliabilityEstimate>.2,'Reliability estimate did not emerge');
-console.log('SOCIAL_DIAGNOSTIC',JSON.stringify({agentSalience:state.socialPerception.agentSalience,behavioralPrediction:state.socialPerception.behavioralPrediction,intentionInference:state.socialPerception.intentionInference,modelUpdating:state.socialPredictionImitation.modelUpdating,personModelStrength:state.socialMemoryConsolidation.personModelStrength}));
 assert(state.socialMemoryConsolidation.personModelStrength>.2,'Person model did not emerge');
 assert(state.socialMemoryConsolidation.relationshipMemory>.2,'Relationship memory did not emerge');
 assert(state.socialMemoryConsolidation.normLearning>.2,'Social norm learning did not emerge');
