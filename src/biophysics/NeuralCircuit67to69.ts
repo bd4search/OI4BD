@@ -48,7 +48,7 @@ export class NeuralCircuit67to69 extends NeuralCircuit64to66 {
       synapticDemand:energy.synapticDemand,
       calciumDemand:energy.calciumDemand,
       astrocyteSupport:glial.astrocyteSupport,
-      mitochondrialCapacity:base.mitochondrialQualityControl.qualityScore,
+      mitochondrialCapacity:base.mitochondrialQualityControl.functionalCapacity,
       metabolicReserve:failure.metabolicReserve,
       ...input.oxygenGlucose
     });
@@ -61,7 +61,7 @@ export class NeuralCircuit67to69 extends NeuralCircuit64to66 {
       vascularStress:vascular.vascularStress,
       oxygenAvailability:oxygen.oxygenPool,
       glucoseAvailability:oxygen.glucosePool,
-      mitochondrialCapacity:base.mitochondrialQualityControl.qualityScore,
+      mitochondrialCapacity:base.mitochondrialQualityControl.functionalCapacity,
       inflammatoryLeak:base.bloodBrainBarrier.inflammatoryLeak,
       neuronalActivity:energy.neuronalActivity,
       ...input.metabolicStress
