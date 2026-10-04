@@ -41,37 +41,6 @@ import { NeuromuscularJunction, type NeuromuscularJunctionState } from './Neurom
 import { Muscle, type MuscleState } from './Muscle';
 import { CorpusCallosum, type CorpusCallosumState } from './CorpusCallosum';
 
-export interface OrganicBrainState {
-  timeMs: number;
-  isSleeping: boolean;
-  cortexState: OrganicBrain185to188State;
-  hippocampusState: HippocampusState;
-  amygdalaState: AmygdalaState;
-  basalGangliaState: BasalGangliaState;
-  cerebellumState: CerebellumState;
-  hypothalamusState: HypothalamusState;
-  neurovascularState: NeurovascularState;
-  gapJunctionState: GapJunctionState;
-  neuromodulators: NeuromodulatorLevels;
-  csf: CSFState;
-  glymphatic: GlymphaticState;
-  oscillator: OscillatorState;
-  thalamocorticalGating: number; // ০ হতে ১ (Sensory Filter)
-  corticoHippocampalFeedback: number[]; // সাবিকুলাম থেকে কর্টেক্সে ফিরে আসা সিগন্যাল
-  wholeBrainAtpPercentage: number;
-  thalamusState: ThalamusState;
-  corticalLaminarState: CorticalLaminarState;
-  brainstemState: BrainstemState;
-  distributedConnectomeState: DistributedConnectomeArchitectureState;
-  developmentalPlasticityState: DevelopmentalPlasticityState;
-  retinaState: RetinaState;
-  cochleaState: CochleaState;
-  spinalCordState: SpinalCordState;
-  neuromuscularJunctionState: NeuromuscularJunctionState;
-  muscleState: MuscleState;
-  corpusCallosumState: CorpusCallosumState;
-}
-
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
