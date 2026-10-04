@@ -61,6 +61,9 @@ import { GlobalCognitiveIntegrationEngine, type GlobalCognitiveState } from './G
 import { LanguageSemanticProcessingEngine, type LanguageSemanticState } from './LanguageSemanticProcessingEngine';
 import { SocialMentalizingEngine, type SocialMentalizingState } from './SocialMentalizingEngine';
 import { GoalDecisionIntegrationEngine, type GoalDecisionState } from './GoalDecisionIntegrationEngine';
+import { SpeechMotorControlEngine, type SpeechMotorState } from './SpeechMotorControlEngine';
+import { ProceduralSkillLearningEngine, type ProceduralSkillState } from './ProceduralSkillLearningEngine';
+import { PredictiveProcessingEngine, type PredictiveProcessingState } from './PredictiveProcessingEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -121,6 +124,9 @@ export interface CircuitState {
   languageSemantic: LanguageSemanticState;
   socialMentalizing: SocialMentalizingState;
   goalDecision: GoalDecisionState;
+  speechMotor: SpeechMotorState;
+  proceduralSkill: ProceduralSkillState;
+  predictiveProcessing: PredictiveProcessingState;
 }
 
 export class NeuralCircuit {
@@ -159,6 +165,9 @@ export class NeuralCircuit {
   private languageSemantic = new LanguageSemanticProcessingEngine();
   private socialMentalizing = new SocialMentalizingEngine();
   private goalDecision = new GoalDecisionIntegrationEngine();
+  private speechMotor = new SpeechMotorControlEngine();
+  private proceduralSkill = new ProceduralSkillLearningEngine();
+  private predictiveProcessing = new PredictiveProcessingEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -202,6 +211,9 @@ export class NeuralCircuit {
     this.languageSemantic = new LanguageSemanticProcessingEngine();
     this.socialMentalizing = new SocialMentalizingEngine();
     this.goalDecision = new GoalDecisionIntegrationEngine();
+    this.speechMotor = new SpeechMotorControlEngine();
+    this.proceduralSkill = new ProceduralSkillLearningEngine();
+    this.predictiveProcessing = new PredictiveProcessingEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -766,6 +778,47 @@ export class NeuralCircuit {
       socialContext: socialMentalizing.socialDecisionContext,
     });
 
+    // Phase 55: speech motor control closes language planning with auditory/somatosensory feedback and cerebellar correction.
+    const speechMotor = this.speechMotor.step({
+      dtMs: dt,
+      semanticActivation: languageSemantic.semanticActivation,
+      articulationPlanning: languageSemantic.articulationPlanning,
+      auditoryDrive: auditorySensory.auditoryCortexDrive,
+      somatosensoryDrive: somatosensory.corticalS1Drive,
+      motorReadiness: motorSystem.motorCommand,
+      cerebellarCorrection: cerebellarMotor.motorCorrection,
+      attention: cognitiveWorkspace.attentionSelection,
+      predictionGain: Math.min(1, globalCognitive.globalBroadcast + globalCognitive.consciousAccess * 0.5),
+    });
+
+    // Phase 56: procedural skill acquisition combines repetition, dopamine/reward learning and motor-error learning.
+    const proceduralSkill = this.proceduralSkill.step({
+      dtMs: dt,
+      repetition: Math.min(1, motorSystem.motorCommand * 0.6 + speechMotor.articulationDrive * 0.4),
+      rewardPredictionError: goalDecision.rewardValue - goalDecision.threatCost,
+      dopamineUm: neuromodLevels.dopamineUm,
+      cerebellarPredictionError: cerebellarMotor.predictionError,
+      motorExecutionConfidence: motorSystem.executionConfidence,
+      basalGangliaSelection: basalGanglia.actionSelection,
+      corticalDrive: microcircuitState.excitatoryDrive,
+      hippocampalContext: defaultMode.medialTemporalMemoryCoupling,
+      attention: cognitiveWorkspace.attentionSelection,
+    });
+
+    // Phase 57: distributed predictive state links sensory, interoceptive, social, language and motor errors.
+    const predictiveProcessing = this.predictiveProcessing.step({
+      dtMs: dt,
+      sensoryEvidence: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive + olfactory.piriformAssociationDrive) / 4),
+      interoceptiveState: interoceptiveSalience.salienceDrive,
+      socialContext: socialMentalizing.socialDecisionContext,
+      languageState: languageSemantic.contextualMeaning,
+      motorCommand: motorSystem.motorCommand,
+      recurrentCortex: microcircuitState.netDrive,
+      attention: cognitiveWorkspace.attentionSelection,
+      amygdalaSalience: amygdala.salience,
+      globalBroadcast: globalCognitive.globalBroadcast,
+    });
+
     return {
       timeMs: this.timeMs,
       neuronVoltages,
@@ -811,6 +864,9 @@ export class NeuralCircuit {
       languageSemantic,
       socialMentalizing,
       goalDecision,
+      speechMotor,
+      proceduralSkill,
+      predictiveProcessing,
     };
   }
 
@@ -892,6 +948,9 @@ export class NeuralCircuit {
   public getLanguageSemantic(): LanguageSemanticProcessingEngine { return this.languageSemantic; }
   public getSocialMentalizing(): SocialMentalizingEngine { return this.socialMentalizing; }
   public getGoalDecision(): GoalDecisionIntegrationEngine { return this.goalDecision; }
+  public getSpeechMotor(): SpeechMotorControlEngine { return this.speechMotor; }
+  public getProceduralSkill(): ProceduralSkillLearningEngine { return this.proceduralSkill; }
+  public getPredictiveProcessing(): PredictiveProcessingEngine { return this.predictiveProcessing; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -930,6 +989,9 @@ export class NeuralCircuit {
     this.languageSemantic.reset();
     this.socialMentalizing.reset();
     this.goalDecision.reset();
+    this.speechMotor.reset();
+    this.proceduralSkill.reset();
+    this.predictiveProcessing.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
