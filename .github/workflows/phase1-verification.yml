@@ -78,3 +78,6 @@ jobs:
 
       - name: Phase 58-60 memory sleep consolidation verification
         run: bunx tsx src/biophysics/tests/phase58To60Verification.ts
+
+      - name: Phase 61-63 gustatory vestibular nociceptive verification
+        run: bunx tsx src/biophysics/tests/phase61To63Verification.ts
