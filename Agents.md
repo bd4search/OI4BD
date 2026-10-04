@@ -1858,6 +1858,37 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 - Phase 177–180 advanced executive-control computational substrate সম্পন্ন করে; এটি মানব prefrontal cognition বা executive consciousness-এর পূর্ণ সমতুল্য দাবি করে না।
 - পরবর্তী roadmap: Phase 181–184 — metacognitive monitoring ও self-evaluation।
 
+## Phase 185–188 — Self-Model Refinement
+
+### Phase 185 — Internal Self-State Model
+- `InternalSelfStateEngine.ts` metacognitive self-assessment, body stability/homeostasis, affective drive, action confidence, memory stability এবং prediction error থেকে internal self-state representation তৈরি করে।
+- body-state awareness, internal-state coherence, self-continuity এবং internal-state confidence একই continuous state-এ রাখা হয়।
+
+### Phase 186 — Capability / Limitation / Agency Model
+- `SelfCapabilityAgencyEngine.ts` executive control, planning control, motor prediction, action outcome, policy stability এবং body stability থেকে capability estimate, limitation estimate, agency estimate, control efficacy এবং action ownership তৈরি করে।
+- capability ও limitation আলাদা state হিসেবে রাখা হয়েছে যাতে self-model কেবল confidence score-এ collapse না হয়।
+
+### Phase 187 — Self-Prediction + Self/World Distinction
+- `SelfPredictionDistinctionEngine.ts` self representation, agency/action ownership, world stability, world prediction error, body response এবং action impact থেকে self prediction, self/world distinction, self attribution, world attribution, agency prediction এবং distinction stability তৈরি করে।
+- prediction mismatch self-model error signal হিসেবে থাকে।
+
+### Phase 188 — Self-Model Stability + Integration
+- `SelfModelIntegrationEngine.ts` internal self-state, capability/agency এবং self/world distinction-কে একত্র করে self-model integration, self-model stability, self/world boundary, agency integration, capability-limitation balance, self-prediction consistency এবং self-model loop integrity তৈরি করে।
+
+### Authoritative Integration
+- `NeuralCircuit185to188` সরাসরি `NeuralCircuit181to184` inherit করে।
+- `OrganicBrain` এখন `NeuralCircuit185to188`-কে authoritative cortical circuit হিসেবে ব্যবহার করে।
+- ফলে self-model state metacognition → executive control → body/world → action/prediction chain-এর উপর causalভাবে যুক্ত হয়েছে।
+
+### Verification
+- `src/biophysics/tests/phase185To188Verification.ts` দীর্ঘ runtime boundedness, self-state emergence, capability/limitation/agency, self/world distinction, integration এবং circuit/OrganicBrain reset পরীক্ষা করে।
+- CI workflow-তে Phase 185–188 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই batch self-model refinement-এর computational substrate তৈরি করে; এটি মানব selfhood, subjective experience বা consciousness-এর পূর্ণ সমতুল্য দাবি করে না।
+- পরবর্তী roadmap: Phase 189–192 — autobiographical self।
+
+
 ## Phase 181–184 — Metacognitive Monitoring / Uncertainty / Self-Evaluation
 
 ### Phase 181 — Metacognitive Monitoring
