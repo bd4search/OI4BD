@@ -49,8 +49,8 @@ export class DevelopmentalPlasticityEngine {
     const age = Math.max(0, input.biologicalAgeDays);
     const activity = c(input.activityLevel);
     const trophic = c(input.trophicSupport);
-    const injury = c(input.injurySignal);
-    const sensory = c(input.sensoryExperience);
+    const injury = c(input.injurySignal ?? 0);
+    const sensory = c(input.sensoryExperience ?? 0);
     const sleep = c(input.sleepQuality ?? 0.7);
 
     let stage: DevelopmentalStage;
