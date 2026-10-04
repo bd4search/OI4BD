@@ -27,7 +27,7 @@ export class NeuralCircuit185to188 extends NeuralCircuit181to184{
 
   const internal=this.internalSelfStateEngine.step({
    dtMs:dt,metacognitiveSelfAssessment:meta,metacognitiveStability:metaStability,
-   bodyStability,bodyHomeostasis,affectiveSelfSignal:affective,
+   bodyStability,bodyHomeostasis,affectiveDrive:affective,
    actionConfidence,memoryStability,predictionError
   });
 
