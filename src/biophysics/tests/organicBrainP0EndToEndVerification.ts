@@ -69,7 +69,7 @@ const preResetTime = last.timeMs;
 if (preResetTime <= 0) throw new Error('OrganicBrain did not advance');
 
 brain.reset();
-const reset = brain.step(1, new Map(), 0, 0.5);
+const reset = brain.step(1, new Map(), 0, 0);
 
 if (reset.timeMs !== 1) throw new Error('OrganicBrain reset time failed');
 if (reset.thalamusState.thalamocorticalGate !== 0) throw new Error('Thalamus reset failed');
