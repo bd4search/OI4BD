@@ -93,3 +93,6 @@ jobs:
 
       - name: Phase 73-75 reinforcement continual learning reconsolidation verification
         run: bunx tsx src/biophysics/tests/phase73To75Verification.ts
+
+      - name: Phase 76-78 working memory flexibility metacognition verification
+        run: bunx tsx src/biophysics/tests/phase76To78Verification.ts
