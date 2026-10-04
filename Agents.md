@@ -2183,3 +2183,13 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - উভয় engine `OrganicBrain`-এ authoritative live state হিসেবে integrated এবং reset/getter/state hooks যুক্ত।
 - dedicated P5/P6 verification ও CI gate যুক্ত হয়েছে।
 - এগুলো molecular/population-level executable substrate; মানব মস্তিষ্কের পূর্ণ single-cell omics/প্রোটিওমিক census এখনও refinement scope।
+
+
+## G1–G4 completion validation gates — ২০২৬-১০-০৫
+- `src/biophysics/tests/g1g4CompletionValidation.ts` যোগ করা হয়েছে।
+- **G1 Cellular/Molecular:** ATP, gap-junction synchrony, neuromodulators, transcription → mRNA → translation → protein, GPCR/second-messenger/Ca²⁺/channel-expression এবং molecular closure যাচাই করে।
+- **G2 Anatomical/Network:** cortical functional areas, thalamus, brainstem populations, peripheral sensory/motor paths এবং 17-node/40+ projection population connectome যাচাই করে।
+- **G3 Development/Plasticity:** structural learning, network reconfiguration, epigenetic/gene plasticity এবং activity-dependent projection/structural পরিবর্তন যাচাই করে।
+- **G4 End-to-End:** একাধিক sensory regime-এর মধ্য দিয়ে closed-loop global integration, sensorimotor closure, structural/molecular/brainstem closure এবং reset integrity যাচাই করে।
+- CI workflow-এ G1–G4 completion gate যুক্ত হয়েছে।
+- G4 GREEN হলে architecture-complete gate পাস হিসেবে গণ্য হবে; তবে এটি reduced biological implementation-এর architecture-complete দাবি, পূর্ণ human neuron/omics census-এর দাবি নয়।
