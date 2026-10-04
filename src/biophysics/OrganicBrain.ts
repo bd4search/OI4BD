@@ -84,6 +84,12 @@ export interface OrganicBrainState {
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
+  retinaState: RetinaState;
+  cochleaState: CochleaState;
+  spinalCordState: SpinalCordState;
+  neuromuscularJunctionState: NeuromuscularJunctionState;
+  muscleState: MuscleState;
+  corpusCallosumState: CorpusCallosumState;
 }
 
 
