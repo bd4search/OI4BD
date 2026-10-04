@@ -18,7 +18,7 @@ state=circuit.step(0.1,new Map(),{memoryLearningDrive:0.2,sleepState:'Wake'});
 assert(state.distributedEngram.timeMs<1,'Engram reset failed');
 assert(state.engramNetworkIntegration.timeMs<1,'Engram integration reset failed');
 const brain=new OrganicBrain();
-const live=brain.step(0.1,new Map(),{memoryLearningDrive:0.6,sleepState:'Wake'});
+const live=brain.step(0.1,new Map());
 assert('distributedEngram' in live.cortexState,'OrganicBrain does not expose Phase 109-112 engram');
 brain.reset();
 const reset=brain.step(0.1,new Map());
