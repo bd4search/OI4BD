@@ -2087,3 +2087,48 @@ Phase 185–188 সম্পূর্ণ এবং Green। কিন্তু W
 
 ## Evidence basis
 থ্যালামাস–কোর্টেক্স bidirectional loops, first-order/higher-order relay এবং TRN-এর ভূমিকা; brainstem ascending arousal; এবং cortical layer development/thalamic influence—এসবের ভিত্তি repository audit-এর সঙ্গে সামঞ্জস্য রেখে যাচাই করা হয়েছে।
+
+
+# Whole Project Audit v2 — ২০২৬-১০-০৪
+
+## বর্তমান সিদ্ধান্ত
+- Repository breadth: বিস্তৃত; authoritative backbone বিদ্যমান।
+- Whole-human-brain fidelity: এখনো অসম্পূর্ণ।
+- P0 modules: Thalamus, CorticalLaminarArchitecture, Brainstem, DistributedConnectomeArchitecture, DevelopmentalPlasticityEngine — সবই OrganicBrain-এ wired।
+- P0 standalone verification: GREEN।
+- সর্বশেষ যাচাইকৃত CI run #453: SUCCESS।
+- P0 end-to-end master-runtime verification এখন যুক্ত হয়েছে এবং নতুন push-এ CI-তে চলবে।
+
+## Audit findings
+1. F2 causal ordering: sensory drive-এর pre-gating magnitude এখন Amygdala/Brainstem/Thalamus-এ পৌঁছায়; gated magnitude পরে cortical loop-এ যায়।
+2. P0 verification gap: standalone P0 test-এর পাশাপাশি organicBrainP0EndToEndVerification.ts এখন OrganicBrain.step()-এর বাস্তব chain পরীক্ষা করে।
+3. Cortical resolution: বর্তমান six-layer engine এখনো reduced population/laminar proxy; full columns, areas, hemispheres এবং callosal topology বাকি।
+4. Development: current developmental engine maturation/plasticity state তৈরি করে; actual neuron/synapse/axon/spine/myelin topology remodeling আরও দরকার।
+5. Connectome: current authoritative graph regional; population/anatomical tract resolution আরও দরকার।
+6. Brainstem: nucleus-inspired state আছে; cell-population/projection/autonomic circuit depth আরও দরকার।
+7. Peripheral systems: retina, cochlea, spinal cord, NMJ/muscle এবং corpus-callosal anatomical substrate এখনো completion gap।
+8. Molecular depth: GPCR/Ca²⁺/kinase machinery partial; gene transcription, translation, epigenetic regulation এবং complete protein lifecycle এখনও gap।
+9. Phase governance: 137–140 এবং 161–164-এর phase-chain entries অনুপস্থিত; intentional skip হলে roadmap-এ explicit justification রাখতে হবে।
+10. CI hygiene: duplicate Phase 129–132 verification entry সরানো হয়েছে।
+
+## Completion gates
+G1: cellular + molecular causal substrate
+G2: anatomical + network substrate
+G3: development + structural plasticity + endogenous memory
+G4: end-to-end capability benchmarks
+
+G4 pass না হওয়া পর্যন্ত project-কে complete বলা যাবে না।
+
+## Immediate implementation order
+1. P0 master-runtime verification GREEN করা।
+2. Cortical population/column resolution বাড়ানো।
+3. Brainstem population coupling গভীর করা।
+4. Regional connectome → population connectome করা।
+5. Developmental state → actual structural remodeling causal করা।
+6. Peripheral sensory/motor anatomical chains যোগ করা।
+7. Molecular/genetic causal substrate গভীর করা।
+8. G1–G4 benchmark gates চালানো।
+
+## Verification files
+- src/biophysics/tests/p0DependencyChainVerification.ts
+- src/biophysics/tests/organicBrainP0EndToEndVerification.ts
