@@ -1311,3 +1311,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - Existing `PrefrontalExecutiveControlEngine`, `CognitiveWorkspaceEngine`, `GlobalCognitiveIntegrationEngine`, `BrainStateControlEngine` and `PredictiveProcessingEngine` remain authoritative; no duplicate working-memory graph or external state store was introduced.
 - Dedicated verification: `src/biophysics/tests/phase76To78Verification.ts`; CI executes it after Phase 73–75 verification.
 - Interface audit rule: working-memory inputs are sourced from authoritative PFC/workspace/global cognitive states; flexibility uses PFC set-shifting and goal states; metacognition uses goal confidence, prediction error, global integration and memory access.
+
+
+### Phase 79–81 — Large-Scale Network Coupling + Cross-Frequency Coordination + Global Brain-State Transitions
+- Phase 79: `LargeScaleNetworkCouplingEngine` couples existing default-mode, salience, executive/frontoparietal, workspace, thalamocortical, memory and motor states into bounded network integration, segregation, communication and competitive balance.
+- Phase 80: `CrossFrequencyCoordinationEngine` couples the authoritative `NeuralOscillator` theta/gamma phase-amplitude structure with sleep slow-wave activity, working-memory stability, replay and attention to produce theta-gamma PAC, delta-theta coupling, gamma-theta nesting, replay coordination and cross-frequency coherence.
+- Phase 81: `GlobalBrainStateTransitionEngine` integrates arousal, attention, exploration, sleep, network integration/segregation, cross-frequency coherence, homeostatic stability, metabolic stress, communication and prediction error into bounded global-state transition pressure, stability, integration and state gain.
+- Integration is implemented through `NeuralCircuit79to81`, extending `NeuralCircuit76to78`.
+- Existing `NeuralOscillator`, `ThalamocorticalRelayEngine`, `DefaultModeCognitionEngine`, `CognitiveWorkspaceEngine`, `GlobalCognitiveIntegrationEngine`, `PrefrontalExecutiveControlEngine` and metabolic/homeostatic systems remain authoritative.
+- No second oscillator, duplicate synaptic/network graph or external state store was introduced.
+- Dedicated verification: `src/biophysics/tests/phase79To81Verification.ts`; CI executes it after Phase 76–78 verification.
