@@ -121,3 +121,6 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase113To126Verification.ts
       - name: Phase 127-128 continuous conversation learning verification
         run: bunx tsx src/biophysics/tests/phase127To128Verification.ts
+
+      - name: Phase 129-132 intrinsic curiosity active learning verification
+        run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
