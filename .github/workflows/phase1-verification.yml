@@ -138,5 +138,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase165To168Verification.ts
       - name: Phase 169-172 continuous world verification
         run: bunx tsx src/biophysics/tests/phase169To172Verification.ts
+      - name: Phase 173-176 sensorimotor loop verification
+        run: bunx tsx src/biophysics/tests/phase173To176Verification.ts
       - name: Phase 129-132 intrinsic curiosity active learning verification
         run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
