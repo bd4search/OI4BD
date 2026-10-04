@@ -1261,3 +1261,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - প্রতিরোধমূলক নিয়ম: নতুন integration লেখার আগে সংশ্লিষ্ট authoritative interface/state definition সরাসরি যাচাই করতে হবে; অনুমান করে field name ব্যবহার করা যাবে না।
 - প্রতিরোধমূলক নিয়ম: প্রতিটি নতুন phase-এর জন্য dedicated CI verification script workflow-এ যোগ করতে হবে, এবং verification ব্যর্থ হলে non-zero exit দিতে হবে।
 - Phase 61–63-এর জন্য src/biophysics/tests/phase61To63Verification.ts CI-তে যুক্ত করা হয়েছে।
+
+### Phase 64–66 — Multisensory Integration + Body/Spatial Representation + Sensorimotor Prediction
+- Phase 64: `MultisensoryIntegrationEngine` combines authoritative visual, auditory, somatosensory, vestibular, olfactory, gustatory and nociceptive population states into bounded cross-modal integration, coherence, spatial/temporal consistency and multisensory prediction error.
+- Phase 65: `BodySpatialRepresentationEngine` maintains a bounded body schema, body ownership, egocentric/allocentric spatial representation, posture, limb-position estimate and peripersonal-space state from existing visual, somatosensory, proprioceptive, vestibular and interoceptive signals.
+- Phase 66: `SensorimotorPredictionEngine` implements efference-copy, forward-model prediction, sensory consequence estimation, prediction error, corrective drive, adaptation and agency-consistency state using the existing motor, basal-ganglia, cerebellar and predictive-processing outputs.
+- Integration is implemented through `NeuralCircuit64to66`, extending `NeuralCircuit61to63`; the authoritative Phase 1–63 neuron/synapse/cellular engines remain the owners of their underlying dynamics.
+- No second synaptic graph, external memory store, duplicate neuromodulator reservoir, or replacement motor/sensory engine was introduced.
+- Dedicated verification: `src/biophysics/tests/phase64To66Verification.ts`; CI executes it after the Phase 61–63 verification.
+- Interface discipline: every integration field was audited against the current authoritative TypeScript interfaces before wiring; no guessed state-field names are permitted.
+- Phase 64–66 biological ownership boundary: these engines represent integration/population dynamics and closed-loop state, while existing sensory, motor, cerebellar, basal-ganglia, interoceptive and predictive engines retain their respective source dynamics.
