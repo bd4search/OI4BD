@@ -1571,3 +1571,36 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - Phase 132 curiosity/active-learning biological dynamics সম্পূর্ণ করেছে; এটি এখনো autonomous web/text acquisition বা full-world agency নয়।
 - পরবর্তী roadmap: Phase 133–136 social learning; এরপর complete text learning, whole-document learning, website/world learning এবং multisource knowledge fusion।
+
+
+## Phase 133–136 — Social Learning, Person Modeling and Relationship Memory
+
+### Phase 133 — Social Perception
+- `SocialPerceptionEngine.ts` সামাজিক এজেন্টের salience, attention, intention inference, emotion inference, behavioral prediction এবং social prediction error বজায় রাখে।
+- বিদ্যমান conversation context, curiosity এবং unified memory-এর সঙ্গে সামাজিক perception causally coupled।
+
+### Phase 134 — Social Prediction এবং Observational Learning
+- `SocialPredictionImitationEngine.ts` imitation drive, action/outcome prediction, social learning signal, imitation error, observational learning এবং model updating তৈরি করে।
+- active learning এবং existing memory dynamics-এর সঙ্গে observation → prediction → feedback loop গঠিত হয়েছে।
+
+### Phase 135 — Trust এবং Relationship Dynamics
+- `SocialTrustRelationshipEngine.ts` trust formation/revision, reciprocity expectation, relationship salience, attachment signal, reliability estimate এবং social value বজায় রাখে।
+- betrayal/prediction error trust revision ও reconsolidation-এর সঙ্গে যুক্ত।
+
+### Phase 136 — Social Memory Consolidation
+- `SocialMemoryConsolidationEngine.ts` person model, episodic social memory, semantic social knowledge, relationship memory, social norm learning এবং sleep/reconsolidation-dependent stability তৈরি করে।
+- social memory existing unified biological memory state-এ ফিরে যায়; আলাদা external social database তৈরি করা হয়নি।
+
+### Authoritative Integration
+- `NeuralCircuit133to136` Phase 129–132-এর উপর authoritative social-learning layer।
+- `OrganicBrain` এখন Phase 133–136 circuit-কে live neocortical/cognitive root হিসেবে ব্যবহার করে।
+- social perception → prediction/imitation → trust/relationship → social memory → reconsolidation একটি closed biological learning chain হিসেবে যুক্ত।
+
+### Verification
+- `src/biophysics/tests/phase133To136Verification.ts` bounded long-run social learning, person-model formation, observational learning, trust/reliability, relationship memory, norm learning, authoritative OrganicBrain wiring এবং reset পরীক্ষা করে।
+- CI Phase 129–132-এর পরে Phase 133–136 gate চালায়।
+- সব social state bounded এবং resettable হতে হবে।
+
+### Boundary
+- এই phase সামাজিক learning dynamics সম্পূর্ণ করে; এটি এখনো সম্পূর্ণ multi-person world simulation, autonomous social environment বা open-world social agency নয়।
+- পরবর্তী roadmap: Phase 137–140 complete text learning; তারপর Phase 141–144 whole-document learning 2.0।
