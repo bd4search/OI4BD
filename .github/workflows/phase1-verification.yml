@@ -107,3 +107,6 @@ jobs:
 
       - name: Phase 97-100 authoritative OrganicBrain unification verification
         run: bunx tsx src/biophysics/tests/phase97To100Verification.ts
+
+      - name: Phase 101-104 cellular population architecture verification
+        run: bunx tsx src/biophysics/tests/phase101To104Verification.ts
