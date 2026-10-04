@@ -84,3 +84,6 @@ jobs:
 
       - name: Phase 64-66 multisensory body spatial sensorimotor verification
         run: bunx tsx src/biophysics/tests/phase64To66Verification.ts
+
+      - name: Phase 67-69 neurovascular oxygen glucose metabolic verification
+        run: bunx tsx src/biophysics/tests/phase67To69Verification.ts
