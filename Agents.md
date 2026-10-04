@@ -2175,3 +2175,11 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - sensorimotor closure ও population integration authoritative `OrganicBrainState`-এ প্রকাশিত।
 - dedicated CI verification যুক্ত হয়েছে।
 - বর্তমান topology population-scale substrate; পূর্ণ anatomical tract census ও human-scale neuron count এখনো G1/G2 refinement-এর অংশ।
+
+
+## P5/P6 structural and molecular substrate batch — ২০২৬-১০-০৪
+- `DevelopmentalStructuralRemodeling.ts` যোগ হয়েছে: synapse density, dendritic complexity, axon growth, myelin integrity, pruning, tract stability, structural learning এবং network reconfiguration endogenous state হিসেবে চালু হয়েছে।
+- `MolecularRegulationEngine.ts` যোগ হয়েছে: transcription → mRNA → translation → protein pool, epigenetic plasticity, GPCR/second messenger, Ca²⁺ signal, receptor trafficking, channel expression, protein turnover এবং gene-dependent plasticity causal chain যোগ হয়েছে।
+- উভয় engine `OrganicBrain`-এ authoritative live state হিসেবে integrated এবং reset/getter/state hooks যুক্ত।
+- dedicated P5/P6 verification ও CI gate যুক্ত হয়েছে।
+- এগুলো molecular/population-level executable substrate; মানব মস্তিষ্কের পূর্ণ single-cell omics/প্রোটিওমিক census এখনও refinement scope।
