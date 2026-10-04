@@ -1,13 +1,13 @@
-import { NeuralCircuit173to176, type OrganicBrain173to176Input, type OrganicBrain173to176State } from './NeuralCircuit173to176';
+import { NeuralCircuit177to180, type OrganicBrain177to180Input, type OrganicBrain177to180State } from './NeuralCircuit177to180';
 import { MetacognitiveMonitoringEngine, type MetacognitiveMonitoringState } from './MetacognitiveMonitoringEngine';
 import { UncertaintyConfidenceEngine, type UncertaintyConfidenceState } from './UncertaintyConfidenceEngine';
 import { SelfEvaluationLearningEngine, type SelfEvaluationLearningState } from './SelfEvaluationLearningEngine';
 import { MetacognitiveIntegrationEngine, type MetacognitiveIntegrationState } from './MetacognitiveIntegrationEngine';
 
-export interface OrganicBrain181to184Input extends OrganicBrain173to176Input { metacognitiveAttention?:number; metacognitiveFeedback?:number; }
-export interface OrganicBrain181to184State extends OrganicBrain173to176State { metacognitiveMonitoring:MetacognitiveMonitoringState; uncertaintyConfidence:UncertaintyConfidenceState; selfEvaluationLearning:SelfEvaluationLearningState; metacognitiveIntegration:MetacognitiveIntegrationState; }
+export interface OrganicBrain181to184Input extends OrganicBrain177to180Input { metacognitiveAttention?:number; metacognitiveFeedback?:number; }
+export interface OrganicBrain181to184State extends OrganicBrain177to180State { metacognitiveMonitoring:MetacognitiveMonitoringState; uncertaintyConfidence:UncertaintyConfidenceState; selfEvaluationLearning:SelfEvaluationLearningState; metacognitiveIntegration:MetacognitiveIntegrationState; }
 const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
-export class NeuralCircuit181to184 extends NeuralCircuit173to176{
+export class NeuralCircuit181to184 extends NeuralCircuit177to180{
  private monitoringEngine=new MetacognitiveMonitoringEngine();
  private uncertaintyEngine=new UncertaintyConfidenceEngine();
  private selfEvaluationEngine=new SelfEvaluationLearningEngine();
