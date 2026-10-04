@@ -1666,3 +1666,36 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 - এই phase knowledge fusion architecture সম্পূর্ণ করে, কিন্তু autonomous truth verification বা unrestricted real-world source trust দাবি করে না।
 - source confidence, evidence, conflict এবং uncertainty সবই biological state হিসেবে downstream learning-এ বহন করা হয়।
 - পরবর্তী roadmap: Phase 153–156 — Authentication → Person Encounter → Person-specific Organic Memory।
+
+
+## Phase 153–156 — Authentication → Person Encounter → Personal Organic Memory
+
+### Phase 153 — Person Encounter
+- `PersonEncounterEngine.ts` authenticated encounter, identity recognition, identity confidence, encounter continuity, person salience এবং recognition prediction error-কে continuous biological state হিসেবে মডেল করে।
+- authentication/session infrastructure নিজে brain memory নয়; authenticated encounter-এর ফলাফলই neural/cognitive state-এ প্রবেশ করে।
+
+### Phase 154 — Person Recognition & Context
+- একই encounter state social perception, social prediction এবং relationship context-এর সঙ্গে causal coupling করে।
+- identity recognition ব্যক্তিগত memory encoding-এর gate হিসেবে কাজ করে।
+
+### Phase 155 — Person-specific Organic Memory
+- `PersonOrganicMemoryEngine.ts` person trace strength, personal episodic/semantic memory, familiarity, preference learning, emotional trace এবং personal retrieval gain তৈরি করে।
+- আলাদা external person-memory database তৈরি করা হয়নি; memory dynamics existing unified memory, social memory এবং reconsolidation state-এর সঙ্গে যুক্ত।
+
+### Phase 156 — Personal Consolidation & Recall
+- `PersonalMemoryConsolidationEngine.ts` personal encoding → semantic/episodic transfer → reconsolidation → sleep consolidation → long-term stability → recall readiness chain চালায়।
+- `PersonEncounterMemoryIntegrationEngine.ts` identity → memory → relationship context → recall-এর final integration layer।
+
+### Authoritative Integration
+- `NeuralCircuit153to156` Phase 149–152-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 153–156 circuit ব্যবহার করে।
+- `OrganicBrain.step(..., personEncounter)` optional authenticated person-encounter signal গ্রহণ করতে পারে।
+
+### Verification
+- `src/biophysics/tests/phase153To156Verification.ts` long-run person encounter, identity recognition, personal episodic/semantic memory, consolidation, recall, boundedness এবং reset পরীক্ষা করে।
+- CI-তে Phase 153–156 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- authentication credential/session data neural memory substrate হিসেবে ব্যবহৃত হয় না।
+- brain state-এ credential বা sensitive authentication secret রাখা হয় না; কেবল authenticated encounter এবং identity confidence-এর biological abstraction প্রবেশ করে।
+- পরবর্তী roadmap: Phase 157–160 — আরও গভীর personal organic memory এবং person-specific autobiographical continuity।
