@@ -1795,3 +1795,33 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - এই batch continuous external-world/brain/body loop-এর computational substrate তৈরি করে; এটি সম্পূর্ণ মানব visual cortex, auditory cortex বা physical world simulator দাবি করে না।
 - পরবর্তী roadmap: Phase 173–176 — sensorimotor world/action loop refinement।
+
+
+## Phase 173–176 — Sensorimotor World / Action Loop
+
+### Phase 173 — Action Policy
+- `ActionPolicyEngine.ts` goal drive, world salience, prediction error, curiosity, threat, motor readiness এবং reward থেকে action value, policy selection, confidence, urgency, exploration এবং inhibition dynamics তৈরি করে।
+
+### Phase 174 — Motor Execution & Prediction
+- `MotorExecutionPredictionEngine.ts` action policy থেকে motor command ও readiness তৈরি করে।
+- predicted consequence বনাম actual consequence থেকে motor prediction error এবং proprioceptive feedback বের করে।
+
+### Phase 175 — Sensorimotor Learning
+- `SensorimotorLearningEngine.ts` repeated action, world feedback, reward এবং motor prediction error থেকে error correction, action-outcome learning, motor skill trace, policy adaptation, proprioceptive learning এবং skill retention তৈরি করে।
+
+### Phase 176 — Embodied Action Loop
+- `EmbodiedActionLoopEngine.ts` action policy → motor execution → body/world consequence → sensory correction → skill learning-এর closed loop একত্র করে।
+- embodied agency, action-loop stability এবং whole-loop integrity runtime state হিসেবে থাকে।
+
+### Authoritative Integration
+- `NeuralCircuit173to176` Phase 169–172-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 173–176 circuit ব্যবহার করে।
+- `OrganicBrain.step(..., sensorimotor)` optional repetition/reward signal গ্রহণ করে।
+
+### Verification
+- `src/biophysics/tests/phase173To176Verification.ts` দীর্ঘ repeated-action runtime, boundedness, policy emergence, motor execution, proprioceptive feedback, skill learning, embodied agency, loop stability এবং reset পরীক্ষা করে।
+- CI-তে Phase 173–176 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই batch sensorimotor/action-learning substrate তৈরি করে; এটি পূর্ণ human motor cortex, basal ganglia বা physical robotics simulator দাবি করে না।
+- পরবর্তী roadmap: Phase 177–180 — advanced executive control।
