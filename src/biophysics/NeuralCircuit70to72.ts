@@ -29,7 +29,7 @@ export class NeuralCircuit70to72 extends NeuralCircuit67to69 {
    stressDrive:metabolic.metabolicStress,
    energyAvailability:energy.supplyDemandBalance,
    glucoseAvailability:oxygen.glucosePool,
-   sleepFraction:base.sleepCircadian.sleepFraction,
+   sleepFraction:c(base.sleepCircadian.nremDrive+base.sleepCircadian.remDrive),
    arousal:brain.arousal,
    osmolarityFraction:1-hyp.thirstDrive,
    ...input.hypothalamicPituitary
@@ -67,7 +67,7 @@ export class NeuralCircuit70to72 extends NeuralCircuit67to69 {
    cortisol:pituitary.cortisolDrive,
    vasopressin:pituitary.vasopressinDrive,
    thyroidAxis:pituitary.thyroidAxisDrive,
-   sleepFraction:base.sleepCircadian.sleepFraction,
+   sleepFraction:c(base.sleepCircadian.nremDrive+base.sleepCircadian.remDrive),
    metabolicStress:metabolic.metabolicStress,
    ...input.brainBodyHomeostasis
   });
