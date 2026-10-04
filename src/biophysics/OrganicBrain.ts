@@ -79,23 +79,6 @@ export interface OrganicBrainState {
  *   ১০. গ্লিয়াল নেটওয়ার্ক, সিএসএফ ও গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন: Kir4.1 K⁺ বাফারিং, ANLS ল্যাকটেট, ও নিদ্রাকালীন ক্লিয়ারেন্স।
  */
 
-import { NeuralCircuit185to188, type OrganicBrain185to188State, type OrganicBrain185to188Input } from './NeuralCircuit185to188';
-import { HippocampusCircuit, type HippocampusState } from './HippocampusCircuit';
-import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
-import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
-import { GlymphaticEngine, type GlymphaticState } from './GlymphaticEngine';
-import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
-import { Amygdala, type AmygdalaState } from './Amygdala';
-import { BasalGanglia, type BasalGangliaState } from './BasalGanglia';
-import { Cerebellum, type CerebellumState } from './Cerebellum';
-import { Hypothalamus, type HypothalamusState } from './Hypothalamus';
-import { NeurovascularUnit, type NeurovascularState } from './NeurovascularUnit';
-import { GapJunction, type GapJunctionState } from './GapJunction';
-import { Thalamus, type ThalamusState } from './Thalamus';
-import { CorticalLaminarArchitecture, type CorticalLaminarState } from './CorticalLaminarArchitecture';
-import { Brainstem, type BrainstemState } from './Brainstem';
-import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
-import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
 
 export interface OrganicBrainState {
   timeMs: number;
@@ -120,14 +103,6 @@ export interface OrganicBrainState {
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
-}
-
-
-function cortexStateFallbackEnergy(cortex: NeuralCircuit185to188): number {
-  const state = cortex.getState();
-  const values = Object.values(state.neuronAtpLevels);
-  if (values.length === 0) return 0.85;
-  return Math.max(0, Math.min(1, values.reduce((a, b) => a + b, 0) / values.length / 100));
 }
 
 
