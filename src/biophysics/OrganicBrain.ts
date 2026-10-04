@@ -278,7 +278,7 @@ export class OrganicBrain {
     this.neocortex.getNeuromodulatorSystem().triggerAttentionPulse(amount);
   }
 
-  public getNeocortex(): NeuralCircuit {
+  public getNeocortex(): NeuralCircuit97to100 {
     return this.neocortex;
   }
 
