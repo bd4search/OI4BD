@@ -47,7 +47,7 @@ class NeuronPopulationCell {
     const spike=result.isSpiking;
     const target=spike?1:Math.max(0,Math.min(1,(result.membranePotential+70)/70));
     const alpha=1-Math.exp(-Math.max(0,dtMs)/20);
-    this.activity+=alpha*(target*this.excitatory+(1-target)*(!this.excitatory?0.25:0)-this.activity);
+    this.activity+=alpha*(target*(this.excitatory?1:0)+(1-target)*(this.excitatory?0:0.25)-this.activity);
     this.activity=Math.max(0,Math.min(1,this.activity));
     if(support<0.5)this.membrane.setActiveChannels(true);
     return {id:this.id,membrane:this.membrane.getState(),spike,excitatory:this.excitatory,activity:this.activity};
