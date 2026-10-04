@@ -23,7 +23,7 @@ export class SocialMemoryConsolidationEngine {
     const dt=Math.max(.1,i.dtMs),sleep=c(i.sleepConsolidation),feedback=c(i.socialFeedback);
     const t={timeMs:this.state.timeMs+dt,
       socialEncoding:c(.30*i.perception.agentSalience+.25*i.perception.socialAttention+.25*i.imitation.socialLearningSignal+.20*i.relationship.relationshipSalience),
-      personModelStrength:c(.45*i.perception.agentSalience+.25*i.perception.behavioralPrediction+.15*i.perception.intentionInference+.15*i.imitation.modelUpdating),
+      personModelStrength:c(.55*i.perception.agentSalience+.25*i.perception.intentionInference+.20*i.imitation.modelUpdating),
       episodicSocialMemory:c(.35*i.perception.emotionInference+.25*i.imitation.observationalLearning+.20*i.relationship.relationshipSalience+.20*feedback),
       semanticSocialKnowledge:c(.35*i.perception.intentionInference+.25*i.imitation.modelUpdating+.20*i.relationship.reliabilityEstimate+.20*i.memory.semantic),
       relationshipMemory:c(.35*i.relationship.relationshipSalience+.25*i.relationship.trustFormation+.20*i.relationship.attachmentSignal+.20*i.memory.emotional),
