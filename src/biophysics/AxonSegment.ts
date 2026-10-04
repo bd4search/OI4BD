@@ -87,22 +87,32 @@ export class AxonSegment {
     return this.gL * (v - this.EL);
   }
 
+  private sanitizeVoltage(v: number): number {
+    if (!Number.isFinite(v)) return this.Vrest;
+    // Hodgkin-Huxley rate equations are evaluated over a bounded
+    // physiological numerical domain to prevent exponential overflow.
+    return Math.min(80.0, Math.max(-120.0, v));
+  }
+
   public calculateDerivative(
     v: number,
     axialCurrent: number,
     injectedCurrent: number
   ): number {
-    const leak = this.calculateLeakCurrent(v);
+    const safeV = this.sanitizeVoltage(v);
+    const safeAxialCurrent = Number.isFinite(axialCurrent) ? axialCurrent : 0;
+    const safeInjectedCurrent = Number.isFinite(injectedCurrent) ? injectedCurrent : 0;
+    const leak = this.calculateLeakCurrent(safeV);
 
     let iNa = 0;
     let iK = 0;
     if (this.ionGates) {
-      iNa = this.ionGates.calculateSodiumCurrent(v);
-      iK = this.ionGates.calculatePotassiumCurrent(v);
+      iNa = this.ionGates.calculateSodiumCurrent(safeV);
+      iK = this.ionGates.calculatePotassiumCurrent(safeV);
     }
 
     // dV/dt = (I_inj + I_axial - I_leak - I_Na - I_K) / C_m
-    const netCurrent = injectedCurrent + axialCurrent - leak - iNa - iK; // nA
+    const netCurrent = safeInjectedCurrent + safeAxialCurrent - leak - iNa - iK; // nA
     return netCurrent / this.Cm; // mV/ms
   }
 
@@ -125,7 +135,7 @@ export class AxonSegment {
       const k4 = this.calculateDerivative(this.V + subDt * k3, axialCurrent, injectedCurrent);
 
       const dV = (subDt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
-      this.V += dV;
+      this.V = this.sanitizeVoltage(this.V + (Number.isFinite(dV) ? dV : 0));
 
       if (this.ionGates) {
         this.ionGates.step(this.V, subDt, 1.0);
