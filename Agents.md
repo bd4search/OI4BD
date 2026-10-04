@@ -1633,3 +1633,36 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Important Boundary
 - Phase 141–148 whole-document/web learning architecture সম্পূর্ণ করে, কিন্তু কোনো external source-কে অন্ধভাবে সত্য ধরে না; source confidence এবং conflict calibration বজায় থাকে।
 - `DocumentLearningEngine`-এর legacy 35-chunk sampling path এখনো বিদ্যমান; এই phase-এর authoritative runtime layer hierarchical whole-document state তৈরি করে। ভবিষ্যৎ refinement-এ legacy ingestion path-ও সরাসরি এই full-coverage engine-এ স্থানান্তর করতে হবে।
+
+
+## Phase 149–152 — Multi-Source Knowledge Fusion 2.0
+
+### Phase 149 — Source Provenance ও Reliability
+- `SourceProvenanceReliabilityEngine.ts` source provenance, reliability, evidence strength, independence, freshness, confidence weighting এবং source integrity বজায় রাখে।
+- web source state এবং existing fusion state-এর সঙ্গে confidence causally coupled।
+
+### Phase 150 — Cross-Source Causal Fusion
+- `CrossSourceCausalFusionEngine.ts` বহু উৎসের agreement, causal binding, contradiction resolution, uncertainty propagation, causal confidence এবং cross-source coherence তৈরি করে।
+- conflict-কে সরিয়ে ফেলা নয়; uncertainty/confidence হিসেবে পরবর্তী learning state-এ বহন করা হয়।
+
+### Phase 151 — Organic Knowledge Association
+- `OrganicKnowledgeAssociationEngine.ts` concept binding, semantic/episodic association, schema expansion, conflict reconsolidation এবং associative recall বজায় রাখে।
+- নতুন knowledge existing unified memory ও reconsolidation dynamics-এর সঙ্গে যুক্ত হয়; আলাদা static knowledge graph database তৈরি করা হয়নি।
+
+### Phase 152 — Unified Knowledge Substrate
+- `UnifiedKnowledgeSubstrateEngine.ts` source-to-memory transfer, semantic knowledge, episodic knowledge, causal knowledge, confidence preservation, retrieval readiness এবং long-term knowledge stability একত্র করে।
+- PDF, web, conversation/social এবং পূর্ববর্তী semantic/episodic memory একই biological knowledge substrate-এ convergence করে।
+
+### Authoritative Integration
+- `NeuralCircuit149to152` Phase 141–148-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 149–152 circuit ব্যবহার করে।
+- pipeline: provenance → causal fusion → organic association → unified substrate → memory/retrieval।
+
+### Verification
+- `src/biophysics/tests/phase149To152Verification.ts` long-run bounded multi-source fusion, contradiction handling, organic association, confidence preservation, unified knowledge stability এবং reset পরীক্ষা করে।
+- CI-তে Phase 149–152 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই phase knowledge fusion architecture সম্পূর্ণ করে, কিন্তু autonomous truth verification বা unrestricted real-world source trust দাবি করে না।
+- source confidence, evidence, conflict এবং uncertainty সবই biological state হিসেবে downstream learning-এ বহন করা হয়।
+- পরবর্তী roadmap: Phase 153–156 — Authentication → Person Encounter → Person-specific Organic Memory।
