@@ -29,7 +29,7 @@ export class NeuralCircuit129to132 extends NeuralCircuit127to128 {
   const predictionError=c(input.predictionError??base.predictiveProcessing.globalPredictionError);
   const uncertainty=c(input.uncertainty??(0.55*predictionError+0.45*base.continuousConversationContext.unresolvedPrediction));
   const attention=c(base.unifiedOrganicBrainRuntime.liveIntegrationGain);
-  const progress=c(input.learningProgress??base.informationGain?.predictionImprovement??0);
+  const progress=c(input.learningProgress??base.languageLearning.languageKnowledgeRetention);
   const curiosity=this.curiosityEngine.step({
    dtMs:dt,memory:base.unifiedMemory,language:base.languageLearning,context:base.continuousConversationContext,
    predictionError,novelty,uncertainty,attention,learningProgress:progress,
