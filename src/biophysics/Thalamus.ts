@@ -81,7 +81,7 @@ export class Thalamus {
     const feedback = c(input.corticalFeedback ?? 0);
     const arousal = c(input.brainstemArousal ?? 0);
     const gain = Math.max(0.1, Math.min(2, input.neuromodulatoryGain ?? 1));
-    const sleep = c(input.sleepFraction);
+    const sleep = c(input.sleepFraction ?? 0);
 
     const drives: Record<string, number> = {
       LGN: visual, MGN: auditory, VPL: somatic * 0.7, VPM: somatic * 0.3,
