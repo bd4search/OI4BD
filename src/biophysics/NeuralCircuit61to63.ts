@@ -21,7 +21,7 @@ export class NeuralCircuit61to63 extends NeuralCircuit {
   const base=super.step(dt,externalInjections);
   const g=this.gustatory.step({dtMs:dt,sweet:.0,salty:.0,sour:.0,bitter:.0,umami:.0,trigeminalChemosensory:.0,attentionGain:base.brainStateControl.attention,prediction:base.predictiveProcessing.sensoryPrediction,satiety:base.hypothalamicHomeostasis.hungerDrive,...sensory.gustatory});
   const v=this.vestibular.step({dtMs:dt,yaw:0,pitch:0,roll:0,linearAcceleration:0,gravityReference:.5,visualMotion:base.visualSensory.v1FeatureDrive,proprioception:base.somatosensory.proprioceptiveFeatureDrive,attentionGain:base.brainStateControl.attention,prediction:.5,...sensory.vestibular});
-  const n=this.nociceptive.step({dtMs:dt,thermal:base.somatosensory.thermalFeatureDrive,mechanical:base.somatosensory.touchFeatureDrive,chemical:0,tissueThreat:base.amygdala.salience,attentionGain:base.brainStateControl.attention,amygdalaSalience:base.amygdala.salience,descendingInhibition:base.brainstemAutonomic.autonomicOutput,prediction:base.predictiveProcessing.interoceptivePrediction,...sensory.nociceptive});
+  const n=this.nociceptive.step({dtMs:dt,thermal:base.somatosensory.thermalFeatureDrive,mechanical:base.somatosensory.touchFeatureDrive,chemical:0,tissueThreat:base.amygdala.salience,attentionGain:base.brainStateControl.attention,amygdalaSalience:base.amygdala.salience,descendingInhibition:base.brainstemAutonomic.medullaryAutonomicDrive,prediction:base.predictiveProcessing.interoceptivePrediction,...sensory.nociceptive});
   return {...base,gustatory:g,vestibular:v,nociceptive:n};
  }
  public reset():void{super.reset();this.gustatory.reset();this.vestibular.reset();this.nociceptive.reset();}
