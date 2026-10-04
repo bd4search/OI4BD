@@ -87,3 +87,6 @@ jobs:
 
       - name: Phase 67-69 neurovascular oxygen glucose metabolic verification
         run: bunx tsx src/biophysics/tests/phase67To69Verification.ts
+
+      - name: Phase 70-72 hypothalamic pituitary hormonal homeostasis verification
+        run: bunx tsx src/biophysics/tests/phase70To72Verification.ts
