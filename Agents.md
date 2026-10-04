@@ -1281,3 +1281,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - No duplicate ATP ledger, vascular database, synaptic graph, or external memory store was introduced.
 - Dedicated verification: `src/biophysics/tests/phase67To69Verification.ts`; CI executes it after Phase 64–66 verification.
 - Interface audit rule: mitochondrial capacity is sourced from the authoritative `functionalCapacity` field; future integration must inspect interfaces before using state fields.
+
+
+### Phase 70–72 — Hypothalamic–Pituitary Integration + Hormonal Neuromodulation + Brain–Body Homeostasis
+- Phase 70: `HypothalamicPituitaryIntegrationEngine` adds bounded HPA, HPT, HPG, GH/IGF-1, vasopressin and oxytocin axis states downstream of the authoritative hypothalamic homeostatic controller.
+- Phase 71: `HormonalNeuromodulationEngine` converts endocrine state plus existing dopamine, serotonin, acetylcholine and norepinephrine levels into arousal, reward sensitivity, plasticity support, attention modulation, stress load and global hormonal gain.
+- Phase 72: `BrainBodyHomeostasisEngine` closes energy, glucose, fluid, thermal, cardiorespiratory, autonomic and endocrine loops into integrated homeostatic error, stability, allostatic load, recovery and brain–body feedback.
+- Integration is implemented through `NeuralCircuit70to72`, extending `NeuralCircuit67to69`; existing hypothalamic, autonomic, interoceptive, neuromodulator and metabolic engines remain authoritative.
+- No duplicate hormone database, external storage, second autonomic graph, or replacement hypothalamic engine was introduced.
+- Dedicated verification: `src/biophysics/tests/phase70To72Verification.ts`; CI executes it after Phase 67–69 verification.
+- Interface audit rule: sleep state is derived from the authoritative `SleepCircadianState` drives (`nremDrive` + `remDrive`), because no `sleepFraction` field exists.
