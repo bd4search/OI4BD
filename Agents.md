@@ -2156,3 +2156,12 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - `corticalColumnNetworkState` authoritative `OrganicBrainState`-এ প্রকাশিত এবং reset/getter hooks যুক্ত।
 - verification: `src/biophysics/tests/corticalColumnNetworkVerification.ts` এবং CI gate যুক্ত হয়েছে।
 - বর্তমান resolution এখনো human-scale column census নয়; এটি area/column/population causal substrate। পরবর্তী ধাপে brainstem population coupling এবং population-level connectome গভীর করা হবে।
+
+
+## P3 brainstem population batch — ২০২৬-১০-০৪
+- `BrainstemPopulationNetwork.ts` যোগ করা হয়েছে।
+- LC, DR, PPT, PBN, NTS, medullary/pontine reticular, superior/inferior colliculus এবং respiratory/cardiovascular populations একই causal substrate-এ যুক্ত।
+- ascending arousal, autonomic integration, sensory orienting, motor integration এবং homeostatic closure state যুক্ত হয়েছে।
+- `OrganicBrain`-এ brainstem population drive authoritative thalamocortical arousal path-এ যুক্ত হয়েছে এবং reset/getter/state hooks যুক্ত হয়েছে।
+- dedicated CI verification যুক্ত হয়েছে।
+- এটি population-level substrate; পূর্ণ human brainstem neuron census/tract anatomy এখনো পরবর্তী refinement।
