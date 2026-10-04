@@ -1253,3 +1253,11 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - Nociceptive thermal/mechanical/chemical threat must increase pain salience and protective motor drive.
 - Integrated Phase 61–63 state must remain coupled to the existing Phase 40–60 circuit state.
 - Reset must return all three new engines to their defined baseline state.
+
+### Phase 61–63 CI Failure Postmortem — স্থায়ী নিয়ম
+- প্রথম Phase 61–63 integration commit CI-তে TypeScript type-check ধাপে ব্যর্থ হয়েছিল।
+- মূল ত্রুটি: NeuralCircuit61to63.ts-এ BrainstemAutonomicState-এ অস্তিত্বহীন autonomicOutput field ব্যবহার করা হয়েছিল; প্রকৃত authoritative state-এ medullaryAutonomicDrive সহ নির্দিষ্ট brainstem outputs রয়েছে।
+- সংশোধন: integration layer এখন বিদ্যমান medullaryAutonomicDrive field ব্যবহার করে।
+- প্রতিরোধমূলক নিয়ম: নতুন integration লেখার আগে সংশ্লিষ্ট authoritative interface/state definition সরাসরি যাচাই করতে হবে; অনুমান করে field name ব্যবহার করা যাবে না।
+- প্রতিরোধমূলক নিয়ম: প্রতিটি নতুন phase-এর জন্য dedicated CI verification script workflow-এ যোগ করতে হবে, এবং verification ব্যর্থ হলে non-zero exit দিতে হবে।
+- Phase 61–63-এর জন্য src/biophysics/tests/phase61To63Verification.ts CI-তে যুক্ত করা হয়েছে।
