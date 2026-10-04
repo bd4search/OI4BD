@@ -152,3 +152,5 @@ jobs:
         run: bunx tsx src/biophysics/tests/organicBrainP0EndToEndVerification.ts
       - name: P1 peripheral sensorimotor verification
         run: bunx tsx src/biophysics/tests/p1PeripheralSensorimotorVerification.ts
+      - name: Cortical column and functional-area verification
+        run: bunx tsx src/biophysics/tests/corticalColumnNetworkVerification.ts
