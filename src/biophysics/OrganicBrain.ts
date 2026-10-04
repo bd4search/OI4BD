@@ -17,7 +17,7 @@
  *   ১০. গ্লিয়াল নেটওয়ার্ক, সিএসএফ ও গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন: Kir4.1 K⁺ বাফারিং, ANLS ল্যাকটেট, ও নিদ্রাকালীন ক্লিয়ারেন্স।
  */
 
-import { NeuralCircuit, type CircuitState } from './NeuralCircuit';
+import { NeuralCircuit97to100, type OrganicBrain97to100State } from './NeuralCircuit97to100';
 import { HippocampusCircuit, type HippocampusState } from './HippocampusCircuit';
 import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
 import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
@@ -33,7 +33,7 @@ import { GapJunction, type GapJunctionState } from './GapJunction';
 export interface OrganicBrainState {
   timeMs: number;
   isSleeping: boolean;
-  cortexState: CircuitState;
+  cortexState: OrganicBrain97to100State;
   hippocampusState: HippocampusState;
   amygdalaState: AmygdalaState;
   basalGangliaState: BasalGangliaState;
@@ -52,7 +52,7 @@ export interface OrganicBrainState {
 
 export class OrganicBrain {
   // ১. কেন্দ্রীয় মস্তিষ্ক অঞ্চলসমূহ
-  private neocortex: NeuralCircuit;
+  private neocortex: NeuralCircuit97to100;
   private hippocampus: HippocampusCircuit;
   private amygdala: Amygdala;
   private basalGanglia: BasalGanglia;
@@ -72,7 +72,7 @@ export class OrganicBrain {
   private thalamocorticalGating: number = 1.0;
 
   constructor() {
-    this.neocortex = new NeuralCircuit();
+    this.neocortex = new NeuralCircuit97to100();
     this.hippocampus = new HippocampusCircuit();
     this.amygdala = new Amygdala();
     this.basalGanglia = new BasalGanglia();
