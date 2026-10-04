@@ -151,6 +151,7 @@ export class OrganicBrain {
     this.thalamus = new Thalamus();
     this.corticalLaminar = new CorticalLaminarArchitecture();
     this.corticalColumnNetwork = new CorticalColumnNetwork(4);
+    this.brainstemPopulationNetwork = new BrainstemPopulationNetwork();
     this.brainstem = new Brainstem();
     this.distributedConnectome = new DistributedConnectomeArchitecture();
     this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
