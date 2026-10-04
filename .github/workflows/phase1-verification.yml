@@ -156,3 +156,5 @@ jobs:
         run: bunx tsx src/biophysics/tests/corticalColumnNetworkVerification.ts
       - name: Brainstem population verification
         run: bunx tsx src/biophysics/tests/brainstemPopulationVerification.ts
+      - name: Population distributed connectome verification
+        run: bunx tsx src/biophysics/tests/populationDistributedConnectomeVerification.ts
