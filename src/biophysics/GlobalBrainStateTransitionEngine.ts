@@ -14,10 +14,10 @@ export class GlobalBrainStateTransitionEngine{
   const explorationD=c(.45*ex+.25*(1-att)+.20*pe+.10*ni);
   const constraint=c(.60*ms+.25*(1-hs)+.15*pe);
   const gain=c(.35*integration+.25*stability+.20*arousalD+.20*(1-constraint));
-  const state:GlobalBrainStateTransitionState['state']=constraint>.7?'unstable':sleep>.7?'sleep':integration>.72&&cf>.62?'integrated':arousal>.72?'aroused':ex>.65?'exploratory':'focused';
+  const state:GlobalBrainStateTransitionState['state']=constraint>.7?'unstable':sleep>.7?'sleep':integration>.72&&cf>.62?'integrated':ar>.72?'aroused':ex>.65?'exploratory':'focused';
   const confidence=c(.35*stability+.30*integration+.20*(1-transition)+.15*gc);
-  const target={stateConfidence:confidence,transitionPressure:transition,stabilityDrive:stability,integrationDrive:integration,arousalDrive:arousalD,explorationDrive:explorationD,sleepDrive:sleepD,metabolicConstraint:constraint,globalStateGain:gain};
-  for(const k of Object.keys(target) as (keyof GlobalBrainStateTransitionState)[])this.state[k]=s(this.state[k],target[k],dt);
+  const target:Omit<GlobalBrainStateTransitionState,'state'>={stateConfidence:confidence,transitionPressure:transition,stabilityDrive:stability,integrationDrive:integration,arousalDrive:arousalD,explorationDrive:explorationD,sleepDrive:sleepD,metabolicConstraint:constraint,globalStateGain:gain};
+  for(const k of Object.keys(target) as (keyof Omit<GlobalBrainStateTransitionState,'state'>)[])this.state[k]=s(this.state[k],target[k],dt);
   this.state.state=state;
   return this.getState();
  }
