@@ -1825,3 +1825,32 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - এই batch sensorimotor/action-learning substrate তৈরি করে; এটি পূর্ণ human motor cortex, basal ganglia বা physical robotics simulator দাবি করে না।
 - পরবর্তী roadmap: Phase 177–180 — advanced executive control।
+
+
+## Phase 181–184 — Metacognitive Monitoring / Uncertainty / Self-Evaluation
+
+### Phase 181 — Metacognitive Monitoring
+- `MetacognitiveMonitoringEngine.ts` internal performance, confidence, prediction error, memory access, attention এবং goal relevance থেকে confidence estimate, uncertainty estimate, error monitoring, performance monitoring, self-evaluation ও metacognitive signal তৈরি করে।
+- এটি external text/database memory নয়; বিদ্যমান neural state-এর উপর একটি endogenous monitoring layer।
+
+### Phase 182 — Uncertainty & Confidence Calibration
+- `UncertaintyConfidenceEngine.ts` prediction error, world-model error, memory access, action outcome এবং novelty থেকে epistemic uncertainty, decision confidence, calibration error, ambiguity ও confidence precision নির্ণয় করে।
+
+### Phase 183 — Self-Evaluation Learning
+- `SelfEvaluationLearningEngine.ts` error awareness, confidence updating, action outcome, policy adaptation এবং strategy monitoring থেকে self-error correction, learning-from-mistake, adaptive strategy selection এবং metacognitive plasticity তৈরি করে।
+
+### Phase 184 — Metacognitive Integration
+- `MetacognitiveIntegrationEngine.ts` monitoring, uncertainty, self-evaluation এবং attention/action confidence একত্র করে self-assessment, uncertainty awareness, confidence calibration, error monitoring, strategy control এবং metacognitive loop integrity তৈরি করে।
+
+### Authoritative Integration
+- `NeuralCircuit181to184` Phase 173–176-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 181–184 circuit ব্যবহার করে।
+- `OrganicBrain.step(..., sensorimotor)`-এর একই embodied state থেকে metacognitive state উদ্ভূত হয়।
+
+### Verification
+- `src/biophysics/tests/phase181To184Verification.ts` দীর্ঘ runtime, boundedness, metacognitive emergence, confidence/uncertainty calibration, self-error correction, metacognitive plasticity, integration এবং reset পরীক্ষা করে।
+- CI-তে Phase 181–184 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- এই batch metacognitive computational substrate তৈরি করে; এটি মানব conscious experience-এর পূর্ণ সমতুল্য দাবি করে না।
+- পরবর্তী roadmap: Phase 185–188 — self-model refinement।
