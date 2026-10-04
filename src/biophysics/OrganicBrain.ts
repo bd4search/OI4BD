@@ -341,27 +341,6 @@ export class OrganicBrain {
       rightHemisphereDrive: rightCorticalDrive,
     });
 
-    // ১০. population-level distributed connectome: area/population causal topology
-    const populationConnectomeState = this.populationConnectome.step(dt, {
-      V1: corticalColumnNetworkState.areas.V1.output,
-      A1: corticalColumnNetworkState.areas.A1.output,
-      S1: corticalColumnNetworkState.areas.S1.output,
-      M1: corticalColumnNetworkState.areas.M1.output,
-      PFC: corticalColumnNetworkState.areas.PFC.output,
-      Parietal: corticalColumnNetworkState.areas.Parietal.output,
-      Temporal: corticalColumnNetworkState.areas.Temporal.output,
-      Insula: corticalColumnNetworkState.areas.Insula.output,
-      Cingulate: corticalColumnNetworkState.areas.Cingulate.output,
-      Thalamus: thalamusState.thalamicIntegration,
-      Hippocampus: hippocampusProxy(this.hippocampus),
-      Amygdala: amygdalaState.salienceArousal,
-      BasalGanglia: bgState.thalamicDisinhibition,
-      Cerebellum: cerebellumState.deepCerebellarOutput,
-      Brainstem: brainstemPopulationNetworkState.ascendingDrive,
-      Hypothalamus: hypoState.orexinArousalDrive,
-      SpinalCord: spinalCordState.motorNeuronDrive,
-    }, 1 + brainstemState.locusCoeruleus * 0.5, developmentalState.structuralPlasticity);
-
     // ১১. distributed recurrent connectome: region-to-region causal loop
     const distributedConnectomeState = this.distributedConnectome.step(dt, {
       Cortex: Math.max(corticalLaminarState.laminarIntegration, corticalColumnNetworkState.functionalIntegration),
@@ -449,6 +428,28 @@ export class OrganicBrain {
       motorGoalTarget,
     );
 
+    // ১০. population-level distributed connectome: area/population causal topology
+    const populationConnectomeState = this.populationConnectome.step(dt, {
+      V1: corticalColumnNetworkState.areas.V1.output,
+      A1: corticalColumnNetworkState.areas.A1.output,
+      S1: corticalColumnNetworkState.areas.S1.output,
+      M1: corticalColumnNetworkState.areas.M1.output,
+      PFC: corticalColumnNetworkState.areas.PFC.output,
+      Parietal: corticalColumnNetworkState.areas.Parietal.output,
+      Temporal: corticalColumnNetworkState.areas.Temporal.output,
+      Insula: corticalColumnNetworkState.areas.Insula.output,
+      Cingulate: corticalColumnNetworkState.areas.Cingulate.output,
+      Thalamus: thalamusState.thalamicIntegration,
+      Hippocampus: hippocampusProxy(this.hippocampus),
+      Amygdala: amygdalaState.salienceArousal,
+      BasalGanglia: bgState.thalamicDisinhibition,
+      Cerebellum: cerebellumState.deepCerebellarOutput,
+      Brainstem: brainstemPopulationNetworkState.ascendingDrive,
+      Hypothalamus: hypoState.orexinArousalDrive,
+      SpinalCord: spinalCordState.motorNeuronDrive,
+    }, 1 + brainstemState.locusCoeruleus * 0.5, developmentalState.structuralPlasticity);
+
+    
     // ১০. নিউরোভাসকুলার ইউনিট ও ব্লাড-ব্রেন ব্যারিয়ার (CBF & Glucose Supply)
     const corticalActivityNorm = Math.min(1.0, Math.max(0.1, (vA1 + vB1 + 130) / 100));
     const nvuState = this.neurovascularUnit.step(corticalActivityNorm, 0.05, dt);
