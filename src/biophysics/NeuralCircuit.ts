@@ -58,6 +58,9 @@ import { BrainstemAutonomicIntegrationEngine, type BrainstemAutonomicState } fro
 import { DefaultModeCognitionEngine, type DefaultModeState } from './DefaultModeCognitionEngine';
 import { CognitiveWorkspaceEngine, type CognitiveWorkspaceState } from './CognitiveWorkspaceEngine';
 import { GlobalCognitiveIntegrationEngine, type GlobalCognitiveState } from './GlobalCognitiveIntegrationEngine';
+import { LanguageSemanticProcessingEngine, type LanguageSemanticState } from './LanguageSemanticProcessingEngine';
+import { SocialMentalizingEngine, type SocialMentalizingState } from './SocialMentalizingEngine';
+import { GoalDecisionIntegrationEngine, type GoalDecisionState } from './GoalDecisionIntegrationEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -115,6 +118,9 @@ export interface CircuitState {
   defaultMode: DefaultModeState;
   cognitiveWorkspace: CognitiveWorkspaceState;
   globalCognitive: GlobalCognitiveState;
+  languageSemantic: LanguageSemanticState;
+  socialMentalizing: SocialMentalizingState;
+  goalDecision: GoalDecisionState;
 }
 
 export class NeuralCircuit {
@@ -150,6 +156,9 @@ export class NeuralCircuit {
   private defaultMode = new DefaultModeCognitionEngine();
   private cognitiveWorkspace = new CognitiveWorkspaceEngine();
   private globalCognitive = new GlobalCognitiveIntegrationEngine();
+  private languageSemantic = new LanguageSemanticProcessingEngine();
+  private socialMentalizing = new SocialMentalizingEngine();
+  private goalDecision = new GoalDecisionIntegrationEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -190,6 +199,9 @@ export class NeuralCircuit {
     this.defaultMode = new DefaultModeCognitionEngine();
     this.cognitiveWorkspace = new CognitiveWorkspaceEngine();
     this.globalCognitive = new GlobalCognitiveIntegrationEngine();
+    this.languageSemantic = new LanguageSemanticProcessingEngine();
+    this.socialMentalizing = new SocialMentalizingEngine();
+    this.goalDecision = new GoalDecisionIntegrationEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -681,6 +693,47 @@ export class NeuralCircuit {
       externalDrive: cognitiveWorkspace.sensoryPriority,
     });
 
+    // Phase 52: language/semantic processing consumes sensory, memory and workspace state.
+    const languageSemantic = this.languageSemantic.step({
+      dtMs: dt,
+      auditoryDrive: auditorySensory.auditoryCortexDrive,
+      visualOrthographicDrive: visualSensory.v1FeatureDrive,
+      lexicalCue: globalCognitive.broadcastAvailability,
+      memoryContext: defaultMode.medialTemporalMemoryCoupling,
+      workspaceBroadcast: globalCognitive.globalBroadcast,
+      attention: cognitiveWorkspace.attentionSelection,
+      recurrentCortex: cognitiveWorkspace.recurrentAmplification,
+      goalStrength: prefrontalExecutive.goalRepresentation,
+    });
+
+    // Phase 53: social mentalizing integrates internal cognition, language, salience and PFC control.
+    const socialMentalizing = this.socialMentalizing.step({
+      dtMs: dt,
+      sensorySocialCue: Math.min(1, somatosensory.corticalS1Drive * 0.35 + visualSensory.v1FeatureDrive * 0.35 + auditorySensory.auditoryCortexDrive * 0.30),
+      languageContext: languageSemantic.contextualMeaning,
+      defaultModeDrive: defaultMode.internalSimulation,
+      prefrontalControl: prefrontalExecutive.cognitiveControl,
+      amygdalaSalience: amygdala.salience,
+      attention: cognitiveWorkspace.attentionSelection,
+      memoryContext: defaultMode.medialTemporalMemoryCoupling,
+      selfRelevance: defaultMode.medialPrefrontalSelfModel,
+      externalOutcome: cognitiveWorkspace.saliencePriority,
+    });
+
+    // Phase 54: goal/value/conflict integration feeds the existing basal-ganglia action selector.
+    const goalDecision = this.goalDecision.step({
+      dtMs: dt,
+      workspaceBroadcast: globalCognitive.globalBroadcast,
+      goalStrength: prefrontalExecutive.goalRepresentation,
+      dopamine: this.neuromodulatorSystem.getState().dopamine,
+      amygdalaSalience: amygdala.salience,
+      interoceptiveUrgency: interoceptiveSalience.actionUrgency,
+      pfcControl: prefrontalExecutive.cognitiveControl,
+      basalGangliaSelection: basalGanglia.actionSelection,
+      motorReadiness: motorSystem.integratedMotorCommand,
+      socialContext: socialMentalizing.socialDecisionContext,
+    });
+
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
@@ -755,6 +808,9 @@ export class NeuralCircuit {
       defaultMode,
       cognitiveWorkspace,
       globalCognitive,
+      languageSemantic,
+      socialMentalizing,
+      goalDecision,
     };
   }
 
@@ -833,6 +889,9 @@ export class NeuralCircuit {
   public getDefaultMode(): DefaultModeCognitionEngine { return this.defaultMode; }
   public getCognitiveWorkspace(): CognitiveWorkspaceEngine { return this.cognitiveWorkspace; }
   public getGlobalCognitive(): GlobalCognitiveIntegrationEngine { return this.globalCognitive; }
+  public getLanguageSemantic(): LanguageSemanticProcessingEngine { return this.languageSemantic; }
+  public getSocialMentalizing(): SocialMentalizingEngine { return this.socialMentalizing; }
+  public getGoalDecision(): GoalDecisionIntegrationEngine { return this.goalDecision; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -868,6 +927,9 @@ export class NeuralCircuit {
     this.defaultMode.reset();
     this.cognitiveWorkspace.reset();
     this.globalCognitive.reset();
+    this.languageSemantic.reset();
+    this.socialMentalizing.reset();
+    this.goalDecision.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();
