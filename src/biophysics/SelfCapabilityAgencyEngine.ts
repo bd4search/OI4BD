@@ -1,0 +1,9 @@
+export interface SelfCapabilityAgencyState{timeMs:number;capabilityEstimate:number;limitationEstimate:number;agencyEstimate:number;controlEfficacy:number;actionOwnership:number;capabilityConfidence:number;agencyError:number;}
+export interface SelfCapabilityAgencyInput{dtMs:number;executiveControl:number;executiveStability:number;actionConfidence:number;policyStability:number;motorPrediction:number;actionOutcome:number;planningControl:number;predictionError:number;bodyStability:number;}
+const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));const s=(x:number,t:number,d:number,tau=480)=>x+(t-x)*(1-Math.exp(-d/tau));
+export class SelfCapabilityAgencyEngine{private state:SelfCapabilityAgencyState={timeMs:0,capabilityEstimate:0,limitationEstimate:0,agencyEstimate:0,controlEfficacy:0,actionOwnership:0,capabilityConfidence:0,agencyError:0};
+step(i:SelfCapabilityAgencyInput){const d=Math.max(.1,i.dtMs),ec=c(i.executiveControl),es=c(i.executiveStability),ac=c(i.actionConfidence),ps=c(i.policyStability),mp=c(i.motorPrediction),ao=c(i.actionOutcome),pc=c(i.planningControl),pe=c(i.predictionError),bs=c(i.bodyStability);
+const efficacy=c(.30*ec+.25*es+.20*mp+.15*ao+.10*bs);
+const x={timeMs:this.state.timeMs+d,capabilityEstimate:c(.30*ec+.20*es+.20*ps+.15*mp+.15*pc),limitationEstimate:c(.35*pe+.25*(1-mp)+.20*(1-ao)+.20*(1-bs)),agencyEstimate:c(.30*ec+.25*ac+.20*ao+.15*ps+.10*efficacy),controlEfficacy:efficacy,actionOwnership:c(.35*ao+.25*ac+.20*ec+.20*ps),capabilityConfidence:c(.35*ac+.25*ps+.20*mp+.20*(1-pe)),agencyError:c(.45*pe+.25*(1-ao)+.20*(1-ps)+.10*(1-ec))};
+for(const k of Object.keys(x) as (keyof SelfCapabilityAgencyState)[])this.state[k]=k==='timeMs'?x[k]:s(this.state[k],x[k],d);return {...this.state}}
+reset(){this.state={timeMs:0,capabilityEstimate:0,limitationEstimate:0,agencyEstimate:0,controlEfficacy:0,actionOwnership:0,capabilityConfidence:0,agencyError:0}}}
