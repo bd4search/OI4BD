@@ -24,7 +24,7 @@ export class NeuralCircuit109to112 extends NeuralCircuit105to108{
 
  public step(dt:number,externalInjections:Map<string,number>=new Map(),input:OrganicBrain109to112Input={}):OrganicBrain109to112State{
   const base=super.step(dt,externalInjections,input);
-  const sleep=input.sleepState??(base.globalBrainStateTransition.sleepDrive>base.globalBrainStateTransition.remDrive?'NREM':'Wake');
+  const sleep=input.sleepState??(base.globalBrainStateTransition.sleepDrive>0.5?'NREM':'Wake');
   const memoryDrive=c(input.memoryLearningDrive??base.predictiveProcessing.learningDrive);
   const replay=this.replayEngine.step({
    dtMs:dt,sleepState:sleep,slowWaveActivity:sleep==='NREM'?0.75:0.18,
