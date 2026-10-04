@@ -69,3 +69,6 @@ jobs:
 
       - name: Phase 49-51 cognitive integration verification
         run: bunx tsx src/biophysics/tests/phase49To51Verification.ts
+
+      - name: Phase 52-54 language social decision verification
+        run: bunx tsx src/biophysics/tests/phase52To54Verification.ts

@@ -1132,3 +1132,35 @@ Global neuronal workspace work proposes recurrent amplification/ignition and bro
 - Failure risk: treating attention as a replacement for the existing brain-state controller. Root cause: attention appears in several cortical networks. Design lesson: BrainStateControlEngine remains the canonical arousal/attention source; Phase 50 transforms its gain together with sensory, goal and salience signals.
 - Failure risk: equating workspace ignition with proven subjective consciousness. Root cause: global-workspace terminology is often interpreted too strongly. Design lesson: Phase 51 names its output consciousAccess but documents it as bounded neural-access state only.
 - Regression protection: direct Phase 49–51 verification, integrated state/reset checks, and the complete historical CI workflow.
+
+## Phase 52–54 — Language/semantic processing, social mentalizing, goal/decision integration
+
+### Dependency map
+- Phase 52 consumes existing auditory/visual sensory states, Phase 49 hippocampal/internal context, Phase 50 workspace attention and Phase 51 global broadcast to model distributed lexical, semantic, syntactic and articulation-planning state.
+- Phase 53 consumes multimodal social cues, Phase 49 internal cognition, Phase 52 language context, Phase 44 amygdala salience, Phase 46 executive control and memory context to model agent representation, intention/belief inference and perspective taking.
+- Phase 54 consumes Phase 51 global broadcast, Phase 46 executive control, Phase 44/47 salience and urgency, authoritative dopamine, existing Phase 37 basal-ganglia selection and Phase 39 motor readiness to model value, conflict, evidence, commitment and decision confidence.
+- NeuralCircuit remains connectivity owner; NeuromodulatorSystem remains chemical owner; HippocampusCircuit/BiologicalMemorySubstrateEngine remain memory owners; BasalGangliaActionSelectionEngine remains action-selection owner.
+
+### বৈজ্ঞানিক ভিত্তি
+Language neuroscience supports distributed temporal–frontal networks for lexical, semantic and syntactic processing, with dorsal and ventral pathways connecting language-relevant temporal and frontal regions (PMID 22013214; PMID 23146876). Large meta-analysis also finds bilateral fronto-temporal engagement with semantic specificity in temporal/frontal regions (PMID 37768610). citeturn0search1turn0search4turn0search23
+Social cognition/mentalizing consistently recruits medial prefrontal and temporoparietal regions, with task-dependent contributions from temporal and parietal areas; recent work continues to refine the computational interpretation of TPJ activity (PMID 18381770; PMID 27073047; PMID 39389437). citeturn0search0turn0search12turn0search5
+Decision making depends on interacting prefrontal, limbic and basal-ganglia networks rather than a single controller; PFC supports value computations and flexible multi-attribute choice while basal ganglia contributes value-guided selection (PMID 21534649; PMID 23037641; PMID 25032497). citeturn0search10turn0search13turn0search24
+
+### Implementation boundaries
+- LanguageSemanticProcessingEngine is a reduced-order population/state model; it does not reconstruct individual Broca/Wernicke neurons, phoneme acoustics, detailed white-matter tract anatomy or a full grammar parser.
+- SocialMentalizingEngine models bounded mental-state inference variables; it does not claim literal access to another person's mind and does not create a separate social-memory database.
+- GoalDecisionIntegrationEngine models value/conflict/evidence/commitment states and consumes existing action selection; it does not replace basal-ganglia connectivity or create a second motor controller.
+- No external database, flat-file cognitive memory, duplicate neuromodulator store or duplicate ATP ledger was introduced.
+
+### Verification and regression protection
+- Phase 52 verifies stronger language/context signals increase semantic activation and contextual meaning, plus reset.
+- Phase 53 verifies stronger social cues and executive/internal context increase intention inference and perspective taking, plus reset.
+- Phase 54 verifies coherent goal/value/action evidence increases utility, commitment and confidence, plus reset.
+- Integrated NeuralCircuit checks exposure and reset of all three states.
+- CI keeps every historical verification suite through Phase 51 mandatory before Phase 52–54.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: turning language processing into a separate symbolic database. Root cause: lexical/semantic systems are often represented as stored dictionaries. Design lesson: Phase 52 keeps only dynamic neural state and consumes existing memory/workspace signals.
+- Failure risk: treating theory-of-mind output as literal mind reading. Root cause: mentalizing terminology can overstate what neural inference represents. Design lesson: Phase 53 exposes inference/confidence-like state variables only.
+- Failure risk: bypassing existing basal-ganglia action selection. Root cause: decision-making models often collapse decision and action into one box. Design lesson: Phase 54 computes decision evidence/commitment and consumes the existing basal-ganglia/motor states.
+- Regression protection: direct Phase 52–54 verification, integrated reset checks, and full historical CI.
