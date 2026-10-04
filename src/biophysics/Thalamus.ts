@@ -72,14 +72,14 @@ export class Thalamus {
     if (!Number.isFinite(input.dtMs) || input.dtMs < 0) throw new Error('dtMs must be finite and non-negative');
     this.timeMs += input.dtMs;
 
-    const visual = c(input.visualDrive);
-    const auditory = c(input.auditoryDrive);
-    const somatic = c(input.somatosensoryDrive);
-    const motor = c(input.motorDrive);
-    const cognitive = c(input.cognitiveDrive);
-    const limbic = c(input.limbicDrive);
-    const feedback = c(input.corticalFeedback);
-    const arousal = c(input.brainstemArousal);
+    const visual = c(input.visualDrive ?? 0);
+    const auditory = c(input.auditoryDrive ?? 0);
+    const somatic = c(input.somatosensoryDrive ?? 0);
+    const motor = c(input.motorDrive ?? 0);
+    const cognitive = c(input.cognitiveDrive ?? 0);
+    const limbic = c(input.limbicDrive ?? 0);
+    const feedback = c(input.corticalFeedback ?? 0);
+    const arousal = c(input.brainstemArousal ?? 0);
     const gain = Math.max(0.1, Math.min(2, input.neuromodulatoryGain ?? 1));
     const sleep = c(input.sleepFraction);
 
