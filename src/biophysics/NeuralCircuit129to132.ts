@@ -18,7 +18,7 @@ export class NeuralCircuit129to132 extends NeuralCircuit127to128 {
  private curiosityEngine=new IntrinsicCuriosityEngine();
  private informationEngine=new InformationGainEngine();
  private activeEngine=new ActiveLearningEngine();
- private integrationEngine=new IntrinsicLearningIntegrationEngine();
+ private intrinsicIntegrationEngine=new IntrinsicLearningIntegrationEngine();
  public step(dt:number,externalInjections:Map<string,number>=new Map(),input:OrganicBrain129to132Input={}):OrganicBrain129to132State{
   const base=super.step(dt,externalInjections,input);
   const novelty=c(input.curiosityNovelty??base.episodicMemoryDynamics.noveltySignal);
@@ -29,8 +29,8 @@ export class NeuralCircuit129to132 extends NeuralCircuit127to128 {
   const curiosity=this.curiosityEngine.step({dtMs:dt,memory:base.unifiedMemory,language:base.languageLearning,context:base.continuousConversationContext,predictionError,novelty,uncertainty,attention,learningProgress:progress,homeostaticReserve:c(base.wholeSystemHomeostasis.homeostaticReserve)});
   const information=this.informationEngine.step({dtMs:dt,memory:base.unifiedMemory,language:base.languageLearning,curiosity,predictionError,priorKnowledge:c(input.priorKnowledge??base.unifiedMemory.semantic),novelty,feedbackQuality:c(input.feedbackQuality??base.conversationLearning.socialLearning),sourceConfidence:c(input.sourceConfidence??base.conversationLearning.semanticIntegration)});
   const active=this.activeEngine.step({dtMs:dt,memory:base.unifiedMemory,working:base.workingMemoryDynamics,information,curiosity,uncertainty,goalRelevance:c(input.activeGoalRelevance??base.goalDecision.goalUtility),actionBias:c(base.goalDecision.actionBias),attention,cognitiveLoad:c(base.workingMemoryDynamics.overloadRisk),novelty});
-  const integration=this.integrationEngine.step({dtMs:dt,memory:base.unifiedMemory,reconsolidation:base.memoryReconsolidation,curiosity,information,active,languagePlasticity:c(base.languageLearning.languagePlasticity),predictionError,sleepConsolidation:c(base.engramConsolidation.consolidationGain),homeostaticReserve:c(base.wholeSystemHomeostasis.homeostaticReserve)});
+  const integration=this.intrinsicIntegrationEngine.step({dtMs:dt,memory:base.unifiedMemory,reconsolidation:base.memoryReconsolidation,curiosity,information,active,languagePlasticity:c(base.languageLearning.languagePlasticity),predictionError,sleepConsolidation:c(base.engramConsolidation.consolidationGain),homeostaticReserve:c(base.wholeSystemHomeostasis.homeostaticReserve)});
   return {...base,intrinsicCuriosity:curiosity,informationGain:information,activeLearning:active,intrinsicLearningIntegration:integration};
  }
- public reset():void{super.reset();this.curiosityEngine.reset();this.informationEngine.reset();this.activeEngine.reset();this.integrationEngine.reset();}
+ public reset():void{super.reset();this.curiosityEngine.reset();this.informationEngine.reset();this.activeEngine.reset();this.intrinsicIntegrationEngine.reset();}
 }
