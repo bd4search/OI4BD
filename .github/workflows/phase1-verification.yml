@@ -102,3 +102,5 @@ jobs:
 
       - name: Phase 82-84 whole system closure biological integration verification
         run: bunx tsx src/biophysics/tests/phase82To84Verification.ts
+- name: Phase 85-96 biological fidelity refinement verification
+        run: bunx tsx src/biophysics/tests/phase85To96Verification.ts
