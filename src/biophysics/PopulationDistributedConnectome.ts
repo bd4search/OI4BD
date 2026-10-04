@@ -45,7 +45,7 @@ export interface PopulationConnectomeState {
   structuralPlasticity: number;
 }
 
-const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
+const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:0));
 const smooth=(x:number,t:number,dt:number,tau:number)=>x+(t-x)*(1-Math.exp(-Math.max(0,dt)/tau));
 const IDS:PopulationId[]=['V1','A1','S1','M1','PFC','Parietal','Temporal','Insula','Cingulate','Thalamus','Hippocampus','Amygdala','BasalGanglia','Cerebellum','Brainstem','Hypothalamus','SpinalCord'];
 const E:(PopulationId|PopulationId[]|number)[][]=[
