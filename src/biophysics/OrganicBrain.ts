@@ -147,6 +147,7 @@ export class OrganicBrain {
     this.interneuronGapJunction = new GapJunction(0.08);
     this.thalamus = new Thalamus();
     this.corticalLaminar = new CorticalLaminarArchitecture();
+    this.corticalColumnNetwork = new CorticalColumnNetwork(4);
     this.brainstem = new Brainstem();
     this.distributedConnectome = new DistributedConnectomeArchitecture();
     this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
@@ -309,7 +310,7 @@ export class OrganicBrain {
       visual: retinaState.opticNerveDrive,
       auditory: cochleaState.auditoryNerveDrive,
       somatosensory: somatosensoryAfferent,
-      motor: Math.max(bgState.thalamicDisinhibition, cerebellumState.deepCerebellarOutput),
+      motor: Math.max(thalamusState.motorRelay, motorGoalTarget),
       association: corticalLaminarState.laminarIntegration,
       limbic: amygdalaState.salienceArousal,
       thalamicHigherOrder: thalamusState.higherOrderRelay,
