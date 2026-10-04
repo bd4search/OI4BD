@@ -113,3 +113,6 @@ jobs:
 
       - name: Phase 105-108 distributed connectome verification
         run: bunx tsx src/biophysics/tests/phase105To108Verification.ts
+
+      - name: Phase 109-112 distributed engram verification
+        run: bunx tsx src/biophysics/tests/phase109To112Verification.ts
