@@ -18,12 +18,13 @@ assert(state.personEncounterMemoryIntegration.identityMemoryCoherence>.08,'Ident
 assert(state.personEncounterMemoryIntegration.personalRecall>.08,'Personal recall integration did not emerge');
 circuit.reset();const reset=circuit.step(.1);assert(reset.personEncounter.timeMs<1&&reset.personOrganicMemory.timeMs<1&&reset.personalMemoryConsolidation.timeMs<1&&reset.personEncounterMemoryIntegration.timeMs<1,'Phase 153-156 reset failed');
 const brain=new OrganicBrain();
-const bs=brain.step(.1,new Map(),0,.8,person);
+let bs=brain.step(.1,new Map(),0,.8,person);
+for(let i=0;i<120;i++)bs=brain.step(.5,new Map(),0,.8,person);
 assert('personEncounter' in bs.cortexState,'OrganicBrain person encounter integration missing');
 assert('personOrganicMemory' in bs.cortexState,'OrganicBrain personal memory integration missing');
 assert('personalMemoryConsolidation' in bs.cortexState,'OrganicBrain personal consolidation integration missing');
 assert('personEncounterMemoryIntegration' in bs.cortexState,'OrganicBrain person-memory integration missing');
-assert(bs.cortexState.personEncounter.authenticationTrust>.05,'OrganicBrain authentication pathway inactive');
+assert(bs.cortexState.personEncounter.authenticationTrust>.08,'OrganicBrain authentication pathway inactive');
 brain.reset();const br=brain.step(.1);assert(br.cortexState.personEncounter.timeMs<1,'OrganicBrain Phase 153-156 reset failed');
 console.log('Phase 153-156 verification: PASS');
 console.log(JSON.stringify({authenticationTrust:state.personEncounter.authenticationTrust,identityRecognition:state.personEncounter.identityRecognition,personTrace:state.personOrganicMemory.personTraceStrength,personalEpisodic:state.personOrganicMemory.personalEpisodicMemory,personalSemantic:state.personOrganicMemory.personalSemanticMemory,longTermStability:state.personalMemoryConsolidation.personalLongTermStability,personalRecall:state.personEncounterMemoryIntegration.personalRecall},null,2));
