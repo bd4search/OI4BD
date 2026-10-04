@@ -17,7 +17,7 @@
  *   ১০. গ্লিয়াল নেটওয়ার্ক, সিএসএফ ও গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন: Kir4.1 K⁺ বাফারিং, ANLS ল্যাকটেট, ও নিদ্রাকালীন ক্লিয়ারেন্স।
  */
 
-import { NeuralCircuit181to184, type OrganicBrain181to184State, type OrganicBrain181to184Input } from './NeuralCircuit181to184';
+import { NeuralCircuit185to188, type OrganicBrain185to188State, type OrganicBrain185to188Input } from './NeuralCircuit185to188';
 import { HippocampusCircuit, type HippocampusState } from './HippocampusCircuit';
 import { NeuromodulatorSystem, type NeuromodulatorLevels } from './NeuromodulatorSystem';
 import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
@@ -33,7 +33,7 @@ import { GapJunction, type GapJunctionState } from './GapJunction';
 export interface OrganicBrainState {
   timeMs: number;
   isSleeping: boolean;
-  cortexState: OrganicBrain181to184State;
+  cortexState: OrganicBrain185to188State;
   hippocampusState: HippocampusState;
   amygdalaState: AmygdalaState;
   basalGangliaState: BasalGangliaState;
@@ -52,7 +52,7 @@ export interface OrganicBrainState {
 
 export class OrganicBrain {
   // ১. কেন্দ্রীয় মস্তিষ্ক অঞ্চলসমূহ
-  private neocortex: NeuralCircuit181to184;
+  private neocortex: NeuralCircuit185to188;
   private hippocampus: HippocampusCircuit;
   private amygdala: Amygdala;
   private basalGanglia: BasalGanglia;
@@ -72,7 +72,7 @@ export class OrganicBrain {
   private thalamocorticalGating: number = 1.0;
 
   constructor() {
-    this.neocortex = new NeuralCircuit181to184();
+    this.neocortex = new NeuralCircuit185to188();
     this.hippocampus = new HippocampusCircuit();
     this.amygdala = new Amygdala();
     this.basalGanglia = new BasalGanglia();
@@ -129,7 +129,7 @@ export class OrganicBrain {
     personalMemory2: any = {},
     organicBody: any = {},
     externalWorld: any = {},
-    sensorimotor: OrganicBrain181to184Input = {}
+    sensorimotor: OrganicBrain185to188Input = {}
   ): OrganicBrainState {
     this.timeMs += dt;
 
@@ -284,7 +284,7 @@ export class OrganicBrain {
     this.neocortex.getNeuromodulatorSystem().triggerAttentionPulse(amount);
   }
 
-  public getNeocortex(): NeuralCircuit181to184 {
+  public getNeocortex(): NeuralCircuit185to188 {
     return this.neocortex;
   }
 
