@@ -1827,6 +1827,37 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 - পরবর্তী roadmap: Phase 177–180 — advanced executive control।
 
 
+## Phase 177–180 — Advanced Executive Control
+
+### Phase 177 — Executive Control
+- `ExecutiveControlEngine.ts` goal maintenance, inhibitory control, conflict monitoring, task-set stability, cognitive control, executive gain এবং control fatigue-এর continuous state তৈরি করে।
+- input আসে existing goal, action urgency, threat, prediction error, working-memory stability, attention এবং task demand থেকে; আলাদা external executive database তৈরি করা হয়নি।
+
+### Phase 178 — Planning & Sequencing
+- `PlanningSequencingEngine.ts` future simulation, plan depth, action-sequence coherence, delayed-consequence evaluation, plan selection, sequence stability এবং planning error মডেল করে।
+- planning state existing goal/action/memory/prediction dynamics-এর উপর causalভাবে নির্ভরশীল।
+
+### Phase 179 — Task Switching & Conflict Resolution
+- `TaskSwitchConflictEngine.ts` task-switch readiness, switch cost, conflict signal, interference suppression, task reconfiguration, flexibility এবং goal conflict continuousভাবে মডেল করে।
+- executive gain, task demand, prediction error, inhibition, novelty এবং task-set stability-এর সঙ্গে coupling রয়েছে।
+
+### Phase 180 — Executive Integration
+- `ExecutiveIntegrationEngine.ts` goal-action arbitration, planning control, conflict resolution, task-switch control, delayed-reward control, executive stability এবং executive-loop integrity একত্র করে।
+- `NeuralCircuit177to180` Phase 173–176-এর উপর authoritative layer হিসেবে এই চারটি engine-কে একই causal chain-এ যুক্ত করে।
+
+### Authoritative Integration
+- `NeuralCircuit177to180` Phase 169–172 → 173–176-এর উপর যুক্ত হয়েছে।
+- `NeuralCircuit181to184` এখন সরাসরি Phase 177–180 inherit করে; ফলে OrganicBrain-এর বর্তমান `NeuralCircuit181to184` path-এর মধ্য দিয়েই executive state authoritative chain-এ প্রবাহিত হয়।
+- `OrganicBrain.step(..., sensorimotor)`-এর existing embodied state থেকে executive control, planning, task switching এবং executive integration উদ্ভূত হয়।
+
+### Verification
+- `src/biophysics/tests/phase177To180Verification.ts` দীর্ঘ runtime boundedness, executive emergence, planning, delayed consequence control, task switching, conflict resolution, integration, OrganicBrain inheritance এবং reset পরীক্ষা করে।
+- CI-তে Phase 177–180 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- Phase 177–180 advanced executive-control computational substrate সম্পন্ন করে; এটি মানব prefrontal cognition বা executive consciousness-এর পূর্ণ সমতুল্য দাবি করে না।
+- পরবর্তী roadmap: Phase 181–184 — metacognitive monitoring ও self-evaluation।
+
 ## Phase 181–184 — Metacognitive Monitoring / Uncertainty / Self-Evaluation
 
 ### Phase 181 — Metacognitive Monitoring
