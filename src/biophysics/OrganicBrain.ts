@@ -31,6 +31,7 @@ import { NeurovascularUnit, type NeurovascularState } from './NeurovascularUnit'
 import { GapJunction, type GapJunctionState } from './GapJunction';
 import { Thalamus, type ThalamusState } from './Thalamus';
 import { CorticalLaminarArchitecture, type CorticalLaminarState } from './CorticalLaminarArchitecture';
+import { CorticalColumnNetwork, type CorticalColumnNetworkState } from './CorticalColumnNetwork';
 import { Brainstem, type BrainstemState } from './Brainstem';
 import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
 import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
@@ -81,6 +82,7 @@ export interface OrganicBrainState {
   wholeBrainAtpPercentage: number;
   thalamusState: ThalamusState;
   corticalLaminarState: CorticalLaminarState;
+  corticalColumnNetworkState: CorticalColumnNetworkState;
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
@@ -112,6 +114,7 @@ export class OrganicBrain {
   private interneuronGapJunction: GapJunction;
   private thalamus: Thalamus;
   private corticalLaminar: CorticalLaminarArchitecture;
+  private corticalColumnNetwork: CorticalColumnNetwork;
   private brainstem: Brainstem;
   private distributedConnectome: DistributedConnectomeArchitecture;
   private developmentalPlasticity: DevelopmentalPlasticityEngine;
@@ -300,9 +303,25 @@ export class OrganicBrain {
       developmentalPlasticity: developmentalState.structuralPlasticity,
     });
 
-    // ৯. distributed recurrent connectome: region-to-region causal loop
+    // ৯. cortical column network: canonical columns + functional cortical areas
+    const corticalColumnNetworkState = this.corticalColumnNetwork.step({
+      dtMs: dt,
+      visual: retinaState.opticNerveDrive,
+      auditory: cochleaState.auditoryNerveDrive,
+      somatosensory: somatosensoryAfferent,
+      motor: Math.max(bgState.thalamicDisinhibition, cerebellumState.deepCerebellarOutput),
+      association: corticalLaminarState.laminarIntegration,
+      limbic: amygdalaState.salienceArousal,
+      thalamicHigherOrder: thalamusState.higherOrderRelay,
+      neuromodulatoryGain: 1 + brainstemState.locusCoeruleus * 0.5,
+      developmentalPlasticity: developmentalState.structuralPlasticity,
+      leftHemisphereDrive: leftCorticalDrive,
+      rightHemisphereDrive: rightCorticalDrive,
+    });
+
+    // ১০. distributed recurrent connectome: region-to-region causal loop
     const distributedConnectomeState = this.distributedConnectome.step(dt, {
-      Cortex: corticalLaminarState.laminarIntegration,
+      Cortex: Math.max(corticalLaminarState.laminarIntegration, corticalColumnNetworkState.functionalIntegration),
       Thalamus: thalamusState.thalamicIntegration,
       Hippocampus: 0.25 + 0.50 * (hippocampusProxy(this.hippocampus)),
       BasalGanglia: 0.25,
@@ -426,6 +445,7 @@ export class OrganicBrain {
       wholeBrainAtpPercentage: wholeBrainAtp,
       thalamusState,
       corticalLaminarState,
+      corticalColumnNetworkState,
       brainstemState,
       distributedConnectomeState,
       developmentalPlasticityState: developmentalState,
@@ -509,6 +529,7 @@ export class OrganicBrain {
 
   public getThalamus(): Thalamus { return this.thalamus; }
   public getCorticalLaminarArchitecture(): CorticalLaminarArchitecture { return this.corticalLaminar; }
+  public getCorticalColumnNetwork(): CorticalColumnNetwork { return this.corticalColumnNetwork; }
   public getBrainstem(): Brainstem { return this.brainstem; }
   public getDistributedConnectome(): DistributedConnectomeArchitecture { return this.distributedConnectome; }
   public getDevelopmentalPlasticity(): DevelopmentalPlasticityEngine { return this.developmentalPlasticity; }
@@ -541,6 +562,7 @@ export class OrganicBrain {
     this.oscillator.reset();
     this.thalamus.reset();
     this.corticalLaminar.reset();
+    this.corticalColumnNetwork.reset();
     this.brainstem.reset();
     this.distributedConnectome.reset();
     this.developmentalPlasticity.reset();
