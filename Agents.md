@@ -1271,3 +1271,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - Dedicated verification: `src/biophysics/tests/phase64To66Verification.ts`; CI executes it after the Phase 61–63 verification.
 - Interface discipline: every integration field was audited against the current authoritative TypeScript interfaces before wiring; no guessed state-field names are permitted.
 - Phase 64–66 biological ownership boundary: these engines represent integration/population dynamics and closed-loop state, while existing sensory, motor, cerebellar, basal-ganglia, interoceptive and predictive engines retain their respective source dynamics.
+
+
+### Phase 67–69 — Neurovascular Coupling + Oxygen/Glucose Dynamics + Metabolic Stress/Recovery
+- Phase 67: `NeurovascularCouplingEngine` converts existing neuronal/synaptic/metabolic demand into bounded vascular tone, cerebral blood flow, neurovascular response and oxygen/glucose delivery.
+- Phase 68: `OxygenGlucoseDynamicsEngine` couples cerebral blood flow and delivered substrates to activity-dependent oxygen/glucose consumption, oxidative metabolism, anaerobic support, energetic sufficiency and metabolic debt.
+- Phase 69: `MetabolicStressRecoveryEngine` closes the feedback loop through hypoxic, substrate, calcium, vascular and inflammatory stress, ion-homeostasis risk, failure risk, recovery drive and adaptive recovery.
+- Integration is implemented through `NeuralCircuit67to69`, extending `NeuralCircuit64to66`. Existing `CellularEnergyIntegrationEngine`, `MetabolicFailureRecoveryEngine`, `MitochondrialQualityControlEngine`, `GlialMetabolicInteractionEngine` and `BloodBrainBarrier` remain authoritative for their existing state domains.
+- No duplicate ATP ledger, vascular database, synaptic graph, or external memory store was introduced.
+- Dedicated verification: `src/biophysics/tests/phase67To69Verification.ts`; CI executes it after Phase 64–66 verification.
+- Interface audit rule: mitochondrial capacity is sourced from the authoritative `functionalCapacity` field; future integration must inspect interfaces before using state fields.
