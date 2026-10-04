@@ -1100,3 +1100,35 @@ The cortical autonomic network includes insular and anterior cingulate regions a
   - Root cause: bounded control variables can look like organ-level simulation.
   - Design lesson: document these as neural drive states only; peripheral organ dynamics remain future dependent modules.
   - Regression protection: no peripheral organ state is created in Phase 48.
+
+## Phase 49–51 — Internal cognition, cognitive workspace, global cognitive integration
+
+### Dependency map
+- Phase 49 consumes existing hippocampal/recurrent cortical state, Phase 46 executive state, Phase 47 interoceptive state and Phase 31–33 brain-state/attention signals to model default-mode-like internal cognition.
+- Phase 50 consumes visual, auditory, somatosensory and olfactory population drives plus Phase 49 internal simulation, Phase 44 salience, Phase 46 executive control and existing thalamocortical/brain-state gating to model selective attention and global workspace access.
+- Phase 51 consumes Phase 50 workspace ignition/broadcast state together with arousal, thalamocortical relay, oscillator state, hippocampal/internal state, executive control and interoceptive/motor-related signals to produce a bounded global cognitive-access state.
+- NeuralCircuit remains the connectivity owner; HippocampusCircuit/BiologicalMemorySubstrateEngine remain memory owners; BrainStateControlEngine remains the canonical arousal/attention state owner; ThalamocorticalRelayEngine remains the relay owner.
+
+### বৈজ্ঞানিক ভিত্তি
+Default-mode network research identifies medial prefrontal, posterior cingulate and medial-temporal subsystems as interacting contributors to internally directed cognition, autobiographical memory and prospection (PMID 18400922; PMID 20226489; PMID 32999307).
+Frontoparietal attention networks integrate sensory feature information with goals and top-down signals to select behaviorally relevant content (PMID 21636849; PMID 29629245).
+Global neuronal workspace work proposes recurrent amplification/ignition and broad availability of selected representations, while attention, working memory and conscious access remain related but distinguishable mechanisms (PMID 32135090; PMID 30061462). A 2026 review emphasizes that GNW is a multilevel biological architecture and remains an active theoretical framework rather than a settled explanation of subjective consciousness (PMID 41927383; PMID 42512519).
+
+### Implementation boundaries
+- DefaultModeCognitionEngine is a reduced-order population/state model; it does not reconstruct individual DMN neurons, precise long-range tract anatomy or subjective selfhood.
+- CognitiveWorkspaceEngine is a bounded attention/selection/ignition state model; it does not create a second synaptic graph or replace thalamocortical/attention ownership.
+- GlobalCognitiveIntegrationEngine models neural access, recurrent integration and global availability. consciousAccess is explicitly an operational neural-access variable, not a claim that the code has reproduced subjective phenomenal consciousness.
+- No external database, flat-file memory store, duplicate neuromodulator reservoir or duplicate ATP ledger was introduced.
+
+### Verification and regression protection
+- Phase 49 verifies increased internal/memory demand raises internal simulation and medial-temporal coupling, plus reset.
+- Phase 50 verifies stronger relevant inputs and attention increase selection, workspace ignition and broadcast availability, plus reset.
+- Phase 51 verifies stronger arousal/workspace/recurrent inputs increase global access, broadcast and cognitive integration, plus reset.
+- Integrated NeuralCircuit checks exposure and reset of all three states.
+- The CI workflow keeps all historical verification suites mandatory before Phase 49–51.
+
+### Failure → root cause → design lesson → regression protection
+- Failure risk: making the default-mode layer a new memory owner. Root cause: DMN activity is strongly associated with autobiographical memory. Design lesson: Phase 49 consumes hippocampal/recurrent signals and does not persist facts independently.
+- Failure risk: treating attention as a replacement for the existing brain-state controller. Root cause: attention appears in several cortical networks. Design lesson: BrainStateControlEngine remains the canonical arousal/attention source; Phase 50 transforms its gain together with sensory, goal and salience signals.
+- Failure risk: equating workspace ignition with proven subjective consciousness. Root cause: global-workspace terminology is often interpreted too strongly. Design lesson: Phase 51 names its output consciousAccess but documents it as bounded neural-access state only.
+- Regression protection: direct Phase 49–51 verification, integrated state/reset checks, and the complete historical CI workflow.

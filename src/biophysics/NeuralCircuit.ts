@@ -55,6 +55,9 @@ import { HypothalamicHomeostasisEngine, type HypothalamicHomeostasisState } from
 import { PrefrontalExecutiveControlEngine, type PrefrontalState } from './PrefrontalExecutiveControlEngine';
 import { InteroceptiveSalienceNetworkEngine, type InteroceptiveState } from './InteroceptiveSalienceNetworkEngine';
 import { BrainstemAutonomicIntegrationEngine, type BrainstemAutonomicState } from './BrainstemAutonomicIntegrationEngine';
+import { DefaultModeCognitionEngine, type DefaultModeState } from './DefaultModeCognitionEngine';
+import { CognitiveWorkspaceEngine, type CognitiveWorkspaceState } from './CognitiveWorkspaceEngine';
+import { GlobalCognitiveIntegrationEngine, type GlobalCognitiveState } from './GlobalCognitiveIntegrationEngine';
 
 export interface SynapticConnection {
   id: string;
@@ -109,6 +112,9 @@ export interface CircuitState {
   prefrontalExecutive: PrefrontalState;
   interoceptiveSalience: InteroceptiveState;
   brainstemAutonomic: BrainstemAutonomicState;
+  defaultMode: DefaultModeState;
+  cognitiveWorkspace: CognitiveWorkspaceState;
+  globalCognitive: GlobalCognitiveState;
 }
 
 export class NeuralCircuit {
@@ -141,6 +147,9 @@ export class NeuralCircuit {
   private prefrontalExecutive = new PrefrontalExecutiveControlEngine();
   private interoceptiveSalience = new InteroceptiveSalienceNetworkEngine();
   private brainstemAutonomic = new BrainstemAutonomicIntegrationEngine();
+  private defaultMode = new DefaultModeCognitionEngine();
+  private cognitiveWorkspace = new CognitiveWorkspaceEngine();
+  private globalCognitive = new GlobalCognitiveIntegrationEngine();
   private connections: Map<string, SynapticConnection> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
@@ -178,6 +187,9 @@ export class NeuralCircuit {
     this.prefrontalExecutive = new PrefrontalExecutiveControlEngine();
     this.interoceptiveSalience = new InteroceptiveSalienceNetworkEngine();
     this.brainstemAutonomic = new BrainstemAutonomicIntegrationEngine();
+    this.defaultMode = new DefaultModeCognitionEngine();
+    this.cognitiveWorkspace = new CognitiveWorkspaceEngine();
+    this.globalCognitive = new GlobalCognitiveIntegrationEngine();
   }
 
   public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
@@ -618,6 +630,57 @@ export class NeuralCircuit {
       gastrointestinalDrive: hypothalamicHomeostasis.hungerDrive * 0.6 + hypothalamicHomeostasis.thirstDrive * 0.4,
     });
 
+    // Phase 49: default-mode/internal cognition integrates hippocampal context, recurrent cortex,
+    // self-relevance and the balance between external sensory engagement and internal simulation.
+    const defaultMode = this.defaultMode.step({
+      dtMs: dt,
+      hippocampalMemoryDrive: Math.min(1, microcircuitState.netDrive * 0.55 + this.corticalMicrocircuit.getState().recurrentAmplification * 0.45),
+      recurrentCorticalDrive: microcircuitState.netDrive,
+      sensoryLoad: Math.min(1, (visualSensory.v1FeatureDrive + auditorySensory.auditoryCortexDrive + somatosensory.corticalS1Drive + olfactory.piriformAssociationDrive) / 4),
+      attentionExternal: brainStateControl.attention,
+      selfRelevance: Math.min(1, prefrontalExecutive.goalRepresentation * 0.65 + interoceptiveSalience.autonomicAwareness * 0.35),
+      memoryRetrieval: Math.min(1, microcircuitState.recurrentAmplification),
+      prospectionDemand: Math.min(1, prefrontalExecutive.workingMemoryStability * 0.6 + brainStateControl.learningGate * 0.4),
+      socialContext: Math.min(1, prefrontalExecutive.goalRepresentation * 0.35 + amygdala.salience * 0.25 + interoceptiveSalience.salienceDrive * 0.4),
+      arousal: brainStateControl.arousal,
+    });
+
+    // Phase 50: attention selects among sensory, internal, salience and goal representations.
+    const cognitiveWorkspace = this.cognitiveWorkspace.step({
+      dtMs: dt,
+      visualDrive: visualSensory.v1FeatureDrive,
+      auditoryDrive: auditorySensory.auditoryCortexDrive,
+      somatosensoryDrive: somatosensory.corticalS1Drive,
+      olfactoryDrive: olfactory.piriformAssociationDrive,
+      internalDrive: defaultMode.internalSimulation,
+      salienceDrive: interoceptiveSalience.salienceDrive + amygdala.salience * 0.5,
+      goalStrength: prefrontalExecutive.cognitiveControl,
+      attentionGain: brainStateControl.attention,
+      thalamicRelay: thalamocortical.tonicTransmission,
+      arousal: brainStateControl.arousal,
+      recurrentCorticalDrive: microcircuitState.netDrive,
+    });
+
+    // Phase 51: global access integrates recurrent amplification, thalamocortical gating,
+    // memory, executive, interoceptive and motor states into a bounded cognitive-access state.
+    const globalCognitive = this.globalCognitive.step({
+      dtMs: dt,
+      arousal: brainStateControl.arousal,
+      attentionSelection: cognitiveWorkspace.attentionSelection,
+      workspaceIgnition: cognitiveWorkspace.workspaceIgnition,
+      broadcastAvailability: cognitiveWorkspace.broadcastAvailability,
+      recurrentAmplification: cognitiveWorkspace.recurrentAmplification,
+      thalamicRelay: thalamocortical.tonicTransmission,
+      gammaPower: oscState.gammaPower,
+      thetaPower: oscState.thetaPower,
+      hippocampalMemoryDrive: defaultMode.medialTemporalMemoryCoupling,
+      prefrontalControl: prefrontalExecutive.cognitiveControl,
+      interoceptiveSalience: interoceptiveSalience.salienceDrive,
+      motorSelection: 0,
+      internalDrive: defaultMode.internalSimulation,
+      externalDrive: cognitiveWorkspace.sensoryPriority,
+    });
+
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
@@ -689,6 +752,9 @@ export class NeuralCircuit {
       prefrontalExecutive,
       interoceptiveSalience,
       brainstemAutonomic,
+      defaultMode,
+      cognitiveWorkspace,
+      globalCognitive,
     };
   }
 
@@ -764,6 +830,9 @@ export class NeuralCircuit {
   public getPrefrontalExecutive(): PrefrontalExecutiveControlEngine { return this.prefrontalExecutive; }
   public getInteroceptiveSalience(): InteroceptiveSalienceNetworkEngine { return this.interoceptiveSalience; }
   public getBrainstemAutonomic(): BrainstemAutonomicIntegrationEngine { return this.brainstemAutonomic; }
+  public getDefaultMode(): DefaultModeCognitionEngine { return this.defaultMode; }
+  public getCognitiveWorkspace(): CognitiveWorkspaceEngine { return this.cognitiveWorkspace; }
+  public getGlobalCognitive(): GlobalCognitiveIntegrationEngine { return this.globalCognitive; }
 
   public reset(): void {
     this.timeMs = 0;
@@ -796,6 +865,9 @@ export class NeuralCircuit {
     this.prefrontalExecutive.reset();
     this.interoceptiveSalience.reset();
     this.brainstemAutonomic.reset();
+    this.defaultMode.reset();
+    this.cognitiveWorkspace.reset();
+    this.globalCognitive.reset();
     this.previousVoltages.clear();
     this.connections.forEach((c) => {
       c.axon.reset();

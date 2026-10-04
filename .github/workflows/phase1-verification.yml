@@ -66,3 +66,6 @@ jobs:
 
       - name: Phase 46-48 executive interoceptive autonomic verification
         run: bunx tsx src/biophysics/tests/phase46To48Verification.ts
+
+      - name: Phase 49-51 cognitive integration verification
+        run: bunx tsx src/biophysics/tests/phase49To51Verification.ts
