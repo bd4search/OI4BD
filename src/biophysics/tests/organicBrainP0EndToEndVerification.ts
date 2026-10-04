@@ -70,12 +70,29 @@ if (preResetTime <= 0) throw new Error('OrganicBrain did not advance');
 
 brain.reset();
 const reset = brain.step(1, new Map(), 0, 0);
+const fresh = new OrganicBrain();
+fresh.setBiologicalAgeDays(9000);
+const freshBaseline = fresh.step(1, new Map(), 0, 0);
 
 if (reset.timeMs !== 1) throw new Error('OrganicBrain reset time failed');
-if (reset.thalamusState.thalamocorticalGate !== 0) throw new Error('Thalamus reset failed');
-if (reset.corticalLaminarState.layer4Entry !== 0) throw new Error('Cortical laminar reset failed');
-if (reset.brainstemState.ascendingArousalDrive !== 0) throw new Error('Brainstem reset failed');
-if (reset.distributedConnectomeState.causalClosure !== 0) throw new Error('Connectome reset failed');
+// A reset must reproduce the same deterministic biological baseline as a fresh
+// adult brain. The retinal background pathway is intentionally non-zero even
+// without explicit visual input, so exact-zero thalamic gating is not a valid
+// reset invariant.
+const resetEquivalent = (a: number, b: number, tolerance = 1e-9) =>
+  Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tolerance;
+if (!resetEquivalent(reset.thalamusState.thalamocorticalGate, freshBaseline.thalamusState.thalamocorticalGate)) {
+  throw new Error('Thalamus reset failed to reproduce fresh baseline');
+}
+if (!resetEquivalent(reset.corticalLaminarState.layer4Entry, freshBaseline.corticalLaminarState.layer4Entry)) {
+  throw new Error('Cortical laminar reset failed to reproduce fresh baseline');
+}
+if (!resetEquivalent(reset.brainstemState.ascendingArousalDrive, freshBaseline.brainstemState.ascendingArousalDrive)) {
+  throw new Error('Brainstem reset failed to reproduce fresh baseline');
+}
+if (!resetEquivalent(reset.distributedConnectomeState.causalClosure, freshBaseline.distributedConnectomeState.causalClosure)) {
+  throw new Error('Connectome reset failed to reproduce fresh baseline');
+}
 if (reset.developmentalPlasticityState.stage !== 'adult') {
   throw new Error('OrganicBrain reset unexpectedly changed biological age regime');
 }
