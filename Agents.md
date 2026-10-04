@@ -1331,3 +1331,37 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - No duplicate whole-brain neuron graph, external database, memory store or replacement homeostatic controller was introduced.
 - Dedicated verification: `src/biophysics/tests/phase82To84Verification.ts`; CI executes it after Phase 79–81 verification.
 - Phase 84 validation separates structural coverage/reset checks from dynamic stability metrics; it does not claim that a single scalar score is equivalent to biological equivalence.
+
+
+## Phase 85–96 — Biological Fidelity Refinement Wave
+
+### উদ্দেশ্য
+Phase 84-এর whole-system closure-এর উপর ভিত্তি করে এখন molecular → cellular → glial → systems variability স্তরে refinement যোগ করা হয়েছে। এগুলো existing authoritative engines-কে প্রতিস্থাপন করে না; বরং তাদের state থেকে bounded biological dynamics তৈরি করে এবং একই circuit state-এ ফেরত দেয়।
+
+### Phase 85–87 — Molecular Signaling + Receptor Trafficking + Protein-Synthesis Coupling
+- `MolecularSignalTransductionEngine.ts` intracellular Ca²⁺ drive, cAMP, IP3/DAG, kinase activation, AMPA/NMDA/GABA receptor surface state, receptor trafficking, protein-synthesis drive এবং molecular memory trace বজায় রাখে।
+- Existing synaptic plasticity, predictive learning এবং neuromodulatory systems remain authoritative; এই layer কোনো দ্বিতীয় synaptic-weight store তৈরি করে না।
+
+### Phase 88–90 — Ion Homeostasis + Calcium Clearance + Cellular Stress/Repair
+- `CellularHomeostasisRefinementEngine.ts` Na⁺ load, K⁺/Cl⁻ balance, Ca²⁺ clearance, osmotic stability, ROS load, autophagy drive, membrane integrity এবং recovery drive একত্রে model করে।
+- Existing mitochondria/ATP এবং metabolic-stress owners authoritative থাকে; নতুন engine আলাদা ATP ledger তৈরি করে না।
+
+### Phase 91–93 — Astrocyte + Microglia/Complement + Oligodendrocyte/Myelin Coupling
+- `GliaImmuneMyelinPlasticityEngine.ts` astrocyte support, microglial surveillance, complement tagging, pruning pressure, inflammatory tone, oligodendrocyte support, activity-dependent myelin plasticity এবং repair drive model করে।
+- Existing astrocyte, microglia, complement-surveillance এবং oligodendrocyte implementations authoritative থাকে; এই layer তাদের supervisory coupling state।
+
+### Phase 94–96 — Biological Variability + Resilience + Perturbation Tolerance
+- `BiologicalVariabilityResilienceEngine.ts` deterministic bounded noise, cellular heterogeneity, adaptive gain, resilience, perturbation tolerance, criticality distance, stochastic coherence এবং robustness model করে।
+- Variability deterministic রাখা হয়েছে যাতে CI regression reproducible থাকে; uncontrolled random state ব্যবহার করা হয়নি।
+
+### Integration
+- `NeuralCircuit85to96.ts` Phase 82–84-এর authoritative circuit-এর উপর চারটি refinement engine সংযুক্ত করে।
+- কোনো দ্বিতীয় neuron graph, synaptic graph, ATP ledger, neuromodulator reservoir বা external memory store যোগ করা হয়নি।
+- Dedicated verification: `src/biophysics/tests/phase85To96Verification.ts`
+- CI এখন Phase 1–84 historical suite-এর পরে Phase 85–96 verification-ও চালায়।
+
+### Permanent implementation rule
+- 85–96-কে biological refinement wave হিসেবে গণ্য করতে হবে, “human-brain equivalence” দাবি হিসেবে নয়।
+- নতুন refinement যোগ করার আগে authoritative state interface সরাসরি inspect করতে হবে; অনুমান করে field name ব্যবহার করা যাবে না।
+- প্রতিটি refinement-এর direct test, integrated circuit test এবং reset test থাকতে হবে।
+- Phase 96-এর পর work চলমান refinement cycle হিসেবে চলবে; নতুন phase তৈরি করার সময় একই ownership, interface-audit এবং regression-protection নিয়ম বজায় রাখতে হবে।
