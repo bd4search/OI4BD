@@ -1291,3 +1291,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - No duplicate hormone database, external storage, second autonomic graph, or replacement hypothalamic engine was introduced.
 - Dedicated verification: `src/biophysics/tests/phase70To72Verification.ts`; CI executes it after Phase 67–69 verification.
 - Interface audit rule: sleep state is derived from the authoritative `SleepCircadianState` drives (`nremDrive` + `remDrive`), because no `sleepFraction` field exists.
+
+
+### Phase 73–75 — Reinforcement Learning Refinement + Continual Learning + Forgetting/Reconsolidation
+- Phase 73: `ReinforcementLearningRefinementEngine` refines reward prediction error, positive/negative RPE, value update, action-value/policy bias, exploration, dopamine learning gate and reinforcement gain from existing goal-decision and neuromodulatory states.
+- Phase 74: `ContinualLearningEngine` balances new-learning eligibility against consolidation/stability pressure, plasticity budget, retention, interference and catastrophic-interference risk, producing adaptive capacity.
+- Phase 75: `ForgettingReconsolidationEngine` models retrieval-induced trace lability, reconsolidation, selective retention, trace updating, adaptive forgetting and memory stability using existing episodic and replay/consolidation states.
+- Integration is implemented through `NeuralCircuit73to75`, extending `NeuralCircuit70to72`. Existing episodic memory, consolidation/replay, procedural skill, predictive processing, goal decision and neuromodulator systems remain authoritative.
+- No external memory store, reward database, duplicate synaptic graph or replacement episodic-memory engine was introduced.
+- Dedicated verification: `src/biophysics/tests/phase73To75Verification.ts`; CI executes it after Phase 70–72 verification.
+- Interface audit rule: reward/value comes from `GoalDecisionState.rewardValue`, learning error from `PredictiveProcessingState.globalPredictionError/learningDrive`, and memory/replay from the authoritative `episodicMemory` and `memoryConsolidation` states.
