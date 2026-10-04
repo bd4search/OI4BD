@@ -119,3 +119,5 @@ jobs:
 
       - name: Phase 113-126 full memory language conversation verification
         run: bunx tsx src/biophysics/tests/phase113To126Verification.ts
+      - name: Phase 127-128 continuous conversation learning verification
+        run: bunx tsx src/biophysics/tests/phase127To128Verification.ts
