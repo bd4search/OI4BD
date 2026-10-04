@@ -5,7 +5,7 @@ import type { InformationGainState } from './InformationGainEngine';
 import type { ActiveLearningState } from './ActiveLearningEngine';
 export interface IntrinsicLearningIntegrationState { timeMs:number; intrinsicLearningDrive:number; curiosityMemoryCoupling:number; explorationLearningCoupling:number; plasticityRecruitment:number; schemaFormation:number; longTermKnowledgeGrowth:number; intrinsicLearningStability:number; }
 export interface IntrinsicLearningIntegrationInput { dtMs:number; memory:UnifiedMemoryState; reconsolidation:MemoryReconsolidationState; curiosity:IntrinsicCuriosityState; information:InformationGainState; active:ActiveLearningState; languagePlasticity:number; predictionError:number; sleepConsolidation:number; homeostaticReserve:number; }
-const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0)); const s=(x:number,t:number,dt:number,tau=340)=>x+(t-x)*(1-Math.exp(-dt/tau));
+const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0)); const s=(x:number,t:number,dt:number,tau=220)=>x+(t-x)*(1-Math.exp(-dt/tau));
 export class IntrinsicLearningIntegrationEngine {
  private state:IntrinsicLearningIntegrationState={timeMs:0,intrinsicLearningDrive:0,curiosityMemoryCoupling:0,explorationLearningCoupling:0,plasticityRecruitment:0,schemaFormation:0,longTermKnowledgeGrowth:0,intrinsicLearningStability:0};
  public step(i:IntrinsicLearningIntegrationInput):IntrinsicLearningIntegrationState{
