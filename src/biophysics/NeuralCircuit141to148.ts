@@ -28,7 +28,7 @@ const c=(x:number)=>Math.max(0,Math.min(1,Number.isFinite(x)?x:0));
 export class NeuralCircuit141to148 extends NeuralCircuit133to136 {
   private documentEngine=new WholeDocumentLearningEngine();
   private pdfEngine=new PdfWholeBookIntegrationEngine();
-  private consolidationEngine=new DocumentKnowledgeConsolidationEngine();
+  private documentConsolidationEngine=new DocumentKnowledgeConsolidationEngine();
   private wholePdfEngine=new WholePdfLearningIntegrationEngine();
   private webEngine=new WebSourceLearningEngine();
   private fusionEngine=new WebKnowledgeFusionEngine();
@@ -45,7 +45,7 @@ export class NeuralCircuit141to148 extends NeuralCircuit133to136 {
 
     const document=this.documentEngine.step({dtMs:dt,memory:base.unifiedMemory,socialMemory:base.socialMemoryConsolidation,chunkProgress:progress,sectionProgress:sections,novelty,semanticConsistency:semantic,crossReference:cross,sleepConsolidation:sleep});
     const book=this.pdfEngine.step({dtMs:dt,document,memory:base.unifiedMemory,pageProgress:c(input.pageProgress??progress),sectionProgress:sections,chapterProgress:c(input.chapterProgress??sections),tableFigureSignal:c(input.tableFigureSignal??semantic),crossPageCue:c(input.crossPageCue??cross)});
-    const consolidation=this.consolidationEngine.step({dtMs:dt,document,book,reconsolidation:base.memoryReconsolidation,sleep,sourceConfidence:c(input.sourceConfidence??base.conversationKnowledgeAdaptation.sourceReliability)});
+    const consolidation=this.documentConsolidationEngine.step({dtMs:dt,document,book,reconsolidation:base.memoryReconsolidation,sleep,sourceConfidence:c(input.sourceConfidence??base.conversationKnowledgeAdaptation.sourceReliability)});
     const wholePdf=this.wholePdfEngine.step({dtMs:dt,document,book,consolidation,ingestionProgress:progress});
 
     const web=this.webEngine.step({dtMs:dt,memory:base.unifiedMemory,pdf:wholePdf,contentCoverage:c(input.webContentCoverage??progress),sourceConfidence:c(input.sourceConfidence??.75),novelty:c(input.webNovelty??novelty),semanticQuality:c(input.webSemanticQuality??semantic)});
@@ -56,7 +56,7 @@ export class NeuralCircuit141to148 extends NeuralCircuit133to136 {
 
   public reset():void {
     super.reset();
-    this.documentEngine.reset();this.pdfEngine.reset();this.consolidationEngine.reset();this.wholePdfEngine.reset();
+    this.documentEngine.reset();this.pdfEngine.reset();this.documentConsolidationEngine.reset();this.wholePdfEngine.reset();
     this.webEngine.reset();this.fusionEngine.reset();this.worldEngine.reset();
   }
 }
