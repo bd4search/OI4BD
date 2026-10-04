@@ -72,7 +72,7 @@ assert(reset.internalSelfState.timeMs<1&&reset.selfCapabilityAgency.timeMs<1&&re
 
 const brain=new OrganicBrain();
 let bs=brain.step(.1,new Map(),0,.8,{}, {}, {},input.externalWorld,input);
-for(let i=0;i<1800;i++)bs=brain.step(.1,new Map(),0,.8,{}, input.organicBody, input.externalWorld, input);
+for(let i=0;i<7000;i++)bs=brain.step(.1,new Map(),0,.8,{}, input.organicBody, input.externalWorld, input);
 const cortex:any=bs.cortexState;
 assert('internalSelfState' in cortex,'OrganicBrain internal self-state integration missing');
 assert('selfCapabilityAgency' in cortex,'OrganicBrain capability/agency integration missing');
