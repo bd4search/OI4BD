@@ -1471,3 +1471,36 @@ Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্�
 - Conversation learning এখন stateful biological dynamics; raw conversation text storage এই phase-এর brain-memory substrate নয়।
 - CI verification bounded multi-step learning, memory integration, reconsolidation/forgetting bounds, language plasticity/retention, conversation memory/prediction এবং authoritative `OrganicBrain` reset পরীক্ষা করে।
 - Phase 126 সম্পূর্ণ হলেও human-level language comprehension বা open-domain dialogue শেখা দাবি করা হচ্ছে না; পরবর্তী phase-গুলোতে real text/large-document ingestion ও richer conversational learning যুক্ত হবে।
+
+
+## Phase 127–128 — Continuous Conversation Learning and Knowledge Adaptation
+
+### উদ্দেশ্য
+Phase 125–126-এর conversation-learning foundation-কে ধারাবাহিক, সংশোধনযোগ্য এবং context-preserving learning loop-এ উন্নীত করা হয়েছে। এই layer raw conversation text-এর আলাদা brain-memory database তৈরি করে না; বিদ্যমান distributed engram, unified memory, language plasticity এবং reconsolidation state থেকেই conversation continuity ও knowledge adaptation তৈরি করে।
+
+### Phase 127 — Continuous Conversation Context
+- `ContinuousConversationContextEngine.ts` দীর্ঘ কথোপকথনের context persistence, topic continuity, reference resolution, unresolved prediction, speaker identity, dialogue state, context compression এবং context stability বজায় রাখে।
+- Turn boundary, topic shift, novelty এবং prediction error context state-কে পরিবর্তন করে।
+- Working/semantic memory, language grounding এবং existing conversation-learning state থেকে context continuity তৈরি হয়।
+- কোনো raw transcript store brain-memory substrate হিসেবে যোগ করা হয়নি।
+
+### Phase 128 — Conversation Knowledge Adaptation
+- `ConversationKnowledgeAdaptationEngine.ts` correction sensitivity, belief revision, concept update, conversational schema, feedback learning, source reliability, long-term transfer এবং adaptation stability model করে।
+- Correction ও prediction error retrieval/reconsolidation pathway-এর সঙ্গে যুক্ত; feedback language plasticity ও memory encoding-এ ফিরে যায়।
+- Source confidence সরাসরি knowledge retention-এর gating signal হিসেবে কাজ করে।
+- Existing `MemoryReconsolidationForgettingEngine`-এর retained/reconsolidated state ব্যবহার করা হয়; duplicate memory store তৈরি করা হয়নি।
+
+### Authoritative Integration
+- `NeuralCircuit127to128` এখন Phase 113–126-এর উপর authoritative Phase 127–128 circuit layer।
+- `OrganicBrain` এখন `NeuralCircuit127to128`-কে live neocortical/circuit root হিসেবে ব্যবহার করে।
+- Existing episodic, working, procedural, semantic, unified-memory, reconsolidation এবং conversation engines তাদের নিজ নিজ state ownership বজায় রাখে।
+- Phase 127–128-এর নতুন engines supervisory continuous-learning state যোগ করে এবং existing biological state-এর সঙ্গে causalভাবে যুক্ত থাকে।
+
+### Verification
+- `src/biophysics/tests/phase127To128Verification.ts` bounded multi-turn learning, context persistence, reference resolution, context stability, concept adaptation, belief revision, long-term transfer, finite bounds, authoritative `OrganicBrain` exposure এবং reset যাচাই করে।
+- CI-তে historical verification suite-এর পরে Phase 127–128 verification চালাতে হবে।
+- নতুন phase-এ কোনো state external database বা transcript cache-এ brain memory হিসেবে সংরক্ষণ করা যাবে না।
+
+### Boundary
+- Phase 128 সম্পূর্ণ হলেও এটি মানবসমমান open-domain conversation বা সাধারণ জ্ঞান অর্জনের পূর্ণ সমাধান নয়।
+- পরবর্তী roadmap: Phase 129–132 intrinsic curiosity/active learning; এরপর social learning, complete text learning, full-document learning এবং website/world learning।
