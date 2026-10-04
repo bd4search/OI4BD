@@ -49,13 +49,13 @@ export class NeuralCircuit185to188 extends NeuralCircuit181to184{
    dtMs:dt,selfRepresentation:internal.selfStateRepresentation,
    agencyEstimate:capability.agencyEstimate,actionOwnership:capability.actionOwnership,
    worldStability,worldPredictionError,bodyResponse,actionImpact,predictionError,
-   capabilityEstimate:capability.capabilityEstimate
+   capabilityEstimate:capability.capabilityEstimate,selfPredictionFeedback:c(input.selfPredictionFeedback??0)
   });
 
   const attention=c(input.selfModelAttention??base.unifiedOrganicBrainRuntime.liveIntegrationGain);
   const integration=this.selfModelIntegrationEngine.step({
    dtMs:dt,internal,capability,distinction,
-   metacognitiveStability:metaStability,attention
+   metacognitiveStability:metaStability,attention,selfModelFeedback:c(input.selfPredictionFeedback??0)
   });
 
   return {...base,internalSelfState:internal,selfCapabilityAgency:capability,selfPredictionDistinction:distinction,selfModelIntegration:integration};
