@@ -29,6 +29,11 @@ import { Cerebellum, type CerebellumState } from './Cerebellum';
 import { Hypothalamus, type HypothalamusState } from './Hypothalamus';
 import { NeurovascularUnit, type NeurovascularState } from './NeurovascularUnit';
 import { GapJunction, type GapJunctionState } from './GapJunction';
+import { Thalamus, type ThalamusState } from './Thalamus';
+import { CorticalLaminarArchitecture, type CorticalLaminarState } from './CorticalLaminarArchitecture';
+import { Brainstem, type BrainstemState } from './Brainstem';
+import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
+import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
 
 export interface OrganicBrainState {
   timeMs: number;
@@ -48,6 +53,27 @@ export interface OrganicBrainState {
   thalamocorticalGating: number; // ০ হতে ১ (Sensory Filter)
   corticoHippocampalFeedback: number[]; // সাবিকুলাম থেকে কর্টেক্সে ফিরে আসা সিগন্যাল
   wholeBrainAtpPercentage: number;
+  thalamusState: ThalamusState;
+  corticalLaminarState: CorticalLaminarState;
+  brainstemState: BrainstemState;
+  distributedConnectomeState: DistributedConnectomeArchitectureState;
+  developmentalPlasticityState: DevelopmentalPlasticityState;
+}
+
+
+function cortexStateFallbackEnergy(cortex: NeuralCircuit185to188): number {
+  const state = cortex.getState();
+  const values = Object.values(state.neuronAtpLevels);
+  if (values.length === 0) return 0.85;
+  return Math.max(0, Math.min(1, values.reduce((a, b) => a + b, 0) / values.length / 100));
+}
+
+
+function hippocampusProxy(hippocampus: HippocampusCircuit): number {
+  const state = hippocampus.getState();
+  const values = [...state.subiculumOutput, ...state.ca1Output];
+  if (values.length === 0) return 0;
+  return Math.max(0, Math.min(1, values.reduce((a, b) => a + Math.abs(b), 0) / values.length));
 }
 
 export class OrganicBrain {
@@ -60,6 +86,12 @@ export class OrganicBrain {
   private hypothalamus: Hypothalamus;
   private neurovascularUnit: NeurovascularUnit;
   private interneuronGapJunction: GapJunction;
+  private thalamus: Thalamus;
+  private corticalLaminar: CorticalLaminarArchitecture;
+  private brainstem: Brainstem;
+  private distributedConnectome: DistributedConnectomeArchitecture;
+  private developmentalPlasticity: DevelopmentalPlasticityEngine;
+  private biologicalAgeDays = 9000;
 
   // ২. বায়োকেমিক্যাল ও তরল পরিবেশ
   private neuromodulators: NeuromodulatorSystem;
@@ -80,6 +112,11 @@ export class OrganicBrain {
     this.hypothalamus = new Hypothalamus();
     this.neurovascularUnit = new NeurovascularUnit();
     this.interneuronGapJunction = new GapJunction(0.08);
+    this.thalamus = new Thalamus();
+    this.corticalLaminar = new CorticalLaminarArchitecture();
+    this.brainstem = new Brainstem();
+    this.distributedConnectome = new DistributedConnectomeArchitecture();
+    this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
 
     this.neuromodulators = new NeuromodulatorSystem();
     this.csf = new CerebrospinalFluid();
@@ -135,19 +172,20 @@ export class OrganicBrain {
 
     // ১. হাইপোথ্যালামাস সার্কাডিয়ান ড্রাইভ ও স্লিপ-ওয়েক রিকমেন্ডেশন
     const hypoState = this.hypothalamus.step(dt, this.isSleeping, 0.02);
+    let totalSensoryIntensity = 0;
     if (hypoState.recommendedBrainState === 'Sleep' && !this.isSleeping) {
       // সার্কাডিয়ান ও মেলাটোনিন ড্রাইভের কারণে স্বয়ংক্রিয় নিদ্রা প্রস্তুতি
       this.thalamocorticalGating = 0.05;
     }
 
-    // ২. থ্যালামিক গেটিং ফিল্টার: ঘুমের সময় সেন্সরি ইনপুট প্রায় বন্ধ
-    this.thalamocorticalGating = this.isSleeping ? 0.05 : 1.0;
-    const gatedSensoryInput = new Map<string, number>();
-    let totalSensoryIntensity = 0;
-    externalSensoryInput.forEach((current, id) => {
-      const gated = current * this.thalamocorticalGating;
-      gatedSensoryInput.set(id, gated);
-      totalSensoryIntensity += Math.abs(gated);
+    // ২. developmental substrate: বয়স, অভিজ্ঞতা ও structural plasticity
+    const developmentalState = this.developmentalPlasticity.step({
+      dtMs: dt,
+      biologicalAgeDays: this.biologicalAgeDays,
+      activityLevel: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      trophicSupport: Math.min(1, Math.max(0.4, cortexStateFallbackEnergy(this.neocortex))),
+      sensoryExperience: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      sleepQuality: this.isSleeping ? 0.9 : 0.65,
     });
 
     // ৩. অ্যামিগডালা আবেগ ও সেলিয়েন্স প্রসেসিং
@@ -157,9 +195,74 @@ export class OrganicBrain {
       this.neuromodulators.triggerAttentionPulse(1.5);
     }
 
-    // ৪. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
+    // ৪. brainstem: arousal, autonomic state ও ascending neuromodulatory drive
+    const brainstemState = this.brainstem.step({
+      dtMs: dt,
+      hypothalamicDrive: hypoState.orexinArousalDrive,
+      interoceptiveDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 12)),
+      threatDrive: unconditionedThreat,
+      sensoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      motorDrive: motorGoalTarget,
+      sleepFraction: this.isSleeping ? 1 : 0,
+      cardiovascularError: 0.05,
+      respiratoryError: 0.05,
+      painDrive: unconditionedThreat * 0.5,
+    });
+
+    // ৫. authoritative thalamus: first-order + higher-order + TRN + intralaminar
+    const previousLaminar = this.corticalLaminar.getState();
+    const thalamusState = this.thalamus.step({
+      dtMs: dt,
+      visualDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 12)),
+      auditoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 14)),
+      somatosensoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 16)),
+      motorDrive: motorGoalTarget,
+      cognitiveDrive: Math.min(1, Math.max(0, cortexStateFallbackEnergy(this.neocortex))),
+      limbicDrive: amygdalaState.salienceArousal,
+      corticalFeedback: previousLaminar.layer6CorticothalamicOutput,
+      brainstemArousal: brainstemState.ascendingArousalDrive,
+      neuromodulatoryGain: 1 + brainstemState.locusCoeruleus * 0.5,
+      sleepFraction: this.isSleeping ? 1 : 0,
+    });
+    this.thalamocorticalGating = this.isSleeping
+      ? Math.min(0.12, thalamusState.thalamocorticalGate)
+      : thalamusState.thalamocorticalGate;
+
+    const gatedSensoryInput = new Map<string, number>();
+    externalSensoryInput.forEach((current, id) => {
+      const gated = current * this.thalamocorticalGating;
+      gatedSensoryInput.set(id, gated);
+      totalSensoryIntensity += Math.abs(gated);
+    });
+
+    // ৬. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
     const socialSignal = Math.max(0, Math.min(1, amygdalaState.salienceArousal));
     const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: socialSignal, socialCue: socialSignal, observedBehavior: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedEmotion: socialSignal, observedOutcome: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), identityCue: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialNovelty: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedAction: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialFeedback: socialSignal, socialReward: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedReliability: Math.max(0, Math.min(1, 1 - socialSignal * 0.2)), reciprocity: socialSignal, personEncounter, personalMemory2, organicBody, externalWorld, ...sensorimotor });
+    
+    // ৭. ছয়-স্তরী cortical laminar loop: L4 entry -> L2/3 -> L5 -> L6 -> thalamus
+    const corticalLaminarState = this.corticalLaminar.step({
+      dtMs: dt,
+      thalamicSensoryDrive: thalamusState.sensoryRelay,
+      thalamicHigherOrderDrive: thalamusState.higherOrderRelay,
+      thalamicMotorDrive: thalamusState.motorRelay,
+      associationDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      corticalFeedback: thalamusState.corticothalamicFeedback,
+      neuromodulatoryGain: 1 + brainstemState.locusCoeruleus * 0.5,
+      developmentalPlasticity: developmentalState.structuralPlasticity,
+    });
+
+    // ৮. distributed recurrent connectome: region-to-region causal loop
+    const distributedConnectomeState = this.distributedConnectome.step(dt, {
+      Cortex: corticalLaminarState.laminarIntegration,
+      Thalamus: thalamusState.thalamicIntegration,
+      Hippocampus: 0.25 + 0.50 * (hippocampusProxy(this.hippocampus)),
+      BasalGanglia: 0.25,
+      Cerebellum: 0.25,
+      Brainstem: brainstemState.arousal,
+      Hypothalamus: hypoState.orexinArousalDrive,
+      Amygdala: amygdalaState.salienceArousal,
+    }, 1 + brainstemState.locusCoeruleus * 0.5, developmentalState.structuralPlasticity);
+
 
     // ৫. ইন্টারনিউরনগুলোর মধ্যে Cx36 ইলেকট্রিক্যাল সিন্যাপ্স (Gap Junctions)
     const vPv1 = cortexState.neuronVoltages['Inhibitory_PV1'] ?? -65.0;
@@ -256,6 +359,11 @@ export class OrganicBrain {
       thalamocorticalGating: this.thalamocorticalGating,
       corticoHippocampalFeedback: subiculumFeedback,
       wholeBrainAtpPercentage: wholeBrainAtp,
+      thalamusState,
+      corticalLaminarState,
+      brainstemState,
+      distributedConnectomeState,
+      developmentalPlasticityState: developmentalState,
     };
   }
 
@@ -328,6 +436,16 @@ export class OrganicBrain {
     return this.csf;
   }
 
+  public getThalamus(): Thalamus { return this.thalamus; }
+  public getCorticalLaminarArchitecture(): CorticalLaminarArchitecture { return this.corticalLaminar; }
+  public getBrainstem(): Brainstem { return this.brainstem; }
+  public getDistributedConnectome(): DistributedConnectomeArchitecture { return this.distributedConnectome; }
+  public getDevelopmentalPlasticity(): DevelopmentalPlasticityEngine { return this.developmentalPlasticity; }
+  public setBiologicalAgeDays(ageDays: number): void {
+    if (!Number.isFinite(ageDays) || ageDays < 0) throw new Error('ageDays must be finite and non-negative');
+    this.biologicalAgeDays = ageDays;
+  }
+
   public reset(): void {
     this.timeMs = 0;
     this.isSleeping = false;
@@ -344,5 +462,10 @@ export class OrganicBrain {
     this.csf.reset();
     this.glymphatic.reset();
     this.oscillator.reset();
+    this.thalamus.reset();
+    this.corticalLaminar.reset();
+    this.brainstem.reset();
+    this.distributedConnectome.reset();
+    this.developmentalPlasticity.reset();
   }
 }
