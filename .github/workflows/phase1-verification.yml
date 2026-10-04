@@ -136,5 +136,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase157To160Verification.ts
       - name: Phase 165-168 organic body interoception verification
         run: bunx tsx src/biophysics/tests/phase165To168Verification.ts
+      - name: Phase 169-172 continuous world verification
+        run: bunx tsx src/biophysics/tests/phase169To172Verification.ts
       - name: Phase 129-132 intrinsic curiosity active learning verification
         run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
