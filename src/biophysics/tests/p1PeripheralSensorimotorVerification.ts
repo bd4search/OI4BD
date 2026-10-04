@@ -34,5 +34,18 @@ if(integrated.retinaState.opticNerveDrive<=0||integrated.cochleaState.auditoryNe
 if(integrated.muscleState.force<=0) throw new Error('OrganicBrain motor chain did not reach muscle force');
 brain.reset();
 const resetBrain=brain.step(1,new Map(),0,0);
-if(resetBrain.retinaState.opticNerveDrive!==0||resetBrain.cochleaState.auditoryNerveDrive!==0||resetBrain.muscleState.force!==0) throw new Error('OrganicBrain peripheral reset failed');
+const freshBrain=new OrganicBrain();
+const freshBaseline=freshBrain.step(1,new Map(),0,0);
+const resetEquivalent=(a:number,b:number,tolerance=1e-9)=>
+  Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
+// OrganicBrain contains physiological baseline activity (for example retinal
+// background adaptation), so reset is validated against a fresh baseline rather
+// than an artificial all-zero state.
+if(!resetEquivalent(resetBrain.retinaState.opticNerveDrive,freshBaseline.retinaState.opticNerveDrive)||
+   !resetEquivalent(resetBrain.cochleaState.auditoryNerveDrive,freshBaseline.cochleaState.auditoryNerveDrive)||
+   !resetEquivalent(resetBrain.spinalCordState.motorNeuronDrive,freshBaseline.spinalCordState.motorNeuronDrive)||
+   !resetEquivalent(resetBrain.neuromuscularJunctionState.endplatePotential,freshBaseline.neuromuscularJunctionState.endplatePotential)||
+   !resetEquivalent(resetBrain.muscleState.force,freshBaseline.muscleState.force)) {
+  throw new Error('OrganicBrain peripheral reset failed to reproduce fresh baseline');
+}
 console.log('P1 peripheral sensorimotor verification: GREEN');
