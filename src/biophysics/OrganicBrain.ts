@@ -43,6 +43,8 @@ import { SpinalCord, type SpinalCordState } from './SpinalCord';
 import { NeuromuscularJunction, type NeuromuscularJunctionState } from './NeuromuscularJunction';
 import { Muscle, type MuscleState } from './Muscle';
 import { CorpusCallosum, type CorpusCallosumState } from './CorpusCallosum';
+import { DevelopmentalStructuralRemodeling, type StructuralRemodelingState } from './DevelopmentalStructuralRemodeling';
+import { MolecularRegulationEngine, type MolecularRegulationState } from './MolecularRegulationEngine';
 
 /**
  * @license
@@ -90,6 +92,8 @@ export interface OrganicBrainState {
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
+  structuralRemodelingState: StructuralRemodelingState;
+  molecularRegulationState: MolecularRegulationState;
   retinaState: RetinaState;
   cochleaState: CochleaState;
   spinalCordState: SpinalCordState;
@@ -124,6 +128,8 @@ export class OrganicBrain {
   private brainstem: Brainstem;
   private distributedConnectome: DistributedConnectomeArchitecture;
   private developmentalPlasticity: DevelopmentalPlasticityEngine;
+  private structuralRemodeling: DevelopmentalStructuralRemodeling;
+  private molecularRegulation: MolecularRegulationEngine;
   private biologicalAgeDays = 9000;
   private retina: Retina;
   private cochlea: Cochlea;
@@ -159,6 +165,8 @@ export class OrganicBrain {
     this.brainstem = new Brainstem();
     this.distributedConnectome = new DistributedConnectomeArchitecture();
     this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
+    this.structuralRemodeling = new DevelopmentalStructuralRemodeling();
+    this.molecularRegulation = new MolecularRegulationEngine();
     this.retina = new Retina();
     this.cochlea = new Cochlea();
     this.spinalCord = new SpinalCord();
@@ -450,11 +458,41 @@ export class OrganicBrain {
     }, 1 + brainstemState.locusCoeruleus * 0.5, developmentalState.structuralPlasticity);
 
     
-    // ১০. নিউরোভাসকুলার ইউনিট ও ব্লাড-ব্রেন ব্যারিয়ার (CBF & Glucose Supply)
+    // ১০. developmental structural remodeling: activity -> synapse/dendrite/axon/myelin/pruning
+    const structuralRemodelingState = this.structuralRemodeling.step({
+      dtMs: dt,
+      developmentalIntegration: developmentalState.developmentalIntegration,
+      structuralPlasticity: developmentalState.structuralPlasticity,
+      synaptogenesisDrive: developmentalState.synaptogenesisDrive,
+      pruningDrive: developmentalState.pruningDrive,
+      myelinationMaturity: developmentalState.myelinationMaturity,
+      activity: corticalColumnNetworkState.totalExcitatoryActivity,
+      sensoryExperience: preGatingSensoryIntensity,
+      connectomeMaturation: developmentalState.connectomeMaturation,
+    });
+
+    // ১১. নিউরোভাসকুলার ইউনিট ও ব্লাড-ব্রেন ব্যারিয়ার (CBF & Glucose Supply)
     const corticalActivityNorm = Math.min(1.0, Math.max(0.1, (vA1 + vB1 + 130) / 100));
     const nvuState = this.neurovascularUnit.step(corticalActivityNorm, 0.05, dt);
 
-    // ১১. গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন, সিএসএফ ও ব্রেন ওয়েভস
+    // ১২. molecular regulation: activity -> Ca2+/GPCR -> second messenger -> gene/protein -> receptor/channel
+    const molecularRegulationState = this.molecularRegulation.step({
+      dtMs: dt,
+      activity: corticalColumnNetworkState.totalExcitatoryActivity,
+      calcium: Math.max(0, Math.min(1, corticalLaminarState.laminarIntegration * 0.55 + hippocampusProxy(this.hippocampus) * 0.45)),
+      dopamine: Math.min(1, neuromodLevels.dopamineUm),
+      serotonin: Math.min(1, neuromodLevels.serotoninUm),
+      acetylcholine: Math.min(1, neuromodLevels.acetylcholineUm),
+      norepinephrine: Math.min(1, neuromodLevels.norepinephrineUm),
+      glutamate: corticalColumnNetworkState.areas.V1.output,
+      gaba: corticalColumnNetworkState.totalInhibitoryActivity,
+      plasticitySignal: Math.max(developmentalState.structuralPlasticity, populationConnectomeState.structuralPlasticity),
+      metabolicEnergy: Math.max(0, Math.min(1, wholeBrainAtp / 100)),
+      stress: unconditionedThreat,
+      sleep: this.isSleeping ? 1 : 0,
+    });
+
+    // ১৩. গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন, সিএসএফ ও ব্রেন ওয়েভস
     const csfState = this.csf.step(0, dt);
     this.glymphatic.step(dt);
     const glymphaticState = this.glymphatic.getState();
@@ -581,6 +619,8 @@ export class OrganicBrain {
   public getPopulationConnectome(): PopulationDistributedConnectome { return this.populationConnectome; }
   public getDistributedConnectome(): DistributedConnectomeArchitecture { return this.distributedConnectome; }
   public getDevelopmentalPlasticity(): DevelopmentalPlasticityEngine { return this.developmentalPlasticity; }
+  public getStructuralRemodeling(): DevelopmentalStructuralRemodeling { return this.structuralRemodeling; }
+  public getMolecularRegulation(): MolecularRegulationEngine { return this.molecularRegulation; }
   public getRetina(): Retina { return this.retina; }
   public getCochlea(): Cochlea { return this.cochlea; }
   public getSpinalCord(): SpinalCord { return this.spinalCord; }
@@ -616,6 +656,8 @@ export class OrganicBrain {
     this.brainstem.reset();
     this.distributedConnectome.reset();
     this.developmentalPlasticity.reset();
+    this.structuralRemodeling.reset();
+    this.molecularRegulation.reset();
     this.retina.reset();
     this.cochlea.reset();
     this.spinalCord.reset();
