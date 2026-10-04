@@ -1699,3 +1699,35 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 - authentication credential/session data neural memory substrate হিসেবে ব্যবহৃত হয় না।
 - brain state-এ credential বা sensitive authentication secret রাখা হয় না; কেবল authenticated encounter এবং identity confidence-এর biological abstraction প্রবেশ করে।
 - পরবর্তী roadmap: Phase 157–160 — আরও গভীর personal organic memory এবং person-specific autobiographical continuity।
+
+
+## Phase 157–160 — Personal Organic Memory 2.0
+
+### Phase 157 — Autobiographical Memory
+- `AutobiographicalMemoryEngine.ts` person-specific episodic traces-কে self-relevance, temporal ordering, life-event continuity, self-narrative coherence এবং identity-linked memory-র সঙ্গে যুক্ত করে।
+- autobiographical state existing personal memory এবং personal consolidation-এর উপর causalভাবে নির্ভরশীল।
+
+### Phase 158 — Personal Preference & Experience
+- `PersonalPreferenceExperienceEngine.ts` preference trace, experience learning, reward/aversion association, context-specific preference এবং experience generalization বজায় রাখে।
+- preference কোনো static profile/database নয়; এটি dynamic personal synaptic-like state হিসেবে evolve করে।
+
+### Phase 159 — Personal Reconsolidation & Forgetting
+- `PersonalMemoryReconsolidationEngine.ts` retrieval destabilization, prediction-error-driven updating, selective forgetting, autobiographical protection, interference resistance এবং retained personal memory মডেল করে।
+- পুরোনো personal memory retrieval-এর পর update হতে পারে; ভুল/কম-relevant তথ্যের retention কমতে পারে।
+
+### Phase 160 — Personal Continuity & Recall
+- `PersonalContinuityRecallEngine.ts` autobiographical recall, preference recall, experience recall, temporal self-continuity, identity continuity, personal narrative recall এবং cross-encounter continuity একত্র করে।
+- দীর্ঘমেয়াদি personal continuity stability এখন person encounter → personal memory → consolidation → reconsolidation → recall chain-এর downstream state।
+
+### Authoritative Integration
+- `NeuralCircuit157to160` Phase 153–156-এর উপর authoritative layer।
+- `OrganicBrain` এখন Phase 157–160 circuit ব্যবহার করে।
+- personal memory state কোনো external flat memory database হিসেবে তৈরি করা হয়নি; existing organic memory/consolidation state-এর উপর continuous dynamics হিসেবে থাকে।
+
+### Verification
+- `src/biophysics/tests/phase157To160Verification.ts` autobiographical binding, preference/experience learning, reconsolidation, forgetting state, retained memory, continuity/recall, boundedness এবং reset পরীক্ষা করে।
+- CI-তে Phase 157–160 verification gate যুক্ত হয়েছে।
+
+### Boundary
+- Phase 157–160 personal autobiographical continuity architecture সম্পন্ন করে, কিন্তু সম্পূর্ণ human autobiographical consciousness বা unrestricted lifelong identity দাবি করে না।
+- পরবর্তী roadmap: Phase 161–164 — Social Relationship Network ও multi-person relational dynamics।
