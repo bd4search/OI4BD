@@ -140,6 +140,8 @@ jobs:
         run: bunx tsx src/biophysics/tests/phase169To172Verification.ts
       - name: Phase 173-176 sensorimotor loop verification
         run: bunx tsx src/biophysics/tests/phase173To176Verification.ts
+      - name: Phase 177-180 executive control verification
+        run: bunx tsx src/biophysics/tests/phase177To180Verification.ts
       - name: Phase 181-184 metacognitive verification
         run: bunx tsx src/biophysics/tests/phase181To184Verification.ts
       - name: Phase 129-132 intrinsic curiosity active learning verification
