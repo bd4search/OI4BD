@@ -1446,3 +1446,15 @@ Phase 97–100-এর লক্ষ্য নতুন কোনো বিচ্�
 - বর্তমান graph হলো testable distributed architecture: 16 cellular nodes এবং 48 directed synaptic edges। এটি human-scale connectome দাবি করে না; পরবর্তী ধাপে topology scale, long-range tracts, structural plasticity এবং distributed engram উন্নত হবে।
 - Memory/learning state edge-local synaptic and cellular state-এ থাকে; external database brain-memory substrate হিসেবে ব্যবহৃত হয় না।
 - CI-তে type-check, পূর্ববর্তী Phase 1–104 verification এবং `phase105To108Verification.ts` একসঙ্গে চলে। Verification bounded runtime, edge/node counts, finite dynamics, plasticity change, bidirectional coupling এবং reset পরীক্ষা করে।
+
+
+## Phase 109–112 — Distributed Engram Architecture
+
+- Phase 109: `DistributedEngramEngine` connectome-এর edge-local synaptic states থেকে distributed engram elements তৈরি করে; memory trace কোনো external database-এ রাখা হয় না।
+- Phase 110: engram element-এর allocation, synaptic trace, structural stability এবং biochemical persistence একই edge-এর জীবন্ত synaptic state-এর সঙ্গে causalভাবে যুক্ত।
+- Phase 111: `EngramConsolidationEngine` এবং existing `MemoryConsolidationReplayEngine` wake/NREM/REM dynamics, hippocampal-cortical replay, plasticity gate এবং neuromodulatory support-এর মাধ্যমে engram stabilization/consolidation চালায়।
+- Phase 112: `EngramNetworkIntegrationEngine` connectome ↔ engram ↔ cellular health-এর bidirectional integration, recall gain, memory stability এবং distributed causal closure প্রকাশ করে।
+- `NeuralCircuit109to112` Phase 105–108-এর উপর authoritative memory layer এবং `OrganicBrain` এখন এটিই live cortical engram root হিসেবে ব্যবহার করে।
+- Retrieval cue engram-এর existing synaptic trace-কে পুনরায় সক্রিয় করে; এটি future reconsolidation/forgetting logic-এর ভিত্তি।
+- `EngramPersistenceEngine`-এর file snapshot এখনো legacy infrastructure হিসেবে বিদ্যমান; Phase 109–112-এর biological engram substrate তার উপর নির্ভরশীল নয়। Brain-memory authority cellular/synaptic state-এই থাকে।
+- CI verification bounded learning, distributed allocation, consolidation bounds, retrieval gain, reset এবং live `OrganicBrain` exposure পরীক্ষা করে।
