@@ -1921,3 +1921,107 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 ### Boundary
 - এই batch metacognitive computational substrate তৈরি করে; এটি মানব conscious experience-এর পূর্ণ সমতুল্য দাবি করে না।
 - পরবর্তী roadmap: Phase 185–188 — self-model refinement।
+
+
+# Whole Human-Brain Gap Audit — Phase 1–188
+
+অডিটের তারিখ: ২০২৬-১০-০৪। ভিত্তি: main branch-এর বর্তমান OrganicBrain authoritative path, src/biophysics component inventory এবং Phase 185–188 Green verification।
+
+## মূল সিদ্ধান্ত
+
+OI4BD-তে cellular biophysics থেকে self-model পর্যন্ত বিস্তৃত multi-scale substrate আছে, কিন্তু এটিকে এখনো পূর্ণ মানব-মস্তিষ্কের accurate implementation বলা যাবে না। Repository-তে কোনো module থাকা এবং সেটি human-scale, anatomically explicit, mechanistically coupled এবং OrganicBrain-এর authoritative closed loop-এর অংশ হওয়া এক জিনিস নয়। মানব মস্তিষ্কে cortex, thalamus, basal ganglia, cerebellum, brainstem এবং তাদের recurrent loops distributed network হিসেবে কাজ করে। citeturn0search2turn0search0
+
+## Status
+
+- A = OrganicBrain-এ authoritative causal integration
+- B = আংশিক/reduced biological implementation
+- C = engine আছে, কিন্তু master loop-এ পূর্ণ authoritative integration নেই
+- D = প্রয়োজনীয় subsystem অনুপস্থিত
+- E = mechanism আছে, কিন্তু biological-fidelity validation অপর্যাপ্ত
+
+## Gap Matrix
+
+| ক্ষেত্র | বর্তমান | প্রধান gap |
+|---|---|---|
+| Membrane/ion/ATP | A/B | cell-type ও region-specific channelome অসম্পূর্ণ |
+| Ca²⁺/ER/PMCA/NCX/SERCA | A/B | isoform kinetics, nanodomain, mitochondrial coupling অসম্পূর্ণ |
+| Synaptic release/receptors | A/B | full vesicle cycle, receptor subtype ও trafficking অসম্পূর্ণ |
+| Molecular signaling | B/C | GPCR-family-specific causal pathways অসম্পূর্ণ |
+| Gene expression | D | transcription/translation loop নেই |
+| Epigenetics | D | authoritative mechanism নেই |
+| Protein lifecycle | C/D | synthesis/turnover সম্পূর্ণ নয় |
+| Neuron subtypes | B | morphology/kinetics/region diversity সীমিত |
+| Dendritic/spine biology | B/C | full spine geometry/lifecycle নেই |
+| Human neuron scale | D | current runtime human-scale 86-billion-neuron architecture নয় |
+| Human synapse/connectome scale | D | reduced matrices/vector ব্যবহৃত; anatomical connectome নয় |
+| Cortex | B/C | ৬ layer, columns, areas, hemispheres, corpus callosum ও long-range topology অসম্পূর্ণ |
+| Thalamus | D/B | scalar thalamocortical gate আছে; anatomical thalamus নেই |
+| Basal ganglia | B | D1/D2/STN/GPi ধারণা reduced; full nuclei/populations/loops অসম্পূর্ণ |
+| Cerebellum | B | ৮-input reduced model; পূর্ণ microcircuit নেই |
+| Brainstem | C/D | reduced autonomic engine আছে; anatomical nuclei/reticular system নেই |
+| Vision | B/C | retina→LGN→V1 reduced; cellular retina নেই |
+| Audition | B/C | cochlea/hair-cell/peripheral pathway নেই |
+| Somatosensation | B/C | peripheral receptors/spinal pathways অসম্পূর্ণ |
+| Vestibular/taste/olfaction | B/C | end-organ এবং primary pathways reduced |
+| Motor system | B/C | spinal cord→motor neuron→NMJ→muscle loop নেই |
+| Hippocampus | B | EC/DG/CA3/CA1/Subiculum আছে, কিন্তু ৮-dimensional reduced circuit |
+| Memory consolidation | B/C | replay/SWR/systems consolidation আরও গভীর করা দরকার |
+| Oscillations | B/C | synthetic/reduced oscillators; পুরো network-emergent নয় |
+| Neuromodulation | B | concentration-level আছে; source nuclei/receptor/diffusion অসম্পূর্ণ |
+| Glia | B/C | spatial astrocyte/microglia/oligodendrocyte networks অসম্পূর্ণ |
+| Neurovascular | B | NVU আছে; spatial vascular topology ও molecular cross-talk অসম্পূর্ণ |
+| CSF/glymphatic | B | topology ও species-specific clearance অসম্পূর্ণ |
+| Endocrine | B/C | pituitary axes ও hormone-receptor loops অসম্পূর্ণ |
+| Immune/inflammation | C/D | complement/cytokine network পূর্ণ নয় |
+| Development | D | neurogenesis, migration, differentiation, critical periods, maturation নেই |
+| Structural plasticity | B/C | spine/axon/myelin/gene-dependent remodeling অসম্পূর্ণ |
+| Whole-brain recurrence | D | distributed human-scale recurrent connectome নেই |
+| Autobiographical self | C | engine আছে, Phase 185–188 authoritative chain-এর পরবর্তী integration প্রয়োজন |
+
+মানব cortex ছয় স্তরবিশিষ্ট এবং sensory, association ও motor areas-এ সংগঠিত; বর্তমান reduced cortical proxy তাই পূর্ণ cortex নয়। citeturn0search5
+
+## সবচেয়ে গুরুত্বপূর্ণ architectural gap
+
+### P0 — আগে পূরণ করতে হবে
+1. Authoritative Thalamus এবং cortico-thalamo-cortical loops
+2. পূর্ণতর cortical laminar/columnar substrate
+3. Human-scale distributed population/connectome abstraction
+4. Brainstem arousal/autonomic nuclei
+5. Developmental এবং structural plasticity foundation
+
+### P1 — এরপর
+6. Basal ganglia deepening + SNc dopamine circuitry
+7. Cerebellar microcircuit deepening
+8. Complete sensory-organ → CNS pathways
+9. Spinal motor → neuromuscular loop
+10. Hippocampal replay ও systems consolidation
+
+### P2 — molecular fidelity
+11. GPCR/receptor-specific signaling
+12. Gene transcription/translation
+13. Epigenetic regulation
+14. Protein synthesis/degradation/receptor trafficking
+15. Spatial neuromodulator release/reuptake
+
+### P3 — system refinement
+16. Spatial glial networks
+17. Neurovascular topology
+18. Ventricular/CSF topology
+19. Neuroimmune/inflammatory loops
+20. Whole-brain oscillatory coordination
+
+## বিশেষ architectural finding
+
+বর্তমান OrganicBrain-এ hippocampus, amygdala, basal ganglia, cerebellum, hypothalamus, NVU, neuromodulators, CSF, glymphatic ও oscillator সরাসরি ব্যবহৃত হচ্ছে। কিন্তু thalamus বর্তমানে একটি scalar gate; পূর্ণ thalamic nuclei নেই। Cortex-এ reduced microcircuit ও কয়েকটি named neuron আছে, পূর্ণ six-layer human cortex নেই। Brainstem-এর পূর্ণ anatomical runtime নেই। ফলে এই তিনটি subsystem-কে পরবর্তী architecture-এর কেন্দ্রীয় dependency হিসেবে ধরা হবে।
+
+Basal ganglia ও cerebellum-এর outputs thalamic nuclei-এর মাধ্যমে cortex-এ ফেরে এবং subcortical interaction-ও গুরুত্বপূর্ণ; তাই এগুলোকে আলাদা feature হিসেবে না রেখে একই recurrent architecture-এ বাঁধতে হবে। citeturn0search0turn0search1
+
+## External persistence audit
+
+Repository-তে organic_engram_snapshot.json এবং persistence infrastructure আছে। এটি operational recovery/diagnostics-এর জন্য থাকতে পারে, কিন্তু biological memory-এর authoritative source হওয়া উচিত নয়। চূড়ান্ত living brain state endogenous synaptic, biochemical, cellular এবং network state-এ থাকতে হবে।
+
+## Final verdict
+
+Phase 185–188 সম্পূর্ণ এবং Green। কিন্তু Whole Human Brain এখনো সম্পূর্ণ নয়। সবচেয়ে বড় remaining gaps হলো human-scale connectivity, thalamus, full cortical architecture, brainstem, developmental biology এবং molecular/genetic plasticity।
+
+পরবর্তী implementation-এ শুধু নতুন high-level cognitive feature যোগ না করে P0 dependency অনুযায়ী biological substrate deepening করতে হবে।
