@@ -33,6 +33,7 @@ import { Thalamus, type ThalamusState } from './Thalamus';
 import { CorticalLaminarArchitecture, type CorticalLaminarState } from './CorticalLaminarArchitecture';
 import { CorticalColumnNetwork, type CorticalColumnNetworkState } from './CorticalColumnNetwork';
 import { BrainstemPopulationNetwork, type BrainstemPopulationNetworkState } from './BrainstemPopulationNetwork';
+import { PopulationDistributedConnectome, type PopulationConnectomeState } from './PopulationDistributedConnectome';
 import { Brainstem, type BrainstemState } from './Brainstem';
 import { DistributedConnectomeArchitecture, type DistributedConnectomeArchitectureState } from './DistributedConnectomeArchitecture';
 import { DevelopmentalPlasticityEngine, type DevelopmentalPlasticityState } from './DevelopmentalPlasticityEngine';
@@ -85,6 +86,7 @@ export interface OrganicBrainState {
   corticalLaminarState: CorticalLaminarState;
   corticalColumnNetworkState: CorticalColumnNetworkState;
   brainstemPopulationNetworkState: BrainstemPopulationNetworkState;
+  populationConnectomeState: PopulationConnectomeState;
   brainstemState: BrainstemState;
   distributedConnectomeState: DistributedConnectomeArchitectureState;
   developmentalPlasticityState: DevelopmentalPlasticityState;
@@ -118,6 +120,7 @@ export class OrganicBrain {
   private corticalLaminar: CorticalLaminarArchitecture;
   private corticalColumnNetwork: CorticalColumnNetwork;
   private brainstemPopulationNetwork: BrainstemPopulationNetwork;
+  private populationConnectome: PopulationDistributedConnectome;
   private brainstem: Brainstem;
   private distributedConnectome: DistributedConnectomeArchitecture;
   private developmentalPlasticity: DevelopmentalPlasticityEngine;
@@ -152,6 +155,7 @@ export class OrganicBrain {
     this.corticalLaminar = new CorticalLaminarArchitecture();
     this.corticalColumnNetwork = new CorticalColumnNetwork(4);
     this.brainstemPopulationNetwork = new BrainstemPopulationNetwork();
+    this.populationConnectome = new PopulationDistributedConnectome();
     this.brainstem = new Brainstem();
     this.distributedConnectome = new DistributedConnectomeArchitecture();
     this.developmentalPlasticity = new DevelopmentalPlasticityEngine();
@@ -337,7 +341,28 @@ export class OrganicBrain {
       rightHemisphereDrive: rightCorticalDrive,
     });
 
-    // ১০. distributed recurrent connectome: region-to-region causal loop
+    // ১০. population-level distributed connectome: area/population causal topology
+    const populationConnectomeState = this.populationConnectome.step(dt, {
+      V1: corticalColumnNetworkState.areas.V1.output,
+      A1: corticalColumnNetworkState.areas.A1.output,
+      S1: corticalColumnNetworkState.areas.S1.output,
+      M1: corticalColumnNetworkState.areas.M1.output,
+      PFC: corticalColumnNetworkState.areas.PFC.output,
+      Parietal: corticalColumnNetworkState.areas.Parietal.output,
+      Temporal: corticalColumnNetworkState.areas.Temporal.output,
+      Insula: corticalColumnNetworkState.areas.Insula.output,
+      Cingulate: corticalColumnNetworkState.areas.Cingulate.output,
+      Thalamus: thalamusState.thalamicIntegration,
+      Hippocampus: hippocampusProxy(this.hippocampus),
+      Amygdala: amygdalaState.salienceArousal,
+      BasalGanglia: bgState.thalamicDisinhibition,
+      Cerebellum: cerebellumState.deepCerebellarOutput,
+      Brainstem: brainstemPopulationNetworkState.ascendingDrive,
+      Hypothalamus: hypoState.orexinArousalDrive,
+      SpinalCord: spinalCordState.motorNeuronDrive,
+    }, 1 + brainstemState.locusCoeruleus * 0.5, developmentalState.structuralPlasticity);
+
+    // ১১. distributed recurrent connectome: region-to-region causal loop
     const distributedConnectomeState = this.distributedConnectome.step(dt, {
       Cortex: Math.max(corticalLaminarState.laminarIntegration, corticalColumnNetworkState.functionalIntegration),
       Thalamus: thalamusState.thalamicIntegration,
@@ -465,6 +490,7 @@ export class OrganicBrain {
       corticalLaminarState,
       corticalColumnNetworkState,
       brainstemPopulationNetworkState,
+      populationConnectomeState,
       brainstemState,
       distributedConnectomeState,
       developmentalPlasticityState: developmentalState,
@@ -551,6 +577,7 @@ export class OrganicBrain {
   public getCorticalColumnNetwork(): CorticalColumnNetwork { return this.corticalColumnNetwork; }
   public getBrainstem(): Brainstem { return this.brainstem; }
   public getBrainstemPopulationNetwork(): BrainstemPopulationNetwork { return this.brainstemPopulationNetwork; }
+  public getPopulationConnectome(): PopulationDistributedConnectome { return this.populationConnectome; }
   public getDistributedConnectome(): DistributedConnectomeArchitecture { return this.distributedConnectome; }
   public getDevelopmentalPlasticity(): DevelopmentalPlasticityEngine { return this.developmentalPlasticity; }
   public getRetina(): Retina { return this.retina; }
@@ -584,6 +611,7 @@ export class OrganicBrain {
     this.corticalLaminar.reset();
     this.corticalColumnNetwork.reset();
     this.brainstemPopulationNetwork.reset();
+    this.populationConnectome.reset();
     this.brainstem.reset();
     this.distributedConnectome.reset();
     this.developmentalPlasticity.reset();
