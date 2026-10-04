@@ -105,5 +105,5 @@ jobs:
       - name: Phase 85-96 biological fidelity refinement verification
         run: bunx tsx src/biophysics/tests/phase85To96Verification.ts
 
-        - name: Phase 97-100 authoritative OrganicBrain unification verification
-          run: bunx tsx src/biophysics/tests/phase97To100Verification.ts
+      - name: Phase 97-100 authoritative OrganicBrain unification verification
+        run: bunx tsx src/biophysics/tests/phase97To100Verification.ts
