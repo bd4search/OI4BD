@@ -81,3 +81,6 @@ jobs:
 
       - name: Phase 61-63 gustatory vestibular nociceptive verification
         run: bunx tsx src/biophysics/tests/phase61To63Verification.ts
+
+      - name: Phase 64-66 multisensory body spatial sensorimotor verification
+        run: bunx tsx src/biophysics/tests/phase64To66Verification.ts
