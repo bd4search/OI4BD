@@ -17,7 +17,7 @@ export class WholeSystemHomeostasisEngine{
   const error=c(.45*(1-integrated)+.20*load+.20*pe+.15*(1-homeo));
   const recoveryCapacity=c(.40*recovery+.25*reserve+.20*(1-error)+.15*(1-stress));
   const wholeReserve=c(.35*energy+.25*reserve+.20*homeo+.20*(1-load));
-  const target={energyStability:es,metabolicStability:ms,autonomicStability:aus,endocrineStability:ens,networkStability:nsb,cognitiveStability:cs,integratedStability:integrated,wholeSystemError:error,allostaticLoad:c(.55*load+.25*(1-integrated)+.20*stress),recoveryCapacity,recoveryCapacity:recoveryCapacity,homeostaticReserve:wholeReserve};
+  const target={energyStability:es,metabolicStability:ms,autonomicStability:aus,endocrineStability:ens,networkStability:nsb,cognitiveStability:cs,integratedStability:integrated,wholeSystemError:error,allostaticLoad:c(.55*load+.25*(1-integrated)+.20*stress),recoveryCapacity,homeostaticReserve:wholeReserve};
   for(const k of Object.keys(target) as (keyof WholeSystemHomeostasisState)[])this.state[k]=s(this.state[k],target[k],dt);
   return this.getState();
  }
