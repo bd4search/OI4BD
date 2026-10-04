@@ -13,7 +13,7 @@ export class HormonalNeuromodulationEngine{
   const attention=c(.40*at+.20*ac+.18*th+.12*ne+.10*oxy);
   const stressLoad=c(.55*co+.25*st+.12*ne+.08*(1-se));
   const gain=c(.25*co+.20*th+.15*gonadal+.15*growth+.10*vas+.10*oxy+.05*da);
-  const target={cortisolModulation:cortisol,thyroidModulation:thyroid,gonadalModulation:gonadal,growthModulation:growth,vasopressinModulation:vas,oxytocinModulation:oxy,arousalGain:arousal,rewardSensitivity:reward,plasticitySupport,attentionModulation:attention,stressLoad,hormoneNeuromodulatoryGain:gain};
+  const target={cortisolModulation:cortisol,thyroidModulation:thyroid,gonadalModulation:gonadal,growthModulation:growth,vasopressinModulation:vas,oxytocinModulation:oxy,arousalGain:arousal,rewardSensitivity:reward,plasticitySupport:plasticity,attentionModulation:attention,stressLoad,hormoneNeuromodulatoryGain:gain};
   for(const k of Object.keys(target) as (keyof HormonalNeuromodulationState)[])this.state[k]=s(this.state[k],target[k],dt);
   return this.getState();
  }
