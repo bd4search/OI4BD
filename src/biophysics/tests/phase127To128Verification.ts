@@ -9,7 +9,7 @@ let state=circuit.step(0.5,new Map(),{
   turnBoundary:0.5,topicShift:0.05,correctionSignal:0.35,userFeedback:0.75,referenceCue:0.6,
   conversationNovelty:0.4,sourceConfidence:0.85,languageExposure:0.7,conversationSalience:0.8,socialCue:0.7,turnCoherence:0.85
 });
-for(let i=0;i<120;i++){
+for(let i=0;i<600;i++){
   state=circuit.step(0.5,new Map(),{
     turnBoundary:i%8===0?1:0,topicShift:i%24===0?0.55:0.05,
     correctionSignal:i%13===0?0.8:0.25,userFeedback:i%17===0?0.9:0.7,
