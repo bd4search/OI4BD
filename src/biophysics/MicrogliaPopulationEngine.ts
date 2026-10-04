@@ -56,5 +56,5 @@ export class MicrogliaPopulationEngine {
     return {timeMs:this.timeMs,cellCount:this.cells.size,activeCellFraction:active/n,totalPrunedSynapses:pruned,totalDebrisCleared:cleared,meanDebrisLevel:debris/n,surveillanceIntegrity:surveillance,cells};
   }
 
-  public reset():void{this.timeMs=0;this.cells.forEach(c=>c.reset());this.synapseIds.clear();}
+  public reset():void{this.timeMs=0;this.cells.forEach((cell,id)=>{cell.reset();for(const sid of this.synapseIds.get(id)??[])cell.registerSynapse(sid,0);});}
 }
