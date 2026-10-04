@@ -178,24 +178,28 @@ export class OrganicBrain {
       this.thalamocorticalGating = 0.05;
     }
 
-    // ২. developmental substrate: বয়স, অভিজ্ঞতা ও structural plasticity
+    // ২. বাহ্যিক sensory drive-এর raw magnitude: developmental ও brainstem loop-এর প্রাথমিক drive
+    let rawSensoryIntensity = 0;
+    externalSensoryInput.forEach((current) => { rawSensoryIntensity += Math.abs(current); });
+
+    // ৩. developmental substrate: বয়স, অভিজ্ঞতা ও structural plasticity
     const developmentalState = this.developmentalPlasticity.step({
       dtMs: dt,
       biologicalAgeDays: this.biologicalAgeDays,
-      activityLevel: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      activityLevel: Math.min(1, Math.max(0, rawSensoryIntensity / 10)),
       trophicSupport: Math.min(1, Math.max(0.4, cortexStateFallbackEnergy(this.neocortex))),
-      sensoryExperience: Math.min(1, Math.max(0, totalSensoryIntensity / 10)),
+      sensoryExperience: Math.min(1, Math.max(0, rawSensoryIntensity / 10)),
       sleepQuality: this.isSleeping ? 0.9 : 0.65,
     });
 
-    // ৩. অ্যামিগডালা আবেগ ও সেলিয়েন্স প্রসেসিং
+    // ৪. অ্যামিগডালা আবেগ ও সেলিয়েন্স প্রসেসিং
     const amygdalaState = this.amygdala.step(totalSensoryIntensity / 10.0, unconditionedThreat, dt);
     if (amygdalaState.isThreatDetected) {
       // ভয় বা হুমকিতে ব্রেনস্টেম অ্যাক্টিভেশন: ডোপামিন ও নর-এপিনেফ্রিন বৃদ্ধি
       this.neuromodulators.triggerAttentionPulse(1.5);
     }
 
-    // ৪. brainstem: arousal, autonomic state ও ascending neuromodulatory drive
+    // ৫. brainstem: arousal, autonomic state ও ascending neuromodulatory drive
     const brainstemState = this.brainstem.step({
       dtMs: dt,
       hypothalamicDrive: hypoState.orexinArousalDrive,
@@ -209,13 +213,13 @@ export class OrganicBrain {
       painDrive: unconditionedThreat * 0.5,
     });
 
-    // ৫. authoritative thalamus: first-order + higher-order + TRN + intralaminar
+    // ৬. authoritative thalamus: first-order + higher-order + TRN + intralaminar
     const previousLaminar = this.corticalLaminar.getState();
     const thalamusState = this.thalamus.step({
       dtMs: dt,
-      visualDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 12)),
-      auditoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 14)),
-      somatosensoryDrive: Math.min(1, Math.max(0, totalSensoryIntensity / 16)),
+      visualDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 12)),
+      auditoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 14)),
+      somatosensoryDrive: Math.min(1, Math.max(0, rawSensoryIntensity / 16)),
       motorDrive: motorGoalTarget,
       cognitiveDrive: Math.min(1, Math.max(0, cortexStateFallbackEnergy(this.neocortex))),
       limbicDrive: amygdalaState.salienceArousal,
@@ -235,11 +239,11 @@ export class OrganicBrain {
       totalSensoryIntensity += Math.abs(gated);
     });
 
-    // ৬. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
+    // ৭. নিওকর্টেক্স সিমুলেশন (সোমা, ডেনড্রাইটিক ক্যাবল, মায়েলিন, অ্যাস্ট্রোসাইট)
     const socialSignal = Math.max(0, Math.min(1, amygdalaState.salienceArousal));
     const cortexState = this.neocortex.step(dt, gatedSensoryInput, { memoryLearningDrive: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), sleepState: this.isSleeping ? 'NREM' : 'Wake', languageExposure: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), conversationSalience: socialSignal, socialCue: socialSignal, observedBehavior: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedEmotion: socialSignal, observedOutcome: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), identityCue: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialNovelty: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedAction: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), socialFeedback: socialSignal, socialReward: Math.max(0, Math.min(1, totalSensoryIntensity / 10)), observedReliability: Math.max(0, Math.min(1, 1 - socialSignal * 0.2)), reciprocity: socialSignal, personEncounter, personalMemory2, organicBody, externalWorld, ...sensorimotor });
     
-    // ৭. ছয়-স্তরী cortical laminar loop: L4 entry -> L2/3 -> L5 -> L6 -> thalamus
+    // ৮. ছয়-স্তরী cortical laminar loop: L4 entry -> L2/3 -> L5 -> L6 -> thalamus
     const corticalLaminarState = this.corticalLaminar.step({
       dtMs: dt,
       thalamicSensoryDrive: thalamusState.sensoryRelay,
@@ -251,7 +255,7 @@ export class OrganicBrain {
       developmentalPlasticity: developmentalState.structuralPlasticity,
     });
 
-    // ৮. distributed recurrent connectome: region-to-region causal loop
+    // ৯. distributed recurrent connectome: region-to-region causal loop
     const distributedConnectomeState = this.distributedConnectome.step(dt, {
       Cortex: corticalLaminarState.laminarIntegration,
       Thalamus: thalamusState.thalamicIntegration,
