@@ -2145,3 +2145,14 @@ G4 pass না হওয়া পর্যন্ত project-কে complete বল
 
 OrganicBrain এখন এগুলো একই live step-এ চালায় এবং state/reset/getter hooks প্রকাশ করে। P1 verification standalone এবং OrganicBrain-authoritative দুই স্তরেই পরীক্ষা করে।
 এগুলো peripheral/motor foundation; পূর্ণ human sensory organs, spinal laminae, motor-unit diversity এবং bilateral cortical tract topology এখনও আরও গভীর করা প্রয়োজন।
+
+
+## P2 cortical column and functional-area batch — ২০২৬-১০-০৪
+- `src/biophysics/CorticalColumnNetwork.ts` যোগ করা হয়েছে।
+- V1, A1, S1, M1, PFC, Parietal, Temporal, Insula এবং Cingulate functional areas-এর endogenous population state যোগ হয়েছে।
+- প্রতিটি area-তে canonical column population: L2/3, L4, L5, L6 excitatory compartments এবং PV, SST, VIP inhibitory populations।
+- apical context, recurrent activity, corticocortical projection flow, callosal coupling এবং activity-dependent plasticity trace একই live state-এ রাখা হয়েছে।
+- `OrganicBrain` এখন thalamic/peripheral drive → laminar architecture → cortical column/area network → distributed connectome path-এ এই substrate চালায়।
+- `corticalColumnNetworkState` authoritative `OrganicBrainState`-এ প্রকাশিত এবং reset/getter hooks যুক্ত।
+- verification: `src/biophysics/tests/corticalColumnNetworkVerification.ts` এবং CI gate যুক্ত হয়েছে।
+- বর্তমান resolution এখনো human-scale column census নয়; এটি area/column/population causal substrate। পরবর্তী ধাপে brainstem population coupling এবং population-level connectome গভীর করা হবে।
