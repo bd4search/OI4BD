@@ -116,3 +116,6 @@ jobs:
 
       - name: Phase 109-112 distributed engram verification
         run: bunx tsx src/biophysics/tests/phase109To112Verification.ts
+
+      - name: Phase 113-126 full memory language conversation verification
+        run: bunx tsx src/biophysics/tests/phase113To126Verification.ts
