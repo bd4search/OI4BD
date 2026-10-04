@@ -1301,3 +1301,13 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - No external memory store, reward database, duplicate synaptic graph or replacement episodic-memory engine was introduced.
 - Dedicated verification: `src/biophysics/tests/phase73To75Verification.ts`; CI executes it after Phase 70–72 verification.
 - Interface audit rule: reward/value comes from `GoalDecisionState.rewardValue`, learning error from `PredictiveProcessingState.globalPredictionError/learningDrive`, and memory/replay from the authoritative `episodicMemory` and `memoryConsolidation` states.
+
+
+### Phase 76–78 — Working Memory + Cognitive Flexibility + Metacognitive Monitoring
+- Phase 76: `WorkingMemoryDynamicsEngine` models encoding gate, active representation, recurrent maintenance, refresh, interference suppression, capacity load/overload and broadcast readiness using authoritative prefrontal/workspace/global cognitive states.
+- Phase 77: `CognitiveFlexibilityEngine` models set shifting, rule updating, exploration control, inhibitory flexibility, task-switch cost, adaptive control and flexible action selection.
+- Phase 78: `MetacognitiveMonitoringEngine` models confidence, uncertainty, error monitoring, performance monitoring, self-evaluation, confidence calibration, control adjustment and metacognitive/epistemic signals.
+- Integration is implemented through `NeuralCircuit76to78`, extending `NeuralCircuit73to75`.
+- Existing `PrefrontalExecutiveControlEngine`, `CognitiveWorkspaceEngine`, `GlobalCognitiveIntegrationEngine`, `BrainStateControlEngine` and `PredictiveProcessingEngine` remain authoritative; no duplicate working-memory graph or external state store was introduced.
+- Dedicated verification: `src/biophysics/tests/phase76To78Verification.ts`; CI executes it after Phase 73–75 verification.
+- Interface audit rule: working-memory inputs are sourced from authoritative PFC/workspace/global cognitive states; flexibility uses PFC set-shifting and goal states; metacognition uses goal confidence, prediction error, global integration and memory access.
