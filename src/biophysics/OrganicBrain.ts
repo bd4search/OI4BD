@@ -206,7 +206,7 @@ export class OrganicBrain {
       vB1 > -30 ? 1 : 0,
       vB2 > -30 ? 1 : 0,
       gapState.phaseSynchronyIndex,
-      amygdalaState.salience,
+      amygdalaState.salienceArousal,
       bgState.thalamicDisinhibition,
       hypoState.energySatietyLevel,
     ];
