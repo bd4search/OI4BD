@@ -150,3 +150,5 @@ jobs:
         run: bunx tsx src/biophysics/tests/p0DependencyChainVerification.ts
       - name: OrganicBrain P0 end-to-end verification
         run: bunx tsx src/biophysics/tests/organicBrainP0EndToEndVerification.ts
+      - name: P1 peripheral sensorimotor verification
+        run: bunx tsx src/biophysics/tests/p1PeripheralSensorimotorVerification.ts
