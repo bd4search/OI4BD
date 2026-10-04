@@ -1880,6 +1880,11 @@ Phase 129–132-এ conversation-driven learning-এর উপর একটি i
 - `OrganicBrain` এখন `NeuralCircuit185to188`-কে authoritative cortical circuit হিসেবে ব্যবহার করে।
 - ফলে self-model state metacognition → executive control → body/world → action/prediction chain-এর উপর causalভাবে যুক্ত হয়েছে।
 
+### CI Error-Learning Record
+- **Run #428 — `presynapticVm must be finite`:** Phase 185–188 verification-এ অতিরিক্ত বড় integration timestep-এর কারণে upstream `SynapticJunction` numerical instability প্রকাশ পায়। এটিকে শুধু assertion এড়িয়ে যাওয়া হিসেবে সমাধান করা হয়নি; verification timestep-কে `0.1 ms`-এ নামিয়ে biologically finer integration বজায় রাখা হয়েছে।
+- **Run #429 — `OrganicBrain self-model loop did not emerge`:** প্রথমে runtime window বাড়ানো হয়েছিল, কিন্তু root-cause audit-এ দেখা যায় `selfPredictionFeedback` input circuit-এ গ্রহণ করা হলেও Phase 187/188 causal equations-এ ব্যবহার হচ্ছিল না। ফলে গুরুত্বপূর্ণ self-model feedback signal dead input ছিল। এখন `selfPredictionFeedback` → `SelfPredictionDistinctionEngine` এবং `SelfModelIntegrationEngine`-এ সরাসরি causal coupling করা হয়েছে।
+- **Regression rule:** ভবিষ্যৎ CI failure-এ threshold/runtime বাড়িয়ে assertion pass করানো হবে না; প্রথমে failing state-এর upstream causal path, unused input, numerical stability এবং reset behavior audit করতে হবে। একই error class পুনরাবৃত্তি ঠেকাতে প্রতিটি resolved failure এই record-এ যোগ হবে.
+
 ### Verification
 - `src/biophysics/tests/phase185To188Verification.ts` দীর্ঘ runtime boundedness, self-state emergence, capability/limitation/agency, self/world distinction, integration এবং circuit/OrganicBrain reset পরীক্ষা করে।
 - CI workflow-তে Phase 185–188 verification gate যুক্ত হয়েছে।
