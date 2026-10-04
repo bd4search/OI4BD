@@ -2025,3 +2025,65 @@ Repository-তে organic_engram_snapshot.json এবং persistence infrastruct
 Phase 185–188 সম্পূর্ণ এবং Green। কিন্তু Whole Human Brain এখনো সম্পূর্ণ নয়। সবচেয়ে বড় remaining gaps হলো human-scale connectivity, thalamus, full cortical architecture, brainstem, developmental biology এবং molecular/genetic plasticity।
 
 পরবর্তী implementation-এ শুধু নতুন high-level cognitive feature যোগ না করে P0 dependency অনুযায়ী biological substrate deepening করতে হবে।
+
+
+# P0 Dependency Chain — Thalamus → Cortex → Brainstem → Distributed Connectome → Developmental Plasticity
+
+অডিটের পর P0 dependency chain-এর প্রথম পূর্ণ architectural batch authoritative OrganicBrain path-এ যুক্ত করা হয়েছে।
+
+## P0-A — Authoritative Thalamus
+- `src/biophysics/Thalamus.ts`
+- প্রথম-স্তর relay: LGN, MGN, VPL, VPM।
+- higher-order relay: VA, VL, Pulvinar, MD, Anterior।
+- intralaminar arousal relay এবং GABAergic TRN state।
+- tonic/burst/gated relay mode, corticothalamic feedback এবং brainstem-arousal coupling।
+- `OrganicBrain`-এ scalar `thalamocorticalGating` এখন এই nucleus-level state থেকে নির্ধারিত হয়।
+
+## P0-B — Cortical Laminar Architecture
+- `src/biophysics/CorticalLaminarArchitecture.ts`
+- L1 apical/context, L2/3 intracortical integration, L4 thalamic entry, L5 deep output, L6 corticothalamic output।
+- L4 → L2/3 → L5 → L6 recurrent flow এবং L6 → thalamus feedback loop।
+- developmental structural plasticity ও neuromodulatory gain laminar dynamics-এ causal input হিসেবে যুক্ত।
+
+## P0-C — Brainstem
+- `src/biophysics/Brainstem.ts`
+- locus coeruleus, dorsal raphe, pedunculopontine, parabrachial, NTS, medullary/pontine reticular formation এবং superior/inferior collicular drive।
+- ascending arousal, sympathetic/parasympathetic output, respiratory/cardiovascular control ও motor readiness।
+- hypothalamus/amygdala/interoception থেকে input নিয়ে thalamus ও distributed network-কে state signal দেয়।
+
+## P0-D — Distributed Connectome Architecture
+- `src/biophysics/DistributedConnectomeArchitecture.ts`
+- cortex, thalamus, hippocampus, basal ganglia, cerebellum, brainstem, hypothalamus ও amygdala-র recurrent region graph।
+- projection weight, delay, plasticity trace, recurrent excitation/inhibition এবং causal closure endogenous state হিসেবে রাখা হয়েছে।
+- এটি এখন human-scale neuron/synapse count নয়; এটি scale-ready distributed regional/population substrate। পরবর্তী P0/P1 ধাপে population resolution বাড়াতে হবে।
+
+## P0-E — Developmental Plasticity
+- `src/biophysics/DevelopmentalPlasticityEngine.ts`
+- embryonic → neonatal → juvenile → adolescent → adult stage।
+- neurogenesis, migration, differentiation, synaptogenesis, pruning, critical-period openness, myelination, structural plasticity, area specification এবং connectome maturation।
+- `OrganicBrain.setBiologicalAgeDays()` দিয়ে live developmental regime পরীক্ষা করা যায়।
+
+## Authoritative Integration
+`src/biophysics/OrganicBrain.ts` এখন একই live step-এ:
+1. hypothalamic state
+2. developmental state
+3. amygdala salience
+4. brainstem arousal/autonomic state
+5. thalamic nuclei relay
+6. gated sensory input
+7. existing cellular neocortex
+8. laminar cortical loop
+9. distributed connectome
+10. hippocampus/basal ganglia/cerebellum/NVU/CSF/glymphatic/oscillation
+একটি recurrent execution path-এ চালায়।
+
+## Verification
+- `src/biophysics/tests/p0DependencyChainVerification.ts`
+- 2400-step boundedness/emergence/reset test।
+- `.github/workflows/phase1-verification.yml`-এ P0 verification gate যুক্ত হয়েছে।
+
+## Biological boundary
+এই batch P0-এর dependency architecture-কে authoritative করে; এটি এখনো human-scale full connectome, পূর্ণ cortical column census, সম্পূর্ণ brainstem nuclei, বা সম্পূর্ণ developmental molecular program নয়। এগুলো পরবর্তী resolution/depth expansion-এর কাজ। P1/P2 শুরু করার আগে P0-এর CI Green এবং live runtime behavior যাচাই করতে হবে।
+
+## Evidence basis
+থ্যালামাস–কোর্টেক্স bidirectional loops, first-order/higher-order relay এবং TRN-এর ভূমিকা; brainstem ascending arousal; এবং cortical layer development/thalamic influence—এসবের ভিত্তি repository audit-এর সঙ্গে সামঞ্জস্য রেখে যাচাই করা হয়েছে।
