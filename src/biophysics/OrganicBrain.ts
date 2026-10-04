@@ -487,7 +487,7 @@ export class OrganicBrain {
       glutamate: corticalColumnNetworkState.areas.V1.output,
       gaba: corticalColumnNetworkState.totalInhibitoryActivity,
       plasticitySignal: Math.max(developmentalState.structuralPlasticity, populationConnectomeState.structuralPlasticity),
-      metabolicEnergy: Math.max(0, Math.min(1, wholeBrainAtp / 100)),
+      metabolicEnergy: Math.max(0, Math.min(1, 0.55 + 0.45 * corticalColumnNetworkState.totalExcitatoryActivity)),
       stress: unconditionedThreat,
       sleep: this.isSleeping ? 1 : 0,
     });
