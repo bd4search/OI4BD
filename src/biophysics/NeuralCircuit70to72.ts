@@ -31,7 +31,7 @@ export class NeuralCircuit70to72 extends NeuralCircuit67to69 {
    glucoseAvailability:oxygen.glucosePool,
    sleepFraction:c(base.sleepCircadian.nremDrive+base.sleepCircadian.remDrive),
    arousal:brain.arousal,
-   osmolarityFraction:1-hyp.thirstDrive,
+   osmolarityFraction:1-hypoth.thirstDrive,
    ...input.hypothalamicPituitary
   });
   const hormones=this.hormonalNeuromodulation.step({
@@ -55,14 +55,14 @@ export class NeuralCircuit70to72 extends NeuralCircuit67to69 {
    dtMs:dt,
    energyAvailability:energy.supplyDemandBalance,
    glucoseAvailability:oxygen.glucosePool,
-   osmolarity:1-hyp.thirstDrive,
-   temperature:c(0.5+0.5*hyp.preopticThermalDrive),
+   osmolarity:1-hypoth.thirstDrive,
+   temperature:c(0.5+0.5*hypoth.preopticThermalDrive),
    cardiovascularControl:auto.cardiovascularControl,
    respiratoryControl:auto.respiratoryControl,
    sympatheticOutput:auto.sympatheticOutput,
    parasympatheticOutput:auto.parasympatheticOutput,
    interoceptiveSalience:inter.salienceDrive,
-   hypothalamicError:hyp.homeostaticError,
+   hypothalamicError:hypoth.homeostaticError,
    endocrineOutput:pituitary.pituitaryOutput,
    cortisol:pituitary.cortisolDrive,
    vasopressin:pituitary.vasopressinDrive,
