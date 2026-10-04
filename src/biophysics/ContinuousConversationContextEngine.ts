@@ -27,11 +27,11 @@ export class ContinuousConversationContextEngine {
     const dt=Math.max(.1,i.dtMs),pe=c(i.predictionError),boundary=c(i.turnBoundary),shift=c(i.topicShift);
     const target={
       timeMs:this.state.timeMs+dt,
-      contextPersistence:c(.40*i.memory.working+.30*i.conversation.contextTracking+.20*i.conversation.conversationMemoryStability+.10*(1-boundary)),
+      contextPersistence:c(.45*(1-boundary)+.25*i.memory.working+.15*i.conversation.contextTracking+.10*i.conversation.conversationMemoryStability+.05*i.language.languageKnowledgeRetention),
       topicContinuity:c(.45*(1-shift)+.25*i.memory.semantic+.20*i.language.semanticGrounding+.10*i.conversation.semanticIntegration),
-      referenceResolution:c(.35*i.conversation.contextTracking+.30*i.language.wordConceptBinding+.20*i.memory.retrievalGain+.15*i.referenceCue),
+      referenceResolution:c(.30*i.referenceCue+.25*i.conversation.contextTracking+.20*i.language.wordConceptBinding+.15*i.memory.retrievalGain+.10*(1-pe)),
       unresolvedPrediction:c(.55*pe+.25*i.conversation.dialoguePrediction+.20*i.novelty),
-      speakerIdentity:c(.50*i.conversation.speakerModel+.25*i.conversation.socialLearning+.25*i.memory.emotional),
+      speakerIdentity:c(.40*i.conversation.speakerModel+.25*i.conversation.socialLearning+.20*i.memory.emotional+.15*i.referenceCue),
       dialogueState:c(.35*i.conversation.turnEncoding+.30*i.conversation.dialoguePrediction+.20*i.conversation.semanticIntegration+.15*(1-shift)),
       contextCompression:c(.35*i.memory.crossMemoryCoherence+.30*i.conversation.contextTracking+.20*i.language.compositionalLearning+.15*(1-pe)),
       contextStability:c(.35*i.memory.unifiedMemoryStability+.25*i.conversation.conversationMemoryStability+.20*(1-pe)+.20*(1-shift))
