@@ -1229,3 +1229,27 @@ Systems memory-consolidation literature supports coordinated hippocampal replay 
 - Failure risk: treating sleep as a single binary flag. Root cause: high-level simulations often collapse sleep into on/off state. Design lesson: Phase 59 separates homeostatic pressure, circadian drive, Wake/NREM/REM and sleep oscillatory drives.
 - Failure risk: directly editing synaptic weights from replay. Root cause: consolidation is frequently implemented as a single learning shortcut. Design lesson: Phase 60 exposes consolidation/downscaling pressure while existing plasticity and memory substrate owners remain authoritative.
 - Regression protection: direct Phase 58–60 verification, integrated reset checks, full historical CI and explicit ownership documentation.
+
+
+## Phase 61–63 — Gustatory + Vestibular + Nociceptive Processing
+
+### Implementation status
+- Phase 61 implemented in `GustatoryProcessingEngine.ts`: sweet, salty, sour, bitter and umami channels, gustatory intensity/palatability, aversive taste, nucleus tractus solitarius-like relay, insular taste drive and taste prediction error.
+- Phase 62 implemented in `VestibularProcessingEngine.ts`: semicircular-canal-like angular motion, otolith/linear acceleration, head orientation, vestibulo-ocular and vestibulospinal drives, vestibular prediction error, balance stability and cerebellar drive.
+- Phase 63 implemented in `NociceptiveProcessingEngine.ts`: thermal, mechanical and chemical nociception, peripheral/spinal/thalamic relay, cortical pain salience, pain intensity, threat prediction error, descending modulation and protective motor drive.
+- `NeuralCircuit61to63.ts` is the compatibility integration layer. It subclasses the authoritative `NeuralCircuit`, consumes its existing sensory, autonomic, amygdala, hypothalamic, brainstem and predictive states, and adds the three new dynamic states without creating a second neuron graph, synaptic graph, ATP ledger, neuromodulator store or external memory store.
+- `testRunnerSensory61to63.ts` verifies direct transduction, integrated propagation and reset behavior.
+
+### Biological ownership boundaries
+- Existing `SomatosensoryProcessingEngine`, `AmygdalaValenceSalienceEngine`, `HypothalamicHomeostasisEngine`, `BrainstemAutonomicIntegrationEngine` and `PredictiveProcessingEngine` remain authoritative for their existing domains.
+- Phase 61–63 only transforms/extends signals; it does not duplicate those owners.
+- Nociceptive processing is intentionally a bounded biological state model, not a claim of complete peripheral receptor, dorsal-horn laminar or cortical pain-network reconstruction.
+- Vestibular processing is intentionally a bounded population-state model, not a claim of complete semicircular-canal fluid mechanics or vestibular nuclei microcircuit reconstruction.
+- Gustatory processing is intentionally a bounded population-state model, not a claim of complete taste-receptor molecular transduction.
+
+### Verification
+- Gustatory high-intensity input must increase taste intensity and insular taste drive.
+- Vestibular angular/linear motion must increase vestibular drive and cerebellar error drive.
+- Nociceptive thermal/mechanical/chemical threat must increase pain salience and protective motor drive.
+- Integrated Phase 61–63 state must remain coupled to the existing Phase 40–60 circuit state.
+- Reset must return all three new engines to their defined baseline state.
