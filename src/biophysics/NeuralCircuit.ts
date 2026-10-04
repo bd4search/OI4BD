@@ -720,20 +720,6 @@ export class NeuralCircuit {
       externalOutcome: cognitiveWorkspace.saliencePriority,
     });
 
-    // Phase 54: goal/value/conflict integration feeds the existing basal-ganglia action selector.
-    const goalDecision = this.goalDecision.step({
-      dtMs: dt,
-      workspaceBroadcast: globalCognitive.globalBroadcast,
-      goalStrength: prefrontalExecutive.goalRepresentation,
-      dopamine: this.neuromodulatorSystem.getState().dopamine,
-      amygdalaSalience: amygdala.salience,
-      interoceptiveUrgency: interoceptiveSalience.actionUrgency,
-      pfcControl: prefrontalExecutive.cognitiveControl,
-      basalGangliaSelection: basalGanglia.actionSelection,
-      motorReadiness: motorSystem.integratedMotorCommand,
-      socialContext: socialMentalizing.socialDecisionContext,
-    });
-
     // Phase 37: basal-ganglia action selection from existing cortical/thalamic/DA state.
     const basalGanglia = this.basalGanglia.step({
       dtMs: dt,
@@ -764,6 +750,20 @@ export class NeuralCircuit {
       basalGanglia,
       cerebellum: cerebellarMotor,
       arousalGain: brainStateControl.arousal,
+    });
+
+    // Phase 54: goal/value/conflict integration consumes the completed action-selection and motor states.
+    const goalDecision = this.goalDecision.step({
+      dtMs: dt,
+      workspaceBroadcast: globalCognitive.globalBroadcast,
+      goalStrength: prefrontalExecutive.goalRepresentation,
+      dopamine: neuromodLevels.dopamineUm,
+      amygdalaSalience: amygdala.salience,
+      interoceptiveUrgency: interoceptiveSalience.actionUrgency,
+      pfcControl: prefrontalExecutive.cognitiveControl,
+      basalGangliaSelection: basalGanglia.actionSelection,
+      motorReadiness: motorSystem.motorCommand,
+      socialContext: socialMentalizing.socialDecisionContext,
     });
 
     return {
