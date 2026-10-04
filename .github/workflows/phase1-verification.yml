@@ -124,3 +124,5 @@ jobs:
 
       - name: Phase 129-132 intrinsic curiosity active learning verification
         run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
+      - name: Phase 129-132 intrinsic curiosity active learning verification
+        run: bunx tsx src/biophysics/tests/phase129To132Verification.ts
