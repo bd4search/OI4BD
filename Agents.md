@@ -1536,3 +1536,38 @@ Phase 125–126-এর conversation-learning foundation-কে ধারাব�
 ### Next Roadmap
 - Phase 133–136: social learning এবং multi-person social knowledge dynamics।
 - এরপর Phase 137–140: complete text learning; Phase 141–144: whole-document/PDF learning 2.0; Phase 145–148: website/world learning।
+
+
+## Phase 129–132 — Intrinsic Curiosity, Active Learning and Curiosity–Memory Coupling
+
+### উদ্দেশ্য
+Phase 129–132-এ conversation-driven learning-এর উপর একটি intrinsic learning loop যুক্ত করা হয়েছে। নতুন তথ্যের novelty, uncertainty এবং prediction error থেকে curiosity drive তৈরি হয়; curiosity active-learning selection-কে প্রভাবিত করে; নির্বাচিত learning opportunity আবার memory encoding, reconsolidation এবং schema expansion-এ ফিরে যায়।
+
+### Phase 129 — Intrinsic Curiosity
+- `IntrinsicCuriosityEngine.ts` novelty, uncertainty, prediction error, curiosity drive, information value, attention priority, exploration pressure, intrinsic reward এবং curiosity stability বজায় রাখে।
+- curiosity state existing unified memory, language learning, conversation context, learning progress এবং homeostatic reserve থেকে causalভাবে নির্ণীত হয়।
+- curiosity নিজে কোনো external queue বা database তৈরি করে না।
+
+### Phase 130 — Active Learning Selection
+- `ActiveLearningSelectionEngine.ts` information value, uncertainty reduction, learning opportunity, attention allocation, exploration বনাম exploitation selection, sample priority এবং active-learning stability নির্ণয় করে।
+- source confidence ও conversation feedback exploration/exploitation balance-কে প্রভাবিত করে।
+- selection state ভবিষ্যৎ learning input-এর biological priority signal হিসেবে কাজ করে।
+
+### Phase 131–132 — Curiosity–Memory Coupling
+- `CuriosityMemoryCouplingEngine.ts` curiosity → memory encoding, novelty tagging, memory prioritization, reconsolidation trigger, schema expansion, retention এবং adaptive knowledge gain-এর closed loop তৈরি করে।
+- existing `UnifiedMemoryArchitectureEngine` এবং `MemoryReconsolidationForgettingEngine`-এর state পুনরায় ব্যবহার করা হয়েছে; duplicate memory database তৈরি করা হয়নি।
+- sleep consolidation, feedback, memory stability এবং interference resistance curiosity-driven learning-এর retention gate-এ ফিরে আসে।
+
+### Authoritative Integration
+- `NeuralCircuit129to132` Phase 127–128-এর উপর authoritative Phase 129–132 circuit layer।
+- `OrganicBrain` এখন `NeuralCircuit129to132`-কে live cortical/circuit root হিসেবে ব্যবহার করে।
+- biological memory এখনও cellular/synaptic/molecular state-এর মধ্যেই থাকে; curiosity state কোনো external storage-এ brain memory হিসেবে লেখা হয় না।
+
+### Verification
+- `src/biophysics/tests/phase129To132Verification.ts` দীর্ঘ bounded learning run, curiosity emergence, intrinsic reward, sample priority, exploration selection, memory encoding, schema expansion, adaptive knowledge gain, finite-state bounds, authoritative `OrganicBrain` wiring এবং reset যাচাই করে।
+- CI-তে Phase 1–128 historical verification-এর পরে Phase 129–132 gate চালানো হয়।
+- নতুন state সবসময় bounded এবং resettable হতে হবে।
+
+### Boundary
+- Phase 132 curiosity/active-learning biological dynamics সম্পূর্ণ করেছে; এটি এখনো autonomous web/text acquisition বা full-world agency নয়।
+- পরবর্তী roadmap: Phase 133–136 social learning; এরপর complete text learning, whole-document learning, website/world learning এবং multisource knowledge fusion।
