@@ -90,3 +90,6 @@ jobs:
 
       - name: Phase 70-72 hypothalamic pituitary hormonal homeostasis verification
         run: bunx tsx src/biophysics/tests/phase70To72Verification.ts
+
+      - name: Phase 73-75 reinforcement continual learning reconsolidation verification
+        run: bunx tsx src/biophysics/tests/phase73To75Verification.ts
