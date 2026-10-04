@@ -2,9 +2,9 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * 
- * Module 13-19: OrganicBrain — সম্পূর্ণ মানব জৈবিক মস্তিষ্কের ইউনিফাইড মাস্টার আর্কিটেকচার
+ * Module 13-19: OrganicBrain — unified multi-scale biological brain architecture
  * 
- * অ্যানাটমিক্যাল ও শারীরবৃত্তীয় শতভাগ কভারেজ (Complete Human Neurobiology):
+ * বর্তমান authoritative coverage: multi-scale reduced biological substrate; full human neuroanatomical fidelity remains an active roadmap.
  *   ১. নিওকর্টেক্স (Neocortex): ৬-স্তরী কর্টেক্স (Sensory A1/A2 ও Associative B1/B2) এবং ৪-কম্পার্টমেন্ট ক্যাবল ডেনড্রাইট।
  *   ২. থ্যালামাস ও থ্যালামো-কর্টিক্যাল গেট (Thalamus): সচেতনতা ও সেন্সরি ফিল্টারিং।
  *   ৩. হিপোক্যাম্পাস (Hippocampal Complex): EC -> DG (প্যাটার্ন সেপারেশন) -> CA3 (অটো-অ্যাসোসিয়েশন) -> CA1 -> Subiculum।
