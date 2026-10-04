@@ -88,7 +88,7 @@ export class PopulationDistributedConnectome {
    const signed=p.sign*delayed;
    incoming[p.target]=c(incoming[p.target]+signed);
    p.excitation=p.sign>0?delayed:0;p.inhibition=p.sign<0?delayed:0;
-   p.plasticityTrace=s(.96*p.plasticityTrace,.96*p.plasticityTrace+.04*Math.abs(src.activity-tgt.activity)*developmentalPlasticity,dtMs,1);
+   p.plasticityTrace=c(.96*p.plasticityTrace+.04*Math.abs(src.activity-tgt.activity)*developmentalPlasticity);
    p.weight=c(p.weight+.0015*neuromodulatoryGain*developmentalPlasticity*src.activity*(tgt.activity-.5),.05,1.5);
   }
   for(const id of IDS){
