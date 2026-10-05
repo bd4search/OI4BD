@@ -707,27 +707,43 @@ export class DocumentLearningEngine {
     this.hippocampalLearning.importState(state.hippocampus || {});
   }
 
+  /** Full organic runtime: advances the complete OrganicBrain graph. */
   public advanceBiologicalRuntime(dtMs:number, sleeping:boolean=false) {
     if(!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
     this.brain.setSleepState(sleeping);
-
-    // Long biological intervals are integrated through a bounded number of
-    // whole-brain heartbeats. The hippocampal clock still advances by the
-    // exact requested interval, while we avoid multiplying the expensive
-    // full OrganicBrain graph into hundreds of tiny runner steps.
     const MAX_BRAIN_HEARTBEATS=10;
-    if(dtMs>0){
-      const heartbeatCount=Math.min(MAX_BRAIN_HEARTBEATS,Math.max(1,Math.ceil(dtMs/1000)));
+    const heartbeatCount=dtMs>0 ? Math.min(MAX_BRAIN_HEARTBEATS,Math.max(1,Math.ceil(dtMs/1000))) : 0;
+    const startedAt=Date.now();
+    if(heartbeatCount>0){
       const heartbeatDtMs=dtMs/heartbeatCount;
       for(let i=0;i<heartbeatCount;i++) this.brain.step(heartbeatDtMs);
     }
-
+    const consolidationStartedAt=Date.now();
     this.hippocampalLearning.consolidate(dtMs, sleeping);
+    const consolidationMs=Date.now()-consolidationStartedAt;
     const state=this.hippocampalLearning.getSystemsConsolidationState();
     return {
       ...state,
       sleeping,
       biologicalTimeMs:this.hippocampalLearning.getState().timeMs,
+      runtimeTiming:{mode:'full-organic-brain',heartbeatCount,requestedDtMs:dtMs,brainStepMs:consolidationStartedAt-startedAt,consolidationMs,totalRuntimeMs:Date.now()-startedAt},
+    };
+  }
+
+  /** Slow memory runtime: advances hippocampal systems consolidation at its own timescale. */
+  public advanceSystemsConsolidationRuntime(dtMs:number, sleeping:boolean=false) {
+    if(!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
+    const startedAt=Date.now();
+    this.brain.setSleepState(sleeping);
+    const consolidationStartedAt=Date.now();
+    this.hippocampalLearning.consolidate(dtMs, sleeping);
+    const consolidationMs=Date.now()-consolidationStartedAt;
+    const state=this.hippocampalLearning.getSystemsConsolidationState();
+    return {
+      ...state,
+      sleeping,
+      biologicalTimeMs:this.hippocampalLearning.getState().timeMs,
+      runtimeTiming:{mode:'systems-consolidation-only',heartbeatCount:0,requestedDtMs:dtMs,brainStepMs:0,consolidationMs,totalRuntimeMs:Date.now()-startedAt},
     };
   }
 
