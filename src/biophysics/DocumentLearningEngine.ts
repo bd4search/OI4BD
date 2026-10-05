@@ -497,7 +497,7 @@ export class DocumentLearningEngine {
         : Math.min(1, learnedFacts.length > 0
           ? learnedFacts[learnedFacts.length - 1].keywords.filter((keyword) => statement.toLowerCase().includes(keyword)).length / 3
           : 0.25);
-      const sleepConsolidation = this.brain.step(0.1).isSleeping ? 0.9 : 0.35;
+      const sleepConsolidation = 0.35;
       biologicalPath = this.stepAuthoritativeDocumentPath(
         0.5,
         progress,
