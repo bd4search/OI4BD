@@ -158,6 +158,25 @@ app.post('/api/brain/sleep', requireFounder, (req, res) => {
   });
 });
 
+app.post('/api/brain/memory/consolidate', requireAuth, (req, res) => {
+  try {
+    const account = (req as any).account as {id:string};
+    const person = personSessions.get(account.id);
+    const dtMs = Number(req.body?.dtMs ?? 1000);
+    const sleeping = Boolean(req.body?.sleeping);
+    const state = person.docs.advanceBiologicalRuntime(dtMs, sleeping);
+    personSessions.savePerson(account.id);
+    res.json({
+      success: true,
+      memoryOwner: account.id,
+      mode: sleeping ? 'sleep-replay' : 'wake-maintenance',
+      consolidation: state,
+    });
+  } catch (err:any) {
+    res.status(400).json({success:false,error:err?.message||'Memory consolidation failed'});
+  }
+});
+
 // ==========================================
 // ৫. ব্যাকএন্ড ডোপামিন / অ্যাসিটাইলকোলিন ট্রিগার
 // ==========================================
