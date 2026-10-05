@@ -191,30 +191,97 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
   };
 
   // ফাইল হ্যান্ডলার (PDF, TXT, MD, JSON)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setErrorMsg(null);
     setSelectedFileName(file.name);
     setCustomTitle(file.name.replace(/\.[^/.]+$/, ''));
+    setCustomText('');
+    setPdfBase64(null);
 
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        // base64 ডাটা অংশ বের করা
-        const base64Data = result.split(',')[1] || result;
-        setPdfBase64(base64Data);
+      setIsLearning(true);
+      setLearningProgress(5);
+      setLearningStep('PDF প্রস্তুত করা হচ্ছে...');
+
+      try {
         devLogger.addLog(
           'info',
           'DocumentLearning',
           `পিডিএফ ফাইল প্রস্তুত: "${file.name}" (${(file.size / 1024).toFixed(1)} KB)`
         );
-      };
-      reader.readAsDataURL(file);
+
+        setLearningProgress(15);
+        setLearningStep('PDF-এর আসল লেখা ব্রাউজারেই নিরাপদভাবে বের করা হচ্ছে...');
+
+        // pdf-parse v2 browser build ব্যবহার করা হচ্ছে। এতে ১০+ MB PDF-ও
+        // Cloudflare Worker-এ base64 পাঠানোর দরকার নেই; extraction ডিভাইসেই হয়।
+        const pdfModule = await import('pdf-parse') as {
+          PDFParse: {
+            setWorker: (workerSrc: string) => void;
+            new (options: { data: Uint8Array }): {
+              getText: () => Promise<{ text?: string; total?: number }>;
+              destroy: () => Promise<void>;
+            };
+          };
+        };
+
+        pdfModule.PDFParse.setWorker(
+          'https://cdn.jsdelivr.net/npm/pdf-parse@2.4.5/dist/pdf-parse/web/pdf.worker.mjs'
+        );
+
+        const parser = new pdfModule.PDFParse({
+          data: new Uint8Array(await file.arrayBuffer()),
+        });
+
+        try {
+          const result = await parser.getText();
+          const extractedText = String(result?.text || '').trim();
+
+          if (extractedText.length < 15) {
+            throw new Error(
+              'এই PDF-এ পর্যাপ্ত selectable text পাওয়া যায়নি। এটি সম্ভবত scanned/image-only PDF; OCR pipeline প্রয়োজন।'
+            );
+          }
+
+          setCustomText(extractedText);
+          setPdfBase64(null);
+          setLearningProgress(100);
+          setLearningStep(
+            `✓ PDF থেকে ${extractedText.length.toLocaleString()} অক্ষরের লেখা পাওয়া গেছে${result?.total ? ` (${result.total} পৃষ্ঠা)` : ''}। এখন “মস্তিষ্কে জ্ঞান ইনজেক্ট করুন” চাপুন।`
+          );
+
+          devLogger.addLog(
+            'success',
+            'DocumentLearning',
+            `✓ PDF text extraction সম্পন্ন: "${file.name}" | ${extractedText.length} characters`,
+            {
+              fileSizeBytes: file.size,
+              extractedCharacters: extractedText.length,
+              pages: result?.total || null,
+            }
+          );
+        } finally {
+          await parser.destroy();
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setErrorMsg(`PDF পড়তে ব্যর্থ: ${message}`);
+        setSelectedFileName(null);
+        setCustomText('');
+        devLogger.addLog(
+          'error',
+          'DocumentLearning',
+          `PDF extraction ব্যর্থ: ${message}`,
+          { fileName: file.name, fileSizeBytes: file.size, stack: err instanceof Error ? err.stack : null }
+        );
+      } finally {
+        setIsLearning(false);
+        setTimeout(() => setLearningStep(''), 8000);
+      }
     } else {
-      // সাধারণ টেক্সট ফাইল (.txt, .md, .json)
       const textReader = new FileReader();
       textReader.onload = () => {
         const text = textReader.result as string;
@@ -226,9 +293,15 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
           `টেক্সট ফাইল পাঠ করা হয়েছে: "${file.name}" (${text.length} অক্ষর)`
         );
       };
+      textReader.onerror = () => {
+        const message = textReader.error?.message || 'ফাইল পড়া যায়নি';
+        setErrorMsg(message);
+        devLogger.addLog('error', 'DocumentLearning', `টেক্সট ফাইল পড়া ব্যর্থ: ${message}`);
+      };
       textReader.readAsText(file);
     }
   };
+
 
   // শিখন শুরু করা (Learning Pipeline)
   const handleExecuteLearning = async (
@@ -263,32 +336,23 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
       setLearningProgress(65);
       setLearningStep('৩. হিপোক্যাম্পাস: ডেনটেট জাইরাস সেপারেশন ও CA3 Hebbian LTP সিন্যাপ্টিক ওয়েট আপগ্রেড...');
 
-      // ১. সার্ভার ব্যাকএন্ডে পাঠানো
+      // Cloudflare Free runtime-এ বড় PDF/text payload আবার Worker-এ পাঠানো হয় না।
+      // PDF-এর লেখা ইতোমধ্যে browser-এ extract হয়েছে; এখানেই live local OI learning engine-এ
+      // hippocampal/LTP learning চালানো হবে। এতে ১০+ MB PDF-এর base64 request hang হওয়ার ঝুঁকি নেই।
       let report: DocumentLearningReport | null = null;
-      try {
-        const res = await fetch('/api/brain/learn-document', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title,
-            text,
-            pdfBase64: b64 || undefined,
-            fileType,
-          }),
-        });
 
-        if (res.ok) {
-          const data = await res.json();
-          report = data.report;
-        }
-      } catch {
-        // ব্যাকএন্ড অফলাইন হলে লোকাল
-      }
+      devLogger.addLog(
+        'bio-process',
+        'DocumentLearning',
+        `[পঠন শুরু] "${title}" (${fileType}) লোকাল OI cortex + hippocampus learning pipeline-এ প্রবেশ করছে...`,
+        { characters: text.length }
+      );
 
-      // ২. যদি সার্ভারে না হয়ে থাকে তবে লোকাল ব্রেইন ইঞ্জিনে চালানো
-      if (!report) {
-        report = await localDocEngineRef.current.learnDocument(title, text || 'PDF টেক্সট', fileType);
-      }
+      report = await localDocEngineRef.current.learnDocument(
+        title,
+        text || 'PDF টেক্সট',
+        fileType
+      );
 
       setLearningProgress(90);
       setLearningStep('৪. পেরিনিউরোনাল নেট (PNN): স্মৃতি সিলিং ও ডোপামিন রিওয়ার্ড প্লাস্টিসিটি...');
