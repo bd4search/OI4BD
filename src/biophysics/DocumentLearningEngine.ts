@@ -12,6 +12,7 @@
 import { OrganicBrain } from './OrganicBrain';
 import { LinguisticCortex } from './LinguisticCortex';
 import { ConceptNeuronAssemblyEngine } from './ConceptNeuronAssemblyEngine';
+import { HippocampalPlasticityEngine } from './HippocampalPlasticityEngine';
 import { devLogger } from '../utils/devLogger';
 
 export interface LearnedConceptFact {
@@ -292,6 +293,7 @@ export class DocumentLearningEngine {
   private linguisticCortex: LinguisticCortex;
   private learnedDocuments: Map<string, DocumentDetail> = new Map();
   private conceptAssemblies = new ConceptNeuronAssemblyEngine();
+  private hippocampalLearning = new HippocampalPlasticityEngine(this.conceptAssemblies);
 
   constructor(brain: OrganicBrain, linguisticCortex: LinguisticCortex) {
     this.brain = brain;
@@ -401,6 +403,7 @@ export class DocumentLearningEngine {
       this.brain.stimulateSensoryNeuron('Sensory_A2', 12.0);
       this.brain.getHippocampus().encodeMemory(vector);
       const assembly = this.conceptAssemblies.encode(conceptId, vector, Math.min(1, 0.45 + keywords.length * 0.025), intent === 'general' ? 0.55 : 0.82);
+      const hippocampalAssembly = this.hippocampalLearning.encode(conceptId, vector, intent === 'general' ? 0.55 : 0.82);
 
       const fact: LearnedConceptFact = {
         conceptId,
@@ -408,7 +411,7 @@ export class DocumentLearningEngine {
         statement,
         keywords,
         vector,
-        synapticWeight: Number((assembly.strength + Math.min(1.5, keywords.length * 0.12)).toFixed(3)),
+        synapticWeight: Number((assembly.strength + hippocampalAssembly.completionStrength + Math.min(1.5, keywords.length * 0.12)).toFixed(3)),
         intent,
         associations: [],
         sourceIndex: index,
@@ -439,6 +442,14 @@ export class DocumentLearningEngine {
     }
 
     buildAssociations(learnedFacts);
+    for (let i = 1; i < learnedFacts.length; i += 1) {
+      const previous = learnedFacts[i - 1];
+      const current = learnedFacts[i];
+      const overlap = new Set(previous.keywords).intersection
+        ? 0
+        : previous.keywords.filter((keyword) => current.keywords.includes(keyword)).length;
+      this.hippocampalLearning.associate(previous.conceptId, current.conceptId, Math.min(1, overlap / 3 + 0.35), current.intent === 'general' ? 0.4 : 0.8);
+    }
     synapsesUpdated += learnedFacts.reduce(
       (sum, fact) => sum + (fact.associations?.length || 0) * 4,
       0
@@ -490,6 +501,14 @@ export class DocumentLearningEngine {
 
   public getConceptAssemblyState() {
     return this.conceptAssemblies.getState();
+  }
+
+  public getHippocampalLearningState() {
+    return this.hippocampalLearning.getState();
+  }
+
+  public recallBiological(vector:number[], topK=6) {
+    return this.hippocampalLearning.recall(vector, topK);
   }
 
   public getLearnedDocumentsList(): Array<{ title: string; factCount: number; fileType: string; learnedAt: string }> {
