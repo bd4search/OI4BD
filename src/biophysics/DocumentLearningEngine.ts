@@ -707,6 +707,23 @@ export class DocumentLearningEngine {
     this.hippocampalLearning.importState(state.hippocampus || {});
   }
 
+  public advanceBiologicalRuntime(dtMs:number, sleeping:boolean=false) {
+    if(!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
+    this.brain.setSleepState(sleeping);
+    if(dtMs>0) this.brain.step(dtMs);
+    this.hippocampalLearning.consolidate(dtMs, sleeping);
+    const state=this.hippocampalLearning.getSystemsConsolidationState();
+    return {
+      ...state,
+      sleeping,
+      biologicalTimeMs:this.hippocampalLearning.getState().timeMs,
+    };
+  }
+
+  public getSystemsConsolidationState() {
+    return this.hippocampalLearning.getSystemsConsolidationState();
+  }
+
   public recallBiological(vector:number[], topK=6) {
     return this.hippocampalLearning.recall(vector, topK);
   }
