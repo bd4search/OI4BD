@@ -68,7 +68,7 @@ export class HippocampalPlasticityEngine {
     const ltd=calcium>=.10&&calcium<.42?(.42-calcium)/.32:0;
     const oldWeight=old?.weight??.40;
     const delta=.24*ltp-.09*ltd;
-    const syn={id:key,pre:preId,post:postId,weight:clamp(oldWeight+delta,.03,2.5),calcium,ltp,ltd,eligibility:clamp(.75*(old?.eligibility??0)+.25*coincidence),lastUpdateMs:this.timeMs};
+    const syn={id:key,pre:preId,post:postId,weight:clamp(oldWeight+delta,.03,2.5),calcium,ltp,ltd,eligibility:clamp(.75*(old?.eligibility??0)+.25*coincidence),homeostaticScale:old?.homeostaticScale??1,lastUpdateMs:this.timeMs};
     this.synapses.set(key,syn); return syn;
   }
 
