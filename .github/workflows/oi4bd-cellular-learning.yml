@@ -17,3 +17,4 @@ jobs:
       - run: npm run lint
       - run: npx tsx -e "import { verifyPhase123 } from './src/biophysics/verifyPhase123.ts'; const result=verifyPhase123(); console.log(JSON.stringify(result,null,2)); if(!result.passed) process.exit(1);"
       - run: npx tsx src/biophysics/tests/b2DistributedEngramValidation.ts
+      - run: npx tsx src/biophysics/tests/b3CorticalReconstructionValidation.ts
