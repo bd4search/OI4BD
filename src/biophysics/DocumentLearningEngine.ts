@@ -405,6 +405,16 @@ export class DocumentLearningEngine {
       const assembly = this.conceptAssemblies.encode(conceptId, vector, Math.min(1, 0.45 + keywords.length * 0.025), intent === 'general' ? 0.55 : 0.82);
       const hippocampalAssembly = this.hippocampalLearning.encode(conceptId, vector, intent === 'general' ? 0.55 : 0.82);
 
+      // Phase 1: materialize the sparse concept assembly in the live cortical substrate.
+      const cortex = this.brain.getNeocortex();
+      for (const neuronId of assembly.neuronIds) {
+        if (!cortex.getNeuron(neuronId)) cortex.addNeuron(neuronId, true);
+      }
+      for (let n = 1; n < assembly.neuronIds.length; n += 1) {
+        cortex.connect(assembly.neuronIds[n - 1], assembly.neuronIds[n], 'Excitatory', 0.32, 'basal');
+        cortex.connect(assembly.neuronIds[n], assembly.neuronIds[n - 1], 'Excitatory', 0.32, 'basal');
+      }
+
       const fact: LearnedConceptFact = {
         conceptId,
         topic: keywords.slice(0, 3).join(' '),
