@@ -10,6 +10,15 @@ export interface HippocampalAssembly {
   encodingCount:number;
 }
 
+export interface CorticalReconstruction {
+  conceptId: string;
+  activation: number;
+  hippocampalCompletion: number;
+  consolidationStrength: number;
+  corticalCoverage: number;
+  regionActivations: Record<string, number>;
+}
+
 export interface DistributedEngramTrace {
   conceptId:string;
   corticalNeuronIds:string[];
@@ -99,18 +108,69 @@ export class HippocampalPlasticityEngine {
   }
 
   recall(cue:number[],topK=6){
-    const q=norm(cue),activation=new Map<string,number>();
+    return this.reconstructFromCue(cue,topK).map((x)=>({
+      conceptId:x.conceptId,
+      activation:x.activation,
+      dgIndex:this.assemblies.get(x.conceptId)!.dgIndex,
+      consolidationStrength:x.consolidationStrength,
+      corticalCoverage:x.corticalCoverage,
+      regionActivations:x.regionActivations,
+    }));
+  }
+
+  reconstructFromCue(cue:number[],topK=6):CorticalReconstruction[]{
+    const q=norm(cue);
+    const activation=new Map<string,number>();
     for(const a of this.assemblies.values()){
       const trace=this.distributedEngrams.get(a.conceptId);
       const distributedBoost=trace?.consolidationStrength??0;
-      activation.set(a.conceptId,clamp(.56*Math.max(0,cosine(q,a.pattern))+.18*a.completionStrength+.14*a.separationScore+.12*distributedBoost));
+      activation.set(
+        a.conceptId,
+        clamp(
+          .48*Math.max(0,cosine(q,a.pattern))+
+          .18*a.completionStrength+
+          .12*a.separationScore+
+          .22*distributedBoost
+        )
+      );
     }
-    const seeds=[...activation.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
-    for(const [id,seed] of seeds)for(const s of this.synapses.values())if(s.pre===id&&s.weight>=.62&&this.assemblies.has(s.post)){
-      const propagated=seed*Math.min(1,s.weight/1.5)*.60;
-      activation.set(s.post,Math.max(activation.get(s.post)||0,propagated));
+
+    // DG/CA3 pattern completion → associative synaptic spreading.
+    const seeds=[...activation.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4);
+    for(const [id,seed] of seeds){
+      for(const s of this.synapses.values()){
+        if(s.pre!==id || s.weight<.55 || !this.assemblies.has(s.post)) continue;
+        const propagated=seed*Math.min(1,s.weight/1.5)*.62;
+        activation.set(s.post,Math.max(activation.get(s.post)||0,propagated));
+      }
     }
-    return [...activation.entries()].sort((a,b)=>b[1]-a[1]).slice(0,topK).map(([conceptId,activation])=>({conceptId,activation,dgIndex:this.assemblies.get(conceptId)!.dgIndex,consolidationStrength:this.distributedEngrams.get(conceptId)?.consolidationStrength??0}));
+
+    const reconstructed:CorticalReconstruction[]=[];
+    for(const [conceptId,score] of [...activation.entries()].sort((a,b)=>b[1]-a[1]).slice(0,topK)){
+      const trace=this.distributedEngrams.get(conceptId);
+      if(!trace) continue;
+      const regionActivations:Record<string,number>={};
+      for(const region of trace.regionLabels) regionActivations[region]=0;
+      for(let i=0;i<trace.corticalNeuronIds.length;i++){
+        const region=trace.regionLabels[i%trace.regionLabels.length]||'multimodal_association';
+        const corticalWeights=this.synapses.values();
+        let local=0;
+        for(const synapse of corticalWeights){
+          if(synapse.post===trace.corticalNeuronIds[i]) local=Math.max(local,synapse.weight);
+        }
+        regionActivations[region]=Math.max(regionActivations[region]||0,clamp(score*local/1.5));
+      }
+      const activeRegions=Object.values(regionActivations).filter(v=>v>.12).length;
+      reconstructed.push({
+        conceptId,
+        activation:clamp(score),
+        hippocampalCompletion:clamp(this.assemblies.get(conceptId)?.completionStrength??0),
+        consolidationStrength:trace.consolidationStrength,
+        corticalCoverage:trace.regionLabels.length?activeRegions/trace.regionLabels.length:0,
+        regionActivations,
+      });
+    }
+    return reconstructed;
   }
 
   advance(dtMs:number,sleeping=false){
