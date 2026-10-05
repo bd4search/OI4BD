@@ -282,35 +282,46 @@ app.post('/api/brain/learn-document', requireFounder, async (req, res) => {
 // ==========================================
 // ৮.২. স্থায়ী এংগ্রাম স্ন্যাপশট স্ট্যাটাস ও নিয়ন্ত্রণ এপিআই (Engram Snapshot API)
 // ==========================================
-app.get('/api/brain/engram/status', requireFounder, (_req, res) => {
-  const status = EngramPersistenceEngine.getStatus();
+app.get('/api/brain/engram/status', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
+  const documents=person.docs.getLearnedDocumentsList();
   res.json({
     success: true,
-    status,
+    status: {
+      persistent: true,
+      storage: 'PersonBrainSessionEngine',
+      memoryOwner: account.id,
+      documents: documents.length,
+    },
   });
 });
 
-app.post('/api/brain/engram/save', (_req, res) => {
-  const success = EngramPersistenceEngine.saveSnapshot(
-    backendBrain,
-    linguisticCortex,
-    documentLearningEngine
-  );
+app.post('/api/brain/engram/save', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const success=personSessions.savePerson(account.id);
   res.json({
     success,
-    status: EngramPersistenceEngine.getStatus(),
+    status: {
+      persistent: success,
+      storage: 'PersonBrainSessionEngine',
+      memoryOwner: account.id,
+    },
   });
 });
 
-app.post('/api/brain/engram/load', (_req, res) => {
-  const success = EngramPersistenceEngine.loadSnapshot(
-    backendBrain,
-    linguisticCortex,
-    documentLearningEngine
-  );
+app.post('/api/brain/engram/load', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
   res.json({
-    success,
-    status: EngramPersistenceEngine.getStatus(),
+    success: true,
+    status: {
+      persistent: true,
+      storage: 'PersonBrainSessionEngine',
+      memoryOwner: account.id,
+      documents: person.docs.getLearnedDocumentsList().length,
+      note: 'ব্যক্তিগত engram server startup-এ স্বয়ংক্রিয়ভাবে rehydrate হয়।',
+    },
   });
 });
 
@@ -354,7 +365,9 @@ app.post('/api/brain/query-knowledge', requireAuth, (req, res) => {
 // ==========================================
 // ৯. সম্পূর্ণ OI ব্রেন কনসোল লগ ও হেলথ ডায়াগনস্টিক স্ক্যান
 // ==========================================
-app.get('/api/brain/full-diagnostics', requireFounder, (_req, res) => {
+app.get('/api/brain/full-diagnostics', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
   const state = backendBrain.step(0.01);
   const anomalies: Array<{ module: string; severity: 'low' | 'medium' | 'high'; issue: string; resolution: string }> = [];
 
@@ -459,7 +472,7 @@ app.get('/api/brain/full-diagnostics', requireFounder, (_req, res) => {
     {
       level: 'bio-process',
       source: 'LinguisticCortex',
-      message: `[ভাষা কেন্দ্র] নির্ধারিত মস্তিষ্কের নাম: "${linguisticCortex.getBrainName() || 'অনির্ধারিত'}" | শেখা ব্যবহারকারী: "${linguisticCortex.getLearnedUserIdentity() || 'অপরিচিত'}"`,
+      message: `[ভাষা কেন্দ্র] নির্ধারিত মস্তিষ্কের নাম: "${person.cortex.getBrainName() || 'অনির্ধারিত'}" | শেখা ব্যবহারকারী: "${person.cortex.getLearnedUserIdentity() || 'অপরিচিত'}"`,
       timestamp: new Date().toLocaleTimeString(),
     },
   ];
@@ -468,8 +481,8 @@ app.get('/api/brain/full-diagnostics', requireFounder, (_req, res) => {
     success: true,
     timestamp: new Date().toISOString(),
     brainState: state,
-    brainName: linguisticCortex.getBrainName(),
-    learnedUserIdentity: linguisticCortex.getLearnedUserIdentity(),
+    brainName: person.cortex.getBrainName(),
+    learnedUserIdentity: person.cortex.getLearnedUserIdentity(),
     anomalies,
     systemHealthy: anomalies.length === 0,
     generatedLogs,
