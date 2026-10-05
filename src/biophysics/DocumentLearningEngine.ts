@@ -70,7 +70,7 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
   কেন: ['cause', 'causes', 'etiology', 'reason', 'trigger', 'risk', 'factor', 'due'],
   cause: ['cause', 'causes', 'etiology', 'reason', 'trigger', 'risk', 'factor', 'due'],
   causes: ['cause', 'causes', 'etiology', 'reason', 'trigger', 'risk', 'factor', 'due'],
-  defination: ['definition', 'defined', 'characterized', 'refers'],
+  defination: ['definition', 'defined', 'characterized', 'refers', 'means', 'what'],
   definition: ['definition', 'defined', 'characterized', 'refers'],
   সংজ্ঞা: ['definition', 'defined', 'characterized'],
   medicine: ['treatment', 'therapy', 'medication', 'drug', 'management', 'inhaler', 'dose'],
@@ -88,7 +88,7 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
 
 const INTENT_TERMS: Record<string, string[]> = {
   definition: ['definition', 'defined', 'refers', 'characterized', 'means', 'is a', 'is an', 'সংজ্ঞা', 'মানে'],
-  cause: ['cause', 'causes', 'etiology', 'reason', 'trigger', 'risk factor', 'due to', 'why', 'কেন', 'কারণ', 'ঝুঁকি'],
+  cause: ['cause', 'causes', 'etiology', 'reason', 'trigger', 'risk factor', 'due to', 'why', 'keno', 'কেন', 'কারণ', 'ঝুঁকি'],
   treatment: ['treatment', 'therapy', 'medication', 'medicine', 'drug', 'management', 'inhaler', 'dose', 'treat', 'চিকিৎসা', 'ওষুধ', 'ব্যবস্থাপনা'],
   symptom: ['symptom', 'symptoms', 'clinical feature', 'presentation', 'sign', 'wheeze', 'cough', 'breathless', 'উপসর্গ', 'লক্ষণ'],
   diagnosis: ['diagnosis', 'diagnostic', 'investigation', 'test', 'spirometry', 'radiological', 'imaging', 'diagnose', 'নির্ণয়', 'পরীক্ষা'],
@@ -96,8 +96,8 @@ const INTENT_TERMS: Record<string, string[]> = {
   prevention: ['prevention', 'prevent', 'prophylaxis', 'avoidance', 'প্রতিরোধ'],
 };
 
-const MAX_ENGRAM_FACTS = 160;
-const MAX_STATEMENT_LENGTH = 420;
+const MAX_ENGRAM_FACTS = 12000;
+const MAX_STATEMENT_LENGTH = 700;
 
 function normalizeTokens(value: string): string[] {
   return String(value || '')
@@ -524,11 +524,10 @@ export class DocumentLearningEngine {
     const expanded = expandQuery(cleanQuery);
     const expandedStems = new Set(expanded.map(stem));
     const intent = inferIntent(cleanQuery);
-    const queryVector = semanticQueryVector(expanded);
     const phrase = cleanQuery.toLowerCase();
+    const broad = /(?:what did you learn|what have you learned|main topics|major topics|key topics|summary|summarize|প্রধান বিষয়|কি কি শিখেছ|কী কী শিখেছ|মূল বিষয়|সারাংশ)/i.test(cleanQuery);
 
-    let bestFact: LearnedConceptFact | null = null;
-    let bestScore = 0;
+    const ranked: Array<{ fact: LearnedConceptFact; score: number }> = [];
 
     this.learnedDocuments.forEach((doc) => {
       for (const fact of doc.facts) {
@@ -538,41 +537,42 @@ export class DocumentLearningEngine {
         let score = 0;
 
         for (const token of queryTokens) {
-          if (keywordSet.has(token)) score += 4;
-          else if (statement.includes(token)) score += 1.5;
+          if (keywordSet.has(token)) score += 9;
+          else if (statement.includes(token)) score += 3;
         }
 
         for (const term of expanded) {
-          if (keywordSet.has(term)) score += 2;
-          else if (statement.includes(term)) score += 0.75;
+          if (keywordSet.has(term)) score += 2.5;
+          else if (statement.includes(term)) score += 1;
         }
 
         for (const expandedStem of expandedStems) {
-          if (factStems.has(expandedStem)) score += 1.5;
+          if (factStems.has(expandedStem)) score += 2;
         }
 
-        if (phrase.length > 8 && statement.includes(phrase)) score += 8;
+        if (phrase.length > 8 && statement.includes(phrase)) score += 14;
 
         const factIntent = fact.intent || inferIntent(fact.statement);
-        if (intent !== 'general' && factIntent === intent) score += 6;
+        if (intent !== 'general' && factIntent === intent) score += 9;
+        if (intent !== 'general' && factIntent !== intent && queryTokens.length <= 4) score -= 1.5;
 
         const topicTokens = normalizeTokens(fact.topic);
         for (const token of queryTokens) {
-          if (topicTokens.includes(token)) score += 2;
+          if (topicTokens.includes(token)) score += 3;
         }
 
-        score += Math.max(0, cosine(queryVector, fact.vector) * 2);
         score += Math.min(2, fact.synapticWeight * 0.25);
-
-        if (score > bestScore) {
-          bestScore = score;
-          bestFact = fact;
-        }
+        ranked.push({ fact, score });
       }
     });
 
-    return bestFact && bestScore >= 2 ? bestFact.statement : null;
+    ranked.sort((a, b) => b.score - a.score);
+    const floor = broad ? 0.5 : (intent === 'general' ? 3.5 : 6.5);
+    const matches = ranked.filter((item) => item.score >= floor).slice(0, broad ? 8 : 6);
+
+    return matches.length ? matches[0].fact.statement : null;
   }
+
 
   public exportEngramState(): Array<[string, DocumentDetail]> {
     return Array.from(this.learnedDocuments.entries());
