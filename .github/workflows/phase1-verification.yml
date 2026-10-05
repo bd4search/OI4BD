@@ -27,6 +27,8 @@ jobs:
 
       - name: Type-check
         run: bun run lint
+      - name: Production web build
+        run: bun run build
 
       - name: Phase 1 cellular verification
         run: bunx tsx src/biophysics/runPhase1Verification.ts
