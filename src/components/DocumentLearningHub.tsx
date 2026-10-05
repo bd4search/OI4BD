@@ -390,13 +390,13 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
           devLogger.addLog(
             'success',
             'DocumentLearning',
-            `✓ compact engram Kosh-এ persistent করা হয়েছে: "${title}"`,
+            `✓ Phase 141–148 biological engram projection persistent করা হয়েছে: "${title}"`,
             { factCount: learnedDetail.factCount }
           );
         }
       } catch (persistError) {
         const message = persistError instanceof Error ? persistError.message : String(persistError);
-        devLogger.addLog('warn', 'DocumentLearning', `লোকাল learning সফল, কিন্তু persistent Kosh engram save ব্যর্থ: ${message}`);
+        devLogger.addLog('warn', 'DocumentLearning', `জৈবিক learning সফল, কিন্তু runtime engram persistence ব্যর্থ: ${message}`);
       }
 
       setLearningProgress(90);
