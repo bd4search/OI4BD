@@ -232,12 +232,25 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
           'https://cdn.jsdelivr.net/npm/pdf-parse@2.4.5/dist/pdf-parse/web/pdf.worker.mjs'
         );
 
-        const parser = new pdfModule.PDFParse({
-          data: new Uint8Array(await file.arrayBuffer()),
-        });
+        const fileBytes = new Uint8Array(await file.arrayBuffer());
+        devLogger.addLog(
+          'info',
+          'DocumentLearning',
+          `PDF bytes memory-তে প্রস্তুত: ${fileBytes.byteLength.toLocaleString()} bytes; browser extraction শুরু হচ্ছে...`
+        );
+
+        const parser = new pdfModule.PDFParse({ data: fileBytes });
 
         try {
-          const result = await parser.getText();
+          const extractionPromise = parser.getText();
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            window.setTimeout(
+              () => reject(new Error('PDF text extraction 45 সেকেন্ডের মধ্যে শেষ হয়নি। মোবাইল ব্রাউজারের memory/worker সীমার কারণে বড় PDF আটকে যেতে পারে।')),
+              45000
+            );
+          });
+
+          const result = await Promise.race([extractionPromise, timeoutPromise]);
           const extractedText = String(result?.text || '').trim();
 
           if (extractedText.length < 15) {
@@ -264,7 +277,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
             }
           );
         } finally {
-          await parser.destroy();
+          await parser.destroy().catch(() => undefined);
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -353,6 +366,38 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
         text || 'PDF টেক্সট',
         fileType
       );
+
+      // Local biological learning-এর compact engram Kosh-এ persist করা হয়।
+      // পুরো PDF আবার Worker-এ পাঠানো হয় না; শুধু 35টি নির্বাচিত learned fact পাঠানো হয়।
+      try {
+        const learnedDetail = localDocEngineRef.current
+          .getDetailedDocuments()
+          .find((doc) => doc.title === title);
+
+        if (learnedDetail) {
+          const persistResponse = await fetch('/api/brain/learn-document-facts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ document: learnedDetail }),
+          });
+
+          if (!persistResponse.ok) {
+            const persistText = await persistResponse.text();
+            throw new Error(`persistent engram save failed (HTTP ${persistResponse.status}): ${persistText.slice(0, 300)}`);
+          }
+
+          devLogger.addLog(
+            'success',
+            'DocumentLearning',
+            `✓ compact engram Kosh-এ persistent করা হয়েছে: "${title}"`,
+            { factCount: learnedDetail.factCount }
+          );
+        }
+      } catch (persistError) {
+        const message = persistError instanceof Error ? persistError.message : String(persistError);
+        devLogger.addLog('warn', 'DocumentLearning', `লোকাল learning সফল, কিন্তু persistent Kosh engram save ব্যর্থ: ${message}`);
+      }
 
       setLearningProgress(90);
       setLearningStep('৪. পেরিনিউরোনাল নেট (PNN): স্মৃতি সিলিং ও ডোপামিন রিওয়ার্ড প্লাস্টিসিটি...');
