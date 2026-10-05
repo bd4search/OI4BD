@@ -1,0 +1,23 @@
+/** @license SPDX-License-Identifier: Apache-2.0
+ * Per-person Organic Brain session/memory boundary.
+ * Runtime neural language state is isolated by authenticated person ID.
+ * Disk persistence is recovery only; live maps remain authoritative during runtime.
+ */
+import fs from 'fs';
+import path from 'path';
+import { OrganicBrain } from './OrganicBrain';
+import { LinguisticCortex } from './LinguisticCortex';
+import { DocumentLearningEngine, type DocumentDetail } from './DocumentLearningEngine';
+
+interface SavedPerson { id:string; cortex:ReturnType<LinguisticCortex['exportEngramState']>; documents:Array<[string,DocumentDetail]>; }
+interface Registry { version:1; people:SavedPerson[]; }
+
+export class PersonBrainSessionEngine {
+ private people=new Map<string,{cortex:LinguisticCortex;docs:DocumentLearningEngine}>();
+ private readonly file=path.resolve(process.cwd(),'data','person_brain_engrams.json');
+ constructor(private brain:OrganicBrain){this.load();}
+ public get(id:string){let s=this.people.get(id);if(!s){const cortex=new LinguisticCortex(this.brain);s={cortex,docs:new DocumentLearningEngine(this.brain,cortex)};this.people.set(id,s);}return s;}
+ public save(){fs.mkdirSync(path.dirname(this.file),{recursive:true});const people=[...this.people.entries()].map(([id,s])=>({id,cortex:s.cortex.exportEngramState(),documents:s.docs.exportEngramState()}));fs.writeFileSync(this.file,JSON.stringify({version:1,people},null,2),'utf8');}
+ private load(){try{const r=JSON.parse(fs.readFileSync(this.file,'utf8')) as Registry;for(const p of r.people||[]){const s=this.get(p.id);s.cortex.importEngramState(p.cortex);s.docs.importEngramState(p.documents||[]);}}catch{}}
+ public list(){return [...this.people.keys()];}
+}
