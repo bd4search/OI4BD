@@ -500,7 +500,7 @@ export class DocumentLearningEngine {
     devLogger.addLog(
       'success',
       'DocumentLearning',
-      '[DocumentEngram v4 | CellularLearning] "' + documentTitle + '"' এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
+      '[DocumentEngram v4 | CellularLearning] "' + documentTitle + '" এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
       report
     );
 
