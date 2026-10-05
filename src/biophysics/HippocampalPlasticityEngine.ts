@@ -44,12 +44,24 @@ export interface PlasticSynapse {
   lastUpdateMs:number;
 }
 
+export interface SystemsConsolidationState {
+  sleepTimeMs:number;
+  wakeTimeMs:number;
+  replayEvents:number;
+  consolidationEvents:number;
+  forgottenWeakSynapses:number;
+  forgottenWeakEngrams:number;
+  meanConsolidation:number;
+  meanStability:number;
+}
+
 export interface HippocampalPlasticityState {
   timeMs:number;
   nextDG:number;
   assemblies:HippocampalAssembly[];
   synapses:PlasticSynapse[];
   distributedEngrams:DistributedEngramTrace[];
+  systemsConsolidation?:SystemsConsolidationState;
 }
 
 const clamp=(x:number,lo=0,hi=1)=>Math.max(lo,Math.min(hi,Number.isFinite(x)?x:0));
@@ -64,6 +76,12 @@ export class HippocampalPlasticityEngine {
   private timeMs=0;
   private nextDG=1;
   private readonly targetRate=.22;
+  private sleepTimeMs=0;
+  private wakeTimeMs=0;
+  private replayEvents=0;
+  private consolidationEvents=0;
+  private forgottenWeakSynapses=0;
+  private forgottenWeakEngrams=0;
 
   constructor(private readonly conceptEngine:ConceptNeuronAssemblyEngine){}
 
@@ -179,21 +197,36 @@ export class HippocampalPlasticityEngine {
   advance(dtMs:number,sleeping=false){
     if(dtMs<0||!Number.isFinite(dtMs))throw new Error('dtMs must be finite and non-negative');
     this.timeMs+=dtMs;
+    if(sleeping)this.sleepTimeMs+=dtMs; else this.wakeTimeMs+=dtMs;
     const rate=sleeping?.00001:.00003;
+    const replayGain=sleeping?.00008:.00002;
+    if(dtMs>0){
+      this.consolidationEvents+=1;
+      if(sleeping)this.replayEvents+=Math.max(1,Math.floor(dtMs/100));
+    }
     for(const [id,a] of this.assemblies)this.assemblies.set(id,{...a,completionStrength:clamp(a.completionStrength-rate*dtMs*(1-a.separationScore))});
     for(const [id,t] of this.distributedEngrams){
-      const replayGain=sleeping?.00008:.00002;
       const replayCount=sleeping?Math.max(1,Math.floor(dtMs/100)):0;
       const consolidation=clamp(t.consolidationStrength+replayGain*dtMs*(.5+.5*t.stability));
       const stability=clamp(t.stability+.00002*dtMs*(sleeping?.75:.25)*(1-t.stability));
-      this.distributedEngrams.set(id,{...t,consolidationStrength:consolidation,stability,replayCount:t.replayCount+replayCount,lastReplayMs:sleeping&&replayCount>0?this.timeMs:t.lastReplayMs});
+      const passiveDecay=sleeping?0:.000004*dtMs*(1-t.stability);
+      const adjustedConsolidation=clamp(consolidation-passiveDecay);
+      const adjustedStability=clamp(stability-(sleeping?0:.0000015*dtMs*(1-t.stability)));
+      if(!sleeping && adjustedConsolidation<.08 && adjustedStability<.12){this.forgottenWeakEngrams+=1; continue;}
+      this.distributedEngrams.set(id,{...t,consolidationStrength:adjustedConsolidation,stability:adjustedStability,replayCount:t.replayCount+replayCount,lastReplayMs:sleeping&&replayCount>0?this.timeMs:t.lastReplayMs});
+      this.reinforceCorticalTrace(t,adjustedConsolidation,sleeping);
       this.reinforceCorticalTrace(t,consolidation,sleeping);
     }
     this.homeostaticScale();
     const weights=[...this.synapses.values()].map(s=>s.weight);
     const mean=weights.length ? weights.reduce((a,b)=>a+b,0)/weights.length : 0;
     const factor=mean>1.05 ? 0.985 : mean<0.25 ? 1.015 : 1;
-    for(const [id,s] of this.synapses)this.synapses.set(id,{...s,weight:clamp(s.weight*factor,.03,2.5),homeostaticScale:clamp(s.homeostaticScale*(0.995+0.005/factor),.75,1.35)});
+    for(const [id,s] of this.synapses){
+      const decay=sleeping?0:.0000025*dtMs*(1-s.eligibility);
+      const weight=clamp(s.weight*factor-decay,.03,2.5);
+      if(!sleeping && weight<=.031 && s.eligibility<.08){this.synapses.delete(id);this.forgottenWeakSynapses+=1;continue;}
+      this.synapses.set(id,{...s,weight,homeostaticScale:clamp(s.homeostaticScale*(0.995+0.005/factor),.75,1.35)});
+    }
   }
 
   getState():HippocampalPlasticityState{
@@ -203,6 +236,7 @@ export class HippocampalPlasticityEngine {
       assemblies:[...this.assemblies.values()].map(a=>({...a,ca3Neurons:[...a.ca3Neurons],pattern:[...a.pattern]})),
       synapses:[...this.synapses.values()].map(s=>({...s})),
       distributedEngrams:[...this.distributedEngrams.values()].map(t=>({...t,corticalNeuronIds:[...t.corticalNeuronIds],hippocampalNeuronIds:[...t.hippocampalNeuronIds],regionLabels:[...t.regionLabels]})),
+      systemsConsolidation:this.getSystemsConsolidationState(),
     };
   }
 
@@ -210,9 +244,30 @@ export class HippocampalPlasticityEngine {
     this.reset();
     this.timeMs=Number.isFinite(state.timeMs)?Number(state.timeMs):0;
     this.nextDG=Number.isFinite(state.nextDG)?Math.max(1,Number(state.nextDG)):1;
+    const systems=state.systemsConsolidation;
+    this.sleepTimeMs=Number(systems?.sleepTimeMs)||0;
+    this.wakeTimeMs=Number(systems?.wakeTimeMs)||0;
+    this.replayEvents=Number(systems?.replayEvents)||0;
+    this.consolidationEvents=Number(systems?.consolidationEvents)||0;
+    this.forgottenWeakSynapses=Number(systems?.forgottenWeakSynapses)||0;
+    this.forgottenWeakEngrams=Number(systems?.forgottenWeakEngrams)||0;
     for(const a of state.assemblies||[])this.assemblies.set(a.conceptId,{...a,ca3Neurons:[...a.ca3Neurons],pattern:[...a.pattern]});
     for(const s of state.synapses||[])this.synapses.set(s.id,{...s});
     for(const t of state.distributedEngrams||[])this.distributedEngrams.set(t.conceptId,{...t,corticalNeuronIds:[...t.corticalNeuronIds],hippocampalNeuronIds:[...t.hippocampalNeuronIds],regionLabels:[...t.regionLabels]});
+  }
+
+  getSystemsConsolidationState():SystemsConsolidationState{
+    const traces=[...this.distributedEngrams.values()];
+    return {
+      sleepTimeMs:this.sleepTimeMs,
+      wakeTimeMs:this.wakeTimeMs,
+      replayEvents:this.replayEvents,
+      consolidationEvents:this.consolidationEvents,
+      forgottenWeakSynapses:this.forgottenWeakSynapses,
+      forgottenWeakEngrams:this.forgottenWeakEngrams,
+      meanConsolidation:traces.length?traces.reduce((s,t)=>s+t.consolidationStrength,0)/traces.length:0,
+      meanStability:traces.length?traces.reduce((s,t)=>s+t.stability,0)/traces.length:0,
+    };
   }
 
   getDistributedEngram(conceptId:string):DistributedEngramTrace|undefined{
@@ -220,7 +275,7 @@ export class HippocampalPlasticityEngine {
     return t?{...t,corticalNeuronIds:[...t.corticalNeuronIds],hippocampalNeuronIds:[...t.hippocampalNeuronIds],regionLabels:[...t.regionLabels]}:undefined;
   }
 
-  reset(){this.assemblies.clear();this.synapses.clear();this.distributedEngrams.clear();this.timeMs=0;this.nextDG=1}
+  reset(){this.assemblies.clear();this.synapses.clear();this.distributedEngrams.clear();this.timeMs=0;this.nextDG=1;this.sleepTimeMs=0;this.wakeTimeMs=0;this.replayEvents=0;this.consolidationEvents=0;this.forgottenWeakSynapses=0;this.forgottenWeakEngrams=0}
 
   private createDistributedEngram(a:HippocampalAssembly,novelty:number){
     const seed=hash32(a.conceptId);
