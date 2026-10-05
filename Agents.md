@@ -2239,3 +2239,12 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - `src/biophysics/tests/b4SystemsConsolidationValidation.ts` wake maintenance, sleep replay, consolidation gain, stability preservation, controlled-forgetting invariant এবং persistence recovery যাচাই করে।
 - **B4 validation gate:** Cellular Learning Validation ও Phase 1 Verification উভয় workflow-এ B4 test বাধ্যতামূলক।
 - **Next step:** B5 — biological reconstruction output-কে person-scoped live runtime, conversational context এবং autonomous recall loop-এর সঙ্গে একীভূত করা।
+
+## B4 Runtime Audit & Multi-Timescale Correction — ২০২৬-১০-০৬
+- B4-এর দীর্ঘ runtime audit-এ দেখা গেছে যে মূল ব্যয় ছিল 60s sleep + 120s wake interval-কে repeated full OrganicBrain.step()-এ পাঠানো; এটি GitHub runner hang নয়।
+- DocumentLearningEngine.advanceBiologicalRuntime() এখন full-organic-brain runtime হিসেবে আলাদা থাকে এবং bounded heartbeat/timing telemetry (heartbeatCount, brainStepMs, consolidationMs, totalRuntimeMs) প্রকাশ করে।
+- systems consolidation-এর জন্য আলাদা advanceSystemsConsolidationRuntime() যোগ করা হয়েছে। এটি slow biological memory timescale-এ hippocampal replay/consolidation চালায় এবং একই requested biological interval-কে একবারে integrate করে; কোনো hippocampal memory mechanism বাদ দেয় না।
+- /api/brain/memory/consolidate এখন memory-consolidation endpoint হিসেবে slow systems-consolidation runtime ব্যবহার করে; full whole-brain runtime-এর সঙ্গে memory consolidation-কে ভুলভাবে একই cadence-এ বাঁধা হয় না।
+- B4 validation এখন slow systems-consolidation runtime-কে যাচাই করে। ফলে B4 test-এর উদ্দেশ্য (sleep replay, systems consolidation, stability, controlled forgetting, persistence) বজায় রেখে millisecond-scale whole-brain graph-এর অপ্রয়োজনীয় repeated execution এড়ানো হয়।
+- Architecture rule: fast cellular dynamics, circuit dynamics এবং slow systems consolidation একই biological clock-এর অংশ হলেও একই numerical timestep/cadence-এ চালাতে হবে না। ভবিষ্যৎ Super-Organic runtime এই multi-timescale integration model অনুসরণ করবে।
+- B4 runtime audit gate: timing telemetry ও B4 validation উভয়ই GREEN হতে হবে; biological capability কমানোর জন্য arbitrary heartbeat reduction ব্যবহার করা যাবে না।
