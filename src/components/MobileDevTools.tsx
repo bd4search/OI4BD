@@ -137,28 +137,29 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
     setScanMessage('রানটাইম, Cloudflare backend, authentication এবং OI core state পরীক্ষা হচ্ছে...');
 
     try {
-      const [hostHealth, hostWake, authStatus, localSnapshot] = await Promise.all([
+      const [hostHealth, hostWake, authStatus, localSnapshotResult] = await Promise.all([
         fetchJson('/__host/health'),
         fetchJson('/__host/wake'),
         fetchJson('/__host/auth-status'),
         diagnosticProvider
-          ? diagnosticProvider().catch((error) => ({
+          ? diagnosticProvider().catch((error): DiagnosticSnapshot => ({
               checks: [{
                 name: 'OI core diagnostic provider',
-                status: 'fail' as const,
+                status: 'fail',
                 detail: error instanceof Error ? error.message : String(error),
               }],
               generatedLogs: [],
             }))
-          : Promise.resolve({
+          : Promise.resolve<DiagnosticSnapshot>({
               checks: [{
                 name: 'OI core diagnostic provider',
-                status: 'warn' as const,
+                status: 'warn',
                 detail: 'App-level OI core diagnostic provider সংযুক্ত নেই।',
               }],
               generatedLogs: [],
             }),
       ]);
+      const localSnapshot: DiagnosticSnapshot = localSnapshotResult;
 
       const checks: DiagnosticCheck[] = [
         {
