@@ -246,6 +246,88 @@ function BrainApp() {
     devLogger.addLog('cellular', 'CellMembrane', 'সেলুলার ওয়ার্কবেঞ্চ সম্পূর্ণ রিসেট করা হয়েছে (স্বাভাবিক রেস্টিং -৬৫ mV)।');
   };
 
+  // মোবাইল DevTools-এর জন্য বাস্তব OI core snapshot।
+  // এখানে UI-তে যে CellMembrane instance সত্যিই চলছে, সেটির live state-ই যাচাই করা হয়।
+  const getDiagnosticSnapshot = useCallback(async () => {
+    const liveState = cellRef.current.getState();
+    const finite = (value: number) => Number.isFinite(value);
+
+    const checks = [
+      {
+        name: 'CellMembrane live state',
+        status: [
+          liveState.membranePotentialMv,
+          liveState.restingPotentialMv,
+          liveState.capacitancePf,
+          liveState.resistanceMohm,
+          liveState.timeConstantTauMs,
+          liveState.chargePicoCoulombs,
+        ].every(finite) ? 'pass' as const : 'fail' as const,
+        detail: 'বর্তমান লাইভ CellMembrane state-এর সব মূল numerical field finite।',
+        details: {
+          membranePotentialMv: liveState.membranePotentialMv,
+          restingPotentialMv: liveState.restingPotentialMv,
+          capacitancePf: liveState.capacitancePf,
+          resistanceMohm: liveState.resistanceMohm,
+          timeConstantTauMs: liveState.timeConstantTauMs,
+          chargePicoCoulombs: liveState.chargePicoCoulombs,
+        },
+      },
+      {
+        name: 'GHK resting potential',
+        status: finite(liveState.restingPotentialMv) ? 'pass' as const : 'fail' as const,
+        detail: `GHK-derived resting potential = ${liveState.restingPotentialMv.toFixed(2)} mV`,
+        details: { restingPotentialMv: liveState.restingPotentialMv },
+      },
+      {
+        name: 'Membrane time constant',
+        status: liveState.timeConstantTauMs > 0 && finite(liveState.timeConstantTauMs) ? 'pass' as const : 'fail' as const,
+        detail: `τ = ${liveState.timeConstantTauMs.toFixed(3)} ms`,
+        details: { timeConstantTauMs: liveState.timeConstantTauMs },
+      },
+      {
+        name: 'Animation/simulation loop',
+        status: isPlaying ? 'pass' as const : 'warn' as const,
+        detail: isPlaying
+          ? 'requestAnimationFrame simulation loop বর্তমানে চালু।'
+          : 'Simulation loop বর্তমানে pause করা আছে; এটি user-controlled state।',
+        details: { isPlaying, simSpeed, timeMs: liveState.timeMs },
+      },
+      {
+        name: 'Ion environment',
+        status: Object.values(env).every((value) => value !== undefined && value !== null) ? 'pass' as const : 'warn' as const,
+        detail: 'বর্তমান physiological environment state UI থেকে readable।',
+      },
+      {
+        name: 'Permeability configuration',
+        status: [permeabilities.pK, permeabilities.pNa, permeabilities.pCl].every(finite)
+          ? 'pass' as const
+          : 'fail' as const,
+        detail: 'K⁺/Na⁺/Cl⁻ permeability values finite কিনা যাচাই করা হয়েছে।',
+        details: permeabilities,
+      },
+    ];
+
+    return {
+      brainName: 'OI4BD',
+      brainState: { timeMs: liveState.timeMs },
+      checks,
+      generatedLogs: [{
+        level: 'cellular' as const,
+        source: 'CellMembrane',
+        message: `Live membrane snapshot: V_m=${liveState.membranePotentialMv.toFixed(2)} mV, V_rest=${liveState.restingPotentialMv.toFixed(2)} mV, τ=${liveState.timeConstantTauMs.toFixed(3)} ms`,
+        details: {
+          membranePotentialMv: liveState.membranePotentialMv,
+          restingPotentialMv: liveState.restingPotentialMv,
+          timeConstantTauMs: liveState.timeConstantTauMs,
+          capacitancePf: liveState.capacitancePf,
+          resistanceMohm: liveState.resistanceMohm,
+        },
+      }],
+    };
+  }, [env, isPlaying, permeabilities, simSpeed]);
+
+
   // ভোল্টেজ ভিত্তিক স্ট্যাটাস কালার
   const getVoltageColorClass = (v: number) => {
     if (v > -55) return 'text-amber-400'; // থ্রেশহোল্ড অতিক্রম বা ডিপোলারাইজড
@@ -916,11 +998,21 @@ function BrainApp() {
         )}
 
         {/* মোবাইল DevTools ও সিস্টেম ইন্সপেক্টর ট্যাব ভিউ */}
-        {activeTab === 'devtools' && <MobileDevTools isEmbeddedTab={true} />}
+        {activeTab === 'devtools' && (
+          <MobileDevTools
+            isEmbeddedTab={true}
+            diagnosticProvider={getDiagnosticSnapshot}
+          />
+        )}
       </main>
 
       {/* মোবাইল স্ক্রিনের জন্য ফ্লোটিং DevTools বাটন ও কুইক মোডাল */}
-      {activeTab !== 'devtools' && <MobileDevTools isEmbeddedTab={false} />}
+      {activeTab !== 'devtools' && (
+        <MobileDevTools
+          isEmbeddedTab={false}
+          diagnosticProvider={getDiagnosticSnapshot}
+        />
+      )}
 
       {/* ফুটার */}
       <footer className="border-t border-slate-800/80 bg-slate-900/50 py-3 px-6 text-center text-xs text-slate-500 flex flex-wrap justify-between items-center gap-2">
