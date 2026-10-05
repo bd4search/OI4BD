@@ -164,5 +164,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/p5p6BiologicalSubstrateVerification.ts
       - name: G1-G4 completion validation
         run: bunx tsx src/biophysics/tests/g1g4CompletionValidation.ts
+      - name: B2 distributed engram repeated-exposure validation
+        run: bunx tsx src/biophysics/tests/b2DistributedEngramValidation.ts
       - name: Security identity and relationship boundary verification
         run: bunx tsx src/security/securityBoundaryVerification.ts
