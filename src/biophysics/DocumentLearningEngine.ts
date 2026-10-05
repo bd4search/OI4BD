@@ -42,6 +42,20 @@ export interface DocumentBiologicalPathState {
   timeMs: number;
 }
 
+export interface BiologicalRecallResult {
+  query: string;
+  reconstructedText: string;
+  conceptIds: string[];
+  activations: Array<{
+    conceptId: string;
+    activation: number;
+    consolidationStrength: number;
+    corticalCoverage: number;
+    regionActivations: Record<string, number>;
+  }>;
+  pathway: string[];
+}
+
 export interface CellularConsolidationState {
   distributedEngramCount: number;
   repeatedExposureConcepts: number;
@@ -695,6 +709,56 @@ export class DocumentLearningEngine {
 
   public recallBiological(vector:number[], topK=6) {
     return this.hippocampalLearning.recall(vector, topK);
+  }
+
+  public reconstructKnowledge(query:string, topK=4): BiologicalRecallResult | null {
+    const cleanQuery=String(query||'').trim();
+    if(!cleanQuery) return null;
+
+    const cue=generateSemanticVector(cleanQuery);
+    const traces=this.hippocampalLearning.reconstructFromCue(cue,Math.max(1,topK));
+    const factByConcept=new Map<string,LearnedConceptFact>();
+    for(const doc of this.learnedDocuments.values()){
+      for(const fact of doc.facts||[]) factByConcept.set(fact.conceptId,fact);
+    }
+
+    const usable=traces
+      .filter(trace=>trace.activation>=0.18 && factByConcept.has(trace.conceptId))
+      .map(trace=>({trace,fact:factByConcept.get(trace.conceptId)!}));
+    if(!usable.length) return null;
+
+    const uniqueStatements:Array<string>=[];
+    for(const item of usable){
+      if(!uniqueStatements.includes(item.fact.statement)) uniqueStatements.push(item.fact.statement);
+    }
+
+    const lead=uniqueStatements[0]||'';
+    const supporting=uniqueStatements.slice(1,Math.min(3,uniqueStatements.length));
+    const reconstructedText=supporting.length
+      ? lead+'\n\nসম্পর্কিত কর্টিক্যাল স্মৃতি: '+supporting.join(' ')
+      : lead;
+
+    this.brain.step(0.08);
+    return {
+      query:cleanQuery,
+      reconstructedText,
+      conceptIds:usable.map(item=>item.trace.conceptId),
+      activations:usable.map(item=>({
+        conceptId:item.trace.conceptId,
+        activation:item.trace.activation,
+        consolidationStrength:item.trace.consolidationStrength,
+        corticalCoverage:item.trace.corticalCoverage,
+        regionActivations:item.trace.regionActivations,
+      })),
+      pathway:[
+        'linguistic cue encoding',
+        'dentate gyrus pattern separation',
+        'CA3 pattern completion',
+        'distributed cortical engram spreading',
+        'association-cortex reconstruction',
+        'Broca-style language articulation',
+      ],
+    };
   }
 
   public getLearnedDocumentsList(): Array<{ title: string; factCount: number; fileType: string; learnedAt: string }> {
