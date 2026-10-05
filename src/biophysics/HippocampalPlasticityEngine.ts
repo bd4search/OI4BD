@@ -145,6 +145,13 @@ export class HippocampalPlasticityEngine {
       }
     }
 
+    const corticalPostWeight=new Map<string,number>();
+    for(const synapse of this.synapses.values()){
+      if(synapse.post.startsWith('CTX_ENGRAM_')){
+        corticalPostWeight.set(synapse.post,Math.max(corticalPostWeight.get(synapse.post)||0,synapse.weight));
+      }
+    }
+
     const reconstructed:CorticalReconstruction[]=[];
     for(const [conceptId,score] of [...activation.entries()].sort((a,b)=>b[1]-a[1]).slice(0,topK)){
       const trace=this.distributedEngrams.get(conceptId);
@@ -153,11 +160,7 @@ export class HippocampalPlasticityEngine {
       for(const region of trace.regionLabels) regionActivations[region]=0;
       for(let i=0;i<trace.corticalNeuronIds.length;i++){
         const region=trace.regionLabels[i%trace.regionLabels.length]||'multimodal_association';
-        const corticalWeights=this.synapses.values();
-        let local=0;
-        for(const synapse of corticalWeights){
-          if(synapse.post===trace.corticalNeuronIds[i]) local=Math.max(local,synapse.weight);
-        }
+        const local=corticalPostWeight.get(trace.corticalNeuronIds[i])||0;
         regionActivations[region]=Math.max(regionActivations[region]||0,clamp(score*local/1.5));
       }
       const activeRegions=Object.values(regionActivations).filter(v=>v>.12).length;
