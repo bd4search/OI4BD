@@ -2204,3 +2204,15 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - **A5 — Person-specific persistence:** `PersonBrainSessionEngine` owns per-person cortex/document engrams, persists them together, and rehydrates them on server startup. Live chat, document learning, learned-document listing, recall, diagnostics, and engram save/load APIs use the authenticated person's session.
 - **Migration rule:** legacy global engrams are imported into the founder's person-scoped session only when no founder session exists. New users start with an isolated memory substrate.
 - **Next gate:** after A1–A5 validation/deployment is green, implement B1: route PDF/document perception directly into the authoritative Phase 141–148 whole-document biological learning chain instead of the legacy direct `DocumentLearningEngine` path.
+
+
+## B1 — Authoritative PDF Learning Path
+
+- PDF/text ingestion now drives the existing `NeuralCircuit141to148` path through `OrganicBrain.step(...)` from `DocumentLearningEngine`.
+- Each learned document segment supplies document progress, hierarchy/section progress, novelty, semantic consistency, cross-reference, source confidence, page/chapter progress and consolidation signals.
+- The resulting causal chain is now: document perception → WholeDocumentLearning → PdfWholeBookIntegration → DocumentKnowledgeConsolidation → WholePdfLearningIntegration → Web/Knowledge/World fusion → downstream distributed brain circuits.
+- `DocumentLearningEngine` remains the document-orchestration/engrams projection layer; it no longer bypasses Phase 141–148 while encoding.
+- The learned document detail records the latest Phase 141–148 biological-path state as a projection for diagnostics/persistence. This projection is not the conceptual memory substrate.
+- `DocumentLearningHub` messaging now describes runtime persistence as serialization of the biological engram projection rather than a separate compact-note learning path.
+- **Validation gate:** B1 is complete only after OI4BD Cellular Learning Validation and Phase 1 Verification are green on the B1 commit.
+- **Next step after green:** B2 — connect the Phase 141–148 learning outputs more directly to repeated-exposure synaptic strengthening and distributed engram consolidation, without creating duplicate document facts.
