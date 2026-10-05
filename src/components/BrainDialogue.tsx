@@ -46,6 +46,7 @@ interface ChatMessage {
 interface BrainDialogueProps {
   initialPrompt?: string;
   onOpenLearningHub?: () => void;
+  canTrain?: boolean;
 }
 
 export const BrainDialogue: React.FC<BrainDialogueProps> = ({
@@ -325,7 +326,7 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {onOpenLearningHub && (
+          {canTrain && onOpenLearningHub && (
             <button
               onClick={onOpenLearningHub}
               className="text-xs font-mono text-cyan-400 hover:text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/60 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition cursor-pointer"
