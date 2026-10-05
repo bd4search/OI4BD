@@ -42,6 +42,14 @@ export interface DocumentBiologicalPathState {
   timeMs: number;
 }
 
+export interface CellularConsolidationState {
+  distributedEngramCount: number;
+  repeatedExposureConcepts: number;
+  meanConsolidation: number;
+  meanStability: number;
+  totalReplayCount: number;
+}
+
 export interface DocumentLearningReport {
   documentTitle: string;
   fileType: string;
@@ -57,6 +65,7 @@ export interface DocumentLearningReport {
   engramVersion?: number;
   sourceFingerprint?: string;
   biologicalPath?: DocumentBiologicalPathState;
+  cellularConsolidation?: CellularConsolidationState;
 }
 
 export interface DocumentDetail {
@@ -69,6 +78,7 @@ export interface DocumentDetail {
   sourceCharacterCount?: number;
   sourceFingerprint?: string;
   biologicalPath?: DocumentBiologicalPathState;
+  cellularConsolidation?: CellularConsolidationState;
 }
 
 export const STOP_WORDS = new Set([
@@ -590,6 +600,25 @@ export class DocumentLearningEngine {
       0
     );
 
+    // B2: hippocampal traces are explicitly consolidated into distributed cortical
+    // engrams after the document exposure. Re-reading the same concept IDs
+    // strengthens the existing trace instead of creating a second memory.
+    this.hippocampalLearning.consolidate(Math.max(100, learnedFacts.length * 4), false);
+    const cellularState = this.hippocampalLearning.getState();
+    const learnedConceptIds = new Set(learnedFacts.map((fact) => fact.conceptId));
+    const distributed = cellularState.distributedEngrams.filter((trace) => learnedConceptIds.has(trace.conceptId));
+    const cellularConsolidation: CellularConsolidationState = {
+      distributedEngramCount: distributed.length,
+      repeatedExposureConcepts: distributed.filter((trace) => trace.exposureCount > 1).length,
+      meanConsolidation: distributed.length
+        ? distributed.reduce((sum, trace) => sum + trace.consolidationStrength, 0) / distributed.length
+        : 0,
+      meanStability: distributed.length
+        ? distributed.reduce((sum, trace) => sum + trace.stability, 0) / distributed.length
+        : 0,
+      totalReplayCount: distributed.reduce((sum, trace) => sum + trace.replayCount, 0),
+    };
+
     const atpDrain = Math.min(8.0, Math.max(0.5, learnedFacts.length * 0.035));
     const finalAtp = Math.max(72.0, initialAtp - atpDrain);
     const sourceFingerprint = fingerprintText(rawText);
@@ -604,6 +633,7 @@ export class DocumentLearningEngine {
       sourceCharacterCount: rawText.length,
       sourceFingerprint,
       biologicalPath,
+      cellularConsolidation,
     };
 
     this.learnedDocuments.set(documentTitle, detail);
@@ -624,6 +654,7 @@ export class DocumentLearningEngine {
       engramVersion: 4,
       sourceFingerprint,
       biologicalPath,
+      cellularConsolidation,
     };
 
     devLogger.addLog(
@@ -646,10 +677,20 @@ export class DocumentLearningEngine {
 
   public exportCellularLearningState() {
     return {
-      version: 1,
+      version: 2,
       concepts: this.conceptAssemblies.getState(),
       hippocampus: this.hippocampalLearning.getState(),
     };
+  }
+
+  public importCellularLearningState(state: {
+    version?: number;
+    concepts?: ReturnType<ConceptNeuronAssemblyEngine['getState']>;
+    hippocampus?: ReturnType<HippocampalPlasticityEngine['getState']>;
+  }): void {
+    if (!state || typeof state !== 'object') return;
+    this.conceptAssemblies.importState(Array.isArray(state.concepts) ? state.concepts : []);
+    this.hippocampalLearning.importState(state.hippocampus || {});
   }
 
   public recallBiological(vector:number[], topK=6) {
