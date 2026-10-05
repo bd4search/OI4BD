@@ -2193,3 +2193,14 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - **G4 End-to-End:** একাধিক sensory regime-এর মধ্য দিয়ে closed-loop global integration, sensorimotor closure, structural/molecular/brainstem closure এবং reset integrity যাচাই করে।
 - CI workflow-এ G1–G4 completion gate যুক্ত হয়েছে।
 - G4 GREEN হলে architecture-complete gate পাস হিসেবে গণ্য হবে; তবে এটি reduced biological implementation-এর architecture-complete দাবি, পূর্ণ human neuron/omics census-এর দাবি নয়।
+
+
+## Runtime Boundary Audit — A1–A5
+
+- **A1 — CI integrity:** OI4BD TypeScript validation is being kept as a hard gate; the recent `MobileDevTools` diagnostic union was narrowed so later biological verification can execute.
+- **A2 — Canonical boundary:** OI4BD is the biological authority. `server.ts` now exposes `/api/brain/runtime-contract`; LS4BD is the live transport/deployment boundary. The contract explicitly identifies the biological learning path and the person-memory boundary.
+- **A3 — Duplicate-runtime containment:** the shared OI4BD `backendBrain` remains only the physiological/system runtime for server heartbeat and low-level state endpoints. User language/document memory is no longer written through the shared `linguisticCortex`/`documentLearningEngine` path after startup migration.
+- **A4 — Person-scoped LS4BD memory:** authenticated `/api/brain/*` requests are routed to `Kosh` by account ID (`brain:<accountId>`). The historical `main` Kosh is retained only as a legacy migration source for the founder state.
+- **A5 — Person-specific persistence:** `PersonBrainSessionEngine` owns per-person cortex/document engrams, persists them together, and rehydrates them on server startup. Live chat, document learning, learned-document listing, recall, diagnostics, and engram save/load APIs use the authenticated person's session.
+- **Migration rule:** legacy global engrams are imported into the founder's person-scoped session only when no founder session exists. New users start with an isolated memory substrate.
+- **Next gate:** after A1–A5 validation/deployment is green, implement B1: route PDF/document perception directly into the authoritative Phase 141–148 whole-document biological learning chain instead of the legacy direct `DocumentLearningEngine` path.
