@@ -26,6 +26,28 @@ import {
 } from 'lucide-react';
 import { devLogger, type LogEntry, type LogLevel } from '../utils/devLogger';
 
+interface DiagnosticCheck {
+  name: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+  details?: unknown;
+}
+
+export interface DiagnosticSnapshot {
+  brainName?: string | null;
+  learnedUserIdentity?: string | null;
+  brainState?: {
+    timeMs?: number;
+  };
+  checks?: DiagnosticCheck[];
+  generatedLogs?: Array<{
+    level?: LogLevel;
+    source?: string;
+    message: string;
+    details?: unknown;
+  }>;
+}
+
 interface DiagnosticData {
   systemHealthy: boolean;
   anomalies: Array<{ module: string; severity: 'low' | 'medium' | 'high'; issue: string; resolution: string }>;
@@ -33,35 +55,24 @@ interface DiagnosticData {
   learnedUserIdentity: string | null;
   brainState: {
     timeMs: number;
-    wholeBrainAtpPercentage: number;
-    thalamocorticalGating: number;
-    neuromodulators: {
-      dopamineUm: number;
-      serotoninUm: number;
-      acetylcholineUm: number;
-      norepinephrineUm: number;
-    };
-    amygdalaState: {
-      fearLevel: number;
-    };
-    neurovascularState: {
-      cerebralBloodFlowMlPerMin: number;
-    };
-    hippocampusState: {
-      lastRecallAccuracy: number;
-      storedMemoriesCount: number;
-    };
-    glymphatic: {
-      wasteLevelUnits: number;
-    };
+  };
+  checks: DiagnosticCheck[];
+  runtime: {
+    hostHealth: unknown;
+    hostWake: unknown;
+    authStatus: unknown;
   };
 }
 
 interface MobileDevToolsProps {
   isEmbeddedTab?: boolean;
+  diagnosticProvider?: () => Promise<DiagnosticSnapshot>;
+}
+interface MobileDevToolsProps {
+  isEmbeddedTab?: boolean;
 }
 
-export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = false }) => {
+export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = false, diagnosticProvider }) => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [filter, setFilter] = useState<'all' | 'error' | 'bio-process' | 'network' | 'warn' | 'oi-brain'>('all');
   const [isOpen, setIsOpen] = useState<boolean>(isEmbeddedTab);
@@ -82,76 +93,190 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
   }, []);
 
   // ১-ক্লিকে সম্পূর্ণ OI ব্রেন কনসোল লগ ও হেলথ ডায়াগনস্টিক স্ক্যান
+  const fetchJson = async (path: string) => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(path, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      let data: unknown = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = { raw: text.slice(0, 1000) };
+      }
+      return {
+        ok: response.ok,
+        status: response.status,
+        data,
+        error: response.ok ? null : `HTTP ${response.status}`,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        status: 0,
+        data: null,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
+
+  const buildExportReport = () => {
+    const diagnostic = diagnosticData
+      ? `\\n\\n=== OI RUNTIME DIAGNOSTIC REPORT ===\\n${JSON.stringify(diagnosticData, null, 2)}\\n=== END OI RUNTIME DIAGNOSTIC REPORT ===`
+      : '\\n\\n=== OI RUNTIME DIAGNOSTIC REPORT ===\\nNo scan has been completed yet.';
+    return devLogger.exportLogsAsText() + diagnostic;
+  };
+
   const handleRunFullDiagnostics = async () => {
     setIsScanning(true);
-    setScanMessage('সার্ভার ও নিউরোবায়োলজি থেকে সম্পূর্ণ OI ব্রেন স্টেট ও লগ বিশ্লেষণ হচ্ছে...');
+    setScanMessage('রানটাইম, Cloudflare backend, authentication এবং OI core state পরীক্ষা হচ্ছে...');
 
     try {
-      const res = await fetch('/api/brain/full-diagnostics');
-      if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
-      const data = await res.json();
+      const [hostHealth, hostWake, authStatus, localSnapshot] = await Promise.all([
+        fetchJson('/__host/health'),
+        fetchJson('/__host/wake'),
+        fetchJson('/__host/auth-status'),
+        diagnosticProvider
+          ? diagnosticProvider().catch((error) => ({
+              checks: [{
+                name: 'OI core diagnostic provider',
+                status: 'fail' as const,
+                detail: error instanceof Error ? error.message : String(error),
+              }],
+              generatedLogs: [],
+            }))
+          : Promise.resolve({
+              checks: [{
+                name: 'OI core diagnostic provider',
+                status: 'warn' as const,
+                detail: 'App-level OI core diagnostic provider সংযুক্ত নেই।',
+              }],
+              generatedLogs: [],
+            }),
+      ]);
 
-      setDiagnosticData(data);
+      const checks: DiagnosticCheck[] = [
+        {
+          name: 'Cloudflare Worker health',
+          status: hostHealth.ok ? 'pass' : 'fail',
+          detail: hostHealth.ok
+            ? 'Worker health endpoint সফলভাবে উত্তর দিয়েছে।'
+            : `Worker health ব্যর্থ: ${hostHealth.error || 'অজানা ত্রুটি'}`,
+          details: hostHealth.data,
+        },
+        {
+          name: 'Kosh cellular runtime wake',
+          status: hostWake.ok ? 'pass' : 'fail',
+          detail: hostWake.ok
+            ? 'Kosh cellular runtime wake/heartbeat সফল।'
+            : `Kosh wake ব্যর্থ: ${hostWake.error || 'অজানা ত্রুটি'}`,
+          details: hostWake.data,
+        },
+        {
+          name: 'Authentication runtime',
+          status: authStatus.ok ? 'pass' : 'fail',
+          detail: authStatus.ok
+            ? 'Authentication Durable Object উত্তর দিচ্ছে।'
+            : `Authentication health ব্যর্থ: ${authStatus.error || 'অজানা ত্রুটি'}`,
+          details: authStatus.data,
+        },
+        ...(localSnapshot.checks || []),
+      ];
 
-      // ব্যাকএন্ড হতে প্রাপ্ত সমস্ত জেনারেটেড লগ লোকাল devLogger-এ ইনজেক্ট করা
-      if (Array.isArray(data.generatedLogs)) {
-        for (const gLog of data.generatedLogs) {
-          devLogger.addLog(
-            (gLog.level as LogLevel) || 'bio-process',
-            gLog.source || 'OrganicBrain',
-            gLog.message
-          );
-        }
-      }
-
-      // অসঙ্গতি থাকলে বিশেষ ওয়ার্নিং লগ তৈরি
-      if (data.anomalies && data.anomalies.length > 0) {
-        for (const an of data.anomalies) {
-          devLogger.addLog(
-            'warn',
-            `Anomaly:${an.module}`,
-            `[শনাক্তকৃত সমস্যা] ${an.issue} -> সমাধান: ${an.resolution}`,
-            an
-          );
-        }
-      } else {
+      for (const check of checks) {
         devLogger.addLog(
-          'success',
-          'OrganicBrain',
-          '✓ সম্পূর্ণ OI ব্রেন ডায়াগনস্টিক পাস: ২২টি মডিউলের কোনোটিতে কোনো ক্রিটিক্যাল সমস্যা বা এরর নেই!'
+          check.status === 'pass' ? 'success' : check.status === 'warn' ? 'warn' : 'error',
+          'Diagnostics',
+          `[${check.status.toUpperCase()}] ${check.name}: ${check.detail}`,
+          check.details
         );
       }
 
-      setScanMessage(
-        data.systemHealthy
-          ? '✓ সম্পূর্ণ OI ব্রেন কনসোল লগ লোড হয়েছে! ব্রেন ১০০% সুস্থ ও স্বাভাবিক।'
-          : `⚠️ ডায়াগনস্টিক সম্পন্ন: ${data.anomalies.length}টি অসঙ্গতি চিহ্নিত হয়েছে (নিচের লগ দেখুন)।`
-      );
+      for (const gLog of localSnapshot.generatedLogs || []) {
+        devLogger.addLog(
+          gLog.level || 'bio-process',
+          gLog.source || 'OrganicBrain',
+          gLog.message,
+          gLog.details
+        );
+      }
+
+      const anomalies = checks
+        .filter((check) => check.status !== 'pass')
+        .map((check) => ({
+          module: check.name,
+          severity: check.status === 'fail' ? 'high' as const : 'medium' as const,
+          issue: check.detail,
+          resolution: check.status === 'fail'
+            ? 'লগ ও বিস্তারিত ফলাফল দেখে সংশ্লিষ্ট মডিউল ঠিক করতে হবে।'
+            : 'এটি সতর্কতা; পরবর্তী লাইভ টেস্টে পুনরায় যাচাই করুন।',
+        }));
+
+      const data: DiagnosticData = {
+        systemHealthy: checks.every((check) => check.status === 'pass'),
+        anomalies,
+        brainName: localSnapshot.brainName || 'OI4BD',
+        learnedUserIdentity: localSnapshot.learnedUserIdentity || null,
+        brainState: {
+          timeMs: Number(localSnapshot.brainState?.timeMs || 0),
+        },
+        checks,
+        runtime: {
+          hostHealth: hostHealth.data,
+          hostWake: hostWake.data,
+          authStatus: authStatus.data,
+        },
+      };
+
+      setDiagnosticData(data);
+
+      if (data.systemHealthy) {
+        devLogger.addLog(
+          'success',
+          'OrganicBrain',
+          '✓ সব সংযুক্ত OI runtime diagnostic check পাস করেছে।'
+        );
+        setScanMessage('✓ সব সংযুক্ত OI runtime check পাস করেছে। এখন “১-ক্লিকে সব কপি” চাপুন এবং রিপোর্টটি আমাকে দিন।');
+      } else {
+        devLogger.addLog(
+          'warn',
+          'OrganicBrain',
+          `⚠️ Diagnostic সম্পন্ন: ${anomalies.length}টি check pass করেনি।`
+        );
+        setScanMessage(`⚠️ Diagnostic সম্পন্ন: ${anomalies.length}টি check-এ সমস্যা/সতর্কতা আছে। “১-ক্লিকে সব কপি” চাপুন।`);
+      }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       devLogger.addLog(
         'error',
         'DiagnosticAPI',
         `ডায়াগনস্টিক স্ক্যান ব্যর্থ হয়েছে: ${errMsg}`,
-        { error: errMsg }
+        { error: errMsg, stack: err instanceof Error ? err.stack : null }
       );
-      setScanMessage('❌ সার্ভার ডায়াগনস্টিক ফেচ ব্যর্থ হয়েছে।');
+      setScanMessage('❌ ডায়াগনস্টিক স্ক্যান ব্যর্থ হয়েছে; নিচের ERROR লগ দেখুন।');
     } finally {
       setIsScanning(false);
-      setTimeout(() => setScanMessage(null), 5000);
+      setTimeout(() => setScanMessage(null), 8000);
     }
   };
 
   const handleCopyAll = async () => {
     try {
-      const fullText = devLogger.exportLogsAsText();
+      const fullText = buildExportReport();
       await navigator.clipboard.writeText(fullText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // ফলব্যাক
       const textarea = document.createElement('textarea');
-      textarea.value = devLogger.exportLogsAsText();
+      textarea.value = buildExportReport();
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand('copy');
@@ -374,9 +499,9 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
                 <span className="font-bold text-white">
                   OI ব্রেন স্ট্যাটাস:{' '}
                   {diagnosticData.systemHealthy ? (
-                    <span className="text-emerald-400">🟢 সম্পূর্ণ সুস্থ ও ভারসাম্যপূর্ণ</span>
+                    <span className="text-emerald-400">🟢 সব যাচাইকৃত runtime check পাস</span>
                   ) : (
-                    <span className="text-amber-400">🟡 {diagnosticData.anomalies.length}টি অসঙ্গতি চিহ্নিত</span>
+                    <span className="text-amber-400">🟡 {diagnosticData.anomalies.length}টি check-এ সমস্যা/সতর্কতা</span>
                   )}
                 </span>
               </div>
@@ -385,31 +510,29 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
-              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                <span className="text-slate-400 text-[10px] block">মাইটোকনড্রিয়া ATP:</span>
-                <span className="text-emerald-400 font-bold">
-                  {diagnosticData.brainState.wholeBrainAtpPercentage.toFixed(1)}%
-                </span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                <span className="text-slate-400 text-[10px] block">রক্তপ্রবাহ (CBF):</span>
-                <span className="text-cyan-300 font-bold">
-                  {diagnosticData.brainState.neurovascularState.cerebralBloodFlowMlPerMin.toFixed(1)} ml/min
-                </span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                <span className="text-slate-400 text-[10px] block">VTA ডোপামিন:</span>
-                <span className="text-rose-400 font-bold">
-                  +{diagnosticData.brainState.neuromodulators.dopamineUm.toFixed(2)} μM
-                </span>
-              </div>
-              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
-                <span className="text-slate-400 text-[10px] block">হিপোক্যাম্পাস মেমরি:</span>
-                <span className="text-amber-300 font-bold">
-                  {diagnosticData.brainState.hippocampusState.lastRecallAccuracy.toFixed(0)}% রিকল
-                </span>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+              {diagnosticData.checks.map((check, index) => (
+                <div
+                  key={index}
+                  className="p-2 rounded-lg bg-slate-900 border border-slate-800"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-300 font-semibold">{check.name}</span>
+                    <span className={
+                      check.status === 'pass'
+                        ? 'text-emerald-400 font-bold'
+                        : check.status === 'warn'
+                        ? 'text-amber-300 font-bold'
+                        : 'text-rose-400 font-bold'
+                    }>
+                      {check.status === 'pass' ? 'PASS' : check.status === 'warn' ? 'WARN' : 'FAIL'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1 break-words">
+                    {check.detail}
+                  </div>
+                </div>
+              ))}
             </div>
 
             {/* কোনো অসঙ্গতি থাকলে সতর্কতা লিস্ট */}
