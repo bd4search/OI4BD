@@ -68,9 +68,6 @@ interface MobileDevToolsProps {
   isEmbeddedTab?: boolean;
   diagnosticProvider?: () => Promise<DiagnosticSnapshot>;
 }
-interface MobileDevToolsProps {
-  isEmbeddedTab?: boolean;
-}
 
 export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = false, diagnosticProvider }) => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -130,8 +127,8 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
 
   const buildExportReport = () => {
     const diagnostic = diagnosticData
-      ? `\\n\\n=== OI RUNTIME DIAGNOSTIC REPORT ===\\n${JSON.stringify(diagnosticData, null, 2)}\\n=== END OI RUNTIME DIAGNOSTIC REPORT ===`
-      : '\\n\\n=== OI RUNTIME DIAGNOSTIC REPORT ===\\nNo scan has been completed yet.';
+      ? `\n\n=== OI RUNTIME DIAGNOSTIC REPORT ===\n${JSON.stringify(diagnosticData, null, 2)}\n=== END OI RUNTIME DIAGNOSTIC REPORT ===`
+      : '\n\n=== OI RUNTIME DIAGNOSTIC REPORT ===\nNo scan has been completed yet.;
     return devLogger.exportLogsAsText() + diagnostic;
   };
 
