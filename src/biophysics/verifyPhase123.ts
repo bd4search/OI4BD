@@ -39,9 +39,9 @@ export function verifyPhase123():Phase123Verification {
       a.neuronIds.length===7 && b.neuronIds.length===7 &&
       ltp.weight>ltpStart && ltd.weight<ltdStart &&
       recall.some(x=>x.conceptId==='B') &&
-      state.assemblies.every(x=>x.completionStrength>=0 && x.completionStrength<=1),
+      state.assemblies.every(x=>x.completionStrength>=0 && x.completionStrength<=1) && state.synapses.every(x=>x.homeostaticScale>=0.75 && x.homeostaticScale<=1.35),
     phase1:{assemblyCreated:a.neuronIds.length>=5,repeatStrengthened:after.strength>before.strength,sparse:a.neuronIds.length<16},
     phase2:{separation:a.neuronIds.join(',')!==b.neuronIds.join(','),completion:recall.some(x=>x.conceptId==='B')},
-    phase3:{ltp:ltp.weight>ltpStart,ltd:ltd.weight<ltdStart,homeostasis:state.assemblies.every(x=>x.completionStrength>=0&&x.completionStrength<=1)}
+    phase3:{ltp:ltp.weight>ltpStart,ltd:ltd.weight<ltdStart,homeostasis:state.assemblies.every(x=>x.completionStrength>=0&&x.completionStrength<=1) && state.synapses.every(x=>x.homeostaticScale>=0.75&&x.homeostaticScale<=1.35)}
   };
 }
