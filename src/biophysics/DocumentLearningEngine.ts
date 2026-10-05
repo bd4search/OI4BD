@@ -710,7 +710,19 @@ export class DocumentLearningEngine {
   public advanceBiologicalRuntime(dtMs:number, sleeping:boolean=false) {
     if(!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
     this.brain.setSleepState(sleeping);
-    if(dtMs>0) this.brain.step(dtMs);
+
+    // Long biological intervals must be integrated as bounded solver steps.
+    // A single 60–120 second neural step can make membrane/circuit dynamics
+    // numerically unstable and can stall the live validation runner.
+    // The biological clock still advances by the exact requested interval.
+    const MAX_BRAIN_STEP_MS=1000;
+    let remaining=dtMs;
+    while(remaining>0){
+      const stepMs=Math.min(MAX_BRAIN_STEP_MS,remaining);
+      this.brain.step(stepMs);
+      remaining-=stepMs;
+    }
+
     this.hippocampalLearning.consolidate(dtMs, sleeping);
     const state=this.hippocampalLearning.getSystemsConsolidationState();
     return {
