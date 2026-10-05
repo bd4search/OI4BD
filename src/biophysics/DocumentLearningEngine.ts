@@ -11,6 +11,7 @@
 
 import { OrganicBrain } from './OrganicBrain';
 import { LinguisticCortex } from './LinguisticCortex';
+import { ConceptNeuronAssemblyEngine } from './ConceptNeuronAssemblyEngine';
 import { devLogger } from '../utils/devLogger';
 
 export interface LearnedConceptFact {
@@ -290,6 +291,7 @@ export class DocumentLearningEngine {
   private brain: OrganicBrain;
   private linguisticCortex: LinguisticCortex;
   private learnedDocuments: Map<string, DocumentDetail> = new Map();
+  private conceptAssemblies = new ConceptNeuronAssemblyEngine();
 
   constructor(brain: OrganicBrain, linguisticCortex: LinguisticCortex) {
     this.brain = brain;
@@ -398,6 +400,7 @@ export class DocumentLearningEngine {
       this.brain.stimulateSensoryNeuron('Sensory_A1', 16.0);
       this.brain.stimulateSensoryNeuron('Sensory_A2', 12.0);
       this.brain.getHippocampus().encodeMemory(vector);
+      const assembly = this.conceptAssemblies.encode(conceptId, vector, Math.min(1, 0.45 + keywords.length * 0.025), intent === 'general' ? 0.55 : 0.82);
 
       const fact: LearnedConceptFact = {
         conceptId,
@@ -405,7 +408,7 @@ export class DocumentLearningEngine {
         statement,
         keywords,
         vector,
-        synapticWeight: Number((1 + Math.min(2.5, keywords.length * 0.12)).toFixed(3)),
+        synapticWeight: Number((assembly.strength + Math.min(1.5, keywords.length * 0.12)).toFixed(3)),
         intent,
         associations: [],
         sourceIndex: index,
@@ -483,6 +486,10 @@ export class DocumentLearningEngine {
     );
 
     return report;
+  }
+
+  public getConceptAssemblyState() {
+    return this.conceptAssemblies.getState();
   }
 
   public getLearnedDocumentsList(): Array<{ title: string; factCount: number; fileType: string; learnedAt: string }> {
