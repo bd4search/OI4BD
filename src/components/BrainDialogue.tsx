@@ -52,6 +52,7 @@ interface BrainDialogueProps {
 export const BrainDialogue: React.FC<BrainDialogueProps> = ({
   initialPrompt,
   onOpenLearningHub,
+  canTrain = true,
 }) => {
   // লোকাল ফলব্যাক ইঞ্জিন
   const fallbackBrainRef = useRef<OrganicBrain>(new OrganicBrain());
@@ -427,7 +428,7 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
       </div>
 
       {/* ফাইল অ্যাটাচমেন্ট মডাল / ড্রপডাউন */}
-      {showAttachModal && (
+      {canTrain && showAttachModal && (
         <div className="absolute inset-x-4 bottom-24 bg-slate-950/95 border border-indigo-700/80 rounded-2xl p-4 shadow-2xl z-20 backdrop-blur space-y-3">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <div className="flex items-center gap-2">
@@ -531,14 +532,14 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
         className="flex gap-2 pt-2 border-t border-slate-800"
       >
         {/* ফাইল আপলোড বাটন */}
-        <button
+        {canTrain && <button
           type="button"
           onClick={() => setShowAttachModal(!showAttachModal)}
           className="p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-cyan-400 hover:text-cyan-200 transition cursor-pointer flex items-center justify-center shrink-0"
           title="PDF বা টেক্সট ফাইল পাঠিয়ে মস্তিষ্ককে ট্রেন করুন"
         >
           <Paperclip className="w-4 h-4" />
-        </button>
+        </button>}
 
         <input
           type="text"
