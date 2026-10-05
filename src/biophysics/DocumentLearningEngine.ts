@@ -493,14 +493,14 @@ export class DocumentLearningEngine {
       finalBrainAtp: finalAtp,
       learnedHighlights: learnedFacts.slice(0, 4).map((fact) => fact.statement.slice(0, 110) + '...'),
       timestamp: new Date().toLocaleTimeString(),
-      engramVersion: 2,
+      engramVersion: 4,
       sourceFingerprint,
     };
 
     devLogger.addLog(
       'success',
       'DocumentLearning',
-      '[DocumentEngram v3] "' + documentTitle + '" এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
+      '[DocumentEngram v4 | CellularLearning] "' + documentTitle + '"' এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
       report
     );
 
