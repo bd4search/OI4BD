@@ -515,6 +515,14 @@ export class DocumentLearningEngine {
     return this.hippocampalLearning.getState();
   }
 
+  public exportCellularLearningState() {
+    return {
+      version: 1,
+      concepts: this.conceptAssemblies.getState(),
+      hippocampus: this.hippocampalLearning.getState(),
+    };
+  }
+
   public recallBiological(vector:number[], topK=6) {
     return this.hippocampalLearning.recall(vector, topK);
   }
