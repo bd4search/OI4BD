@@ -60,5 +60,9 @@ export class ConceptNeuronAssemblyEngine {
   }
 
   getState():ConceptNeuronAssembly[]{ return [...this.assemblies.values()].map(x=>({...x,neuronIds:[...x.neuronIds],prototype:[...x.prototype]})); }
+  importState(state:ConceptNeuronAssembly[]):void {
+    this.reset();
+    for(const x of state||[]) this.assemblies.set(x.conceptId,{...x,neuronIds:[...x.neuronIds],prototype:[...x.prototype]});
+  }
   reset():void { this.assemblies.clear(); this.timeMs=0; }
 }
