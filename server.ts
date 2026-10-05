@@ -15,6 +15,7 @@ import { DocumentLearningEngine } from './src/biophysics/DocumentLearningEngine'
 import { EngramPersistenceEngine } from './src/biophysics/EngramPersistenceEngine';
 import { SecurityIdentityEngine, type SecurityRole } from './src/security/SecurityIdentityEngine';
 import { BrainRelationshipEngine } from './src/biophysics/BrainRelationshipEngine';
+import { PersonBrainSessionEngine } from './src/biophysics/PersonBrainSessionEngine';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +54,10 @@ const linguisticCortex = new LinguisticCortex(backendBrain);
 const documentLearningEngine = new DocumentLearningEngine(backendBrain, linguisticCortex);
 const security = new SecurityIdentityEngine();
 const relationships = new BrainRelationshipEngine();
+const personSessions = new PersonBrainSessionEngine(backendBrain);
+const founderSession = personSessions.get('founder:devobaydulbc');
+founderSession.cortex.importEngramState(linguisticCortex.exportEngramState());
+founderSession.docs.importEngramState(documentLearningEngine.exportEngramState());
 
 // ১. স্থায়ী বায়োলজিক্যাল এংগ্রাম স্ন্যাপশট থেকে স্মৃতি পুনরুদ্ধার (Persistent Cellular Engram Rehydration)
 const engramLoaded = EngramPersistenceEngine.loadSnapshot(
@@ -198,11 +203,14 @@ app.post('/api/brain/chat', (req, res) => {
   if (account.role!=='founder' && relationship.disclosure<0.12 && relationship.threat>0.55) {
     return res.json({success:true,response:{userInput:message,brainReply:'আমি এই মুহূর্তে আপনার সঙ্গে সীমিতভাবে কথা বলছি। সংবেদনশীল বা ব্যক্তিগত তথ্য আমি শেয়ার করব না।',emotionalTone:'সতর্ক/ভীত (Amygdala Alert)',activatedBrainState:{dopamineUm:0,fearLevel:relationship.threat,thalamicGating:0,atpPercentage:backendBrain.step(0.01).wholeBrainAtpPercentage,recalledConcept:'relationship-safety'}}});
   }
-  const dialogResponse = linguisticCortex.processIncomingMessage(message);
+  const person = personSessions.get(account.id);
+  const dialogResponse = person.cortex.processIncomingMessage(message);
+  personSessions.save();
 
   // মেমরি ও নাম পরিবর্তনের তাৎক্ষণিক এংগ্রাম পারসিস্টেন্স
   try {
     EngramPersistenceEngine.saveSnapshot(backendBrain, linguisticCortex, documentLearningEngine);
+    personSessions.save();
   } catch (err) {
     console.error('Failed to auto-save engram after chat:', err);
   }
@@ -250,7 +258,9 @@ app.post('/api/brain/learn-document', requireFounder, async (req, res) => {
     }
 
     // ব্যাকএন্ড অর্গানিক ব্রেইনে হেবিয়ান প্লাস্টিসিটি ও হিপোক্যাম্পাল শিখন চক্র
-    const report = await documentLearningEngine.learnDocument(title, extractedText, fileType);
+    const account=(req as any).account as {id:string;role:SecurityRole};
+    const founder = personSessions.get(account.id);
+    const report = await founder.docs.learnDocument(title, extractedText, fileType);
 
     // অবিলম্বে এংগ্রাম ফাইলে নতুন জ্ঞান স্থায়ীভাবে সংরক্ষণ
     try {
