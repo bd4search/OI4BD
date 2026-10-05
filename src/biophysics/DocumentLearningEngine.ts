@@ -212,20 +212,8 @@ function informationScore(text: string): number {
   return score;
 }
 
-function compactStatement(text: string, maxLength = MAX_STATEMENT_LENGTH): string {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (clean.length <= maxLength) return clean;
-
-  const sentences = clean.split(/(?<=[.!?।])\s+/);
-  let output = '';
-
-  for (const sentence of sentences) {
-    const next = (output + ' ' + sentence).trim();
-    if (next.length > maxLength) break;
-    output = next;
-  }
-
-  return output || clean.slice(0, maxLength).trim();
+function compactStatement(text: string): string {
+  return String(text || '').replace(/\s+/g, ' ').trim();
 }
 
 function buildAssociations(facts: LearnedConceptFact[]): void {
@@ -322,7 +310,7 @@ export class DocumentLearningEngine {
       const cleanBlock = block.replace(/\s+/g, ' ').trim();
       if (!cleanBlock) continue;
 
-      if (cleanBlock.length <= 700 && cleanBlock.length >= 40) {
+      if (cleanBlock.length <= 1400 && cleanBlock.length >= 30) {
         candidates.push(cleanBlock);
         continue;
       }
@@ -334,7 +322,7 @@ export class DocumentLearningEngine {
         for (const sentence of sentences) {
           const next = (current + ' ' + sentence).trim();
 
-          if (next.length <= 620) {
+          if (next.length <= 1300) {
             current = next;
           } else {
             if (current.length >= 40) candidates.push(current);
@@ -463,7 +451,7 @@ export class DocumentLearningEngine {
       factCount: learnedFacts.length,
       facts: learnedFacts,
       learnedAt: new Date().toISOString(),
-      engramVersion: 2,
+      engramVersion: 3,
       sourceCharacterCount: rawText.length,
       sourceFingerprint,
     };
@@ -490,7 +478,7 @@ export class DocumentLearningEngine {
     devLogger.addLog(
       'success',
       'DocumentLearning',
-      '[DocumentEngram v2] "' + documentTitle + '" এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
+      '[DocumentEngram v3] "' + documentTitle + '" এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
       report
     );
 
