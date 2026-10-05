@@ -168,5 +168,7 @@ jobs:
         run: bunx tsx src/biophysics/tests/b2DistributedEngramValidation.ts
       - name: B3 cortical reconstruction validation
         run: bunx tsx src/biophysics/tests/b3CorticalReconstructionValidation.ts
+      - name: B4 systems consolidation validation
+        run: bunx tsx src/biophysics/tests/b4SystemsConsolidationValidation.ts
       - name: Security identity and relationship boundary verification
         run: bunx tsx src/security/securityBoundaryVerification.ts
