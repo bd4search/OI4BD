@@ -19,6 +19,7 @@ export interface PlasticSynapse {
   ltp:number;
   ltd:number;
   eligibility:number;
+  homeostaticScale:number;
   lastUpdateMs:number;
 }
 
@@ -89,6 +90,12 @@ export class HippocampalPlasticityEngine {
     const rate=sleeping?.00001:.00003;
     for(const [id,a] of this.assemblies)this.assemblies.set(id,{...a,completionStrength:clamp(a.completionStrength-rate*dtMs*(1-a.separationScore))});
     this.homeostaticScale();
+    const weights=[...this.synapses.values()].map(s=>s.weight);
+    const mean=weights.length ? weights.reduce((a,b)=>a+b,0)/weights.length : 0;
+    const factor=mean>1.05 ? 0.985 : mean<0.25 ? 1.015 : 1;
+    for(const [id,s] of this.synapses) {
+      this.synapses.set(id,{...s,weight:clamp(s.weight*factor,.03,2.5),homeostaticScale:clamp(s.homeostaticScale*(0.995+0.005/factor),.75,1.35)});
+    }
   }
 
   getState():HippocampalPlasticityState{return{timeMs:this.timeMs,assemblies:[...this.assemblies.values()].map(a=>({...a,ca3Neurons:[...a.ca3Neurons],pattern:[...a.pattern]})),synapses:[...this.synapses.values()].map(s=>({...s}))}}
