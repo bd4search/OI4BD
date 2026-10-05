@@ -363,6 +363,33 @@ app.post('/api/brain/query-knowledge', requireAuth, (req, res) => {
 });
 
 // ==========================================
+// ৮.৩. Canonical OI4BD ↔ LS4BD runtime contract
+// ==========================================
+app.get('/api/brain/runtime-contract', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
+  res.json({
+    success: true,
+    contractVersion: '1.0',
+    biologicalAuthority: 'OI4BD',
+    memoryOwner: account.id,
+    memoryBoundary: 'PersonBrainSessionEngine',
+    biologicalLearningPath: [
+      'sensory/document perception',
+      'ConceptNeuronAssembly',
+      'HippocampalPlasticity',
+      'synaptic plasticity',
+      'distributed engram',
+      'consolidation',
+      'linguistic recall/reconstruction',
+    ],
+    liveTransportBoundary: 'LS4BD',
+    localRuntimeCompatibility: true,
+    personMemoryDocumentCount: person.docs.getLearnedDocumentsList().length,
+  });
+});
+
+// ==========================================
 // ৯. সম্পূর্ণ OI ব্রেন কনসোল লগ ও হেলথ ডায়াগনস্টিক স্ক্যান
 // ==========================================
 app.get('/api/brain/full-diagnostics', requireAuth, (req, res) => {
