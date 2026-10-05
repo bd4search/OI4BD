@@ -42,7 +42,7 @@ restoredEngine.importCellularLearningState(exported);
 const restored=restoredEngine.reconstructKnowledge('Why does asthma happen?',4);
 
 assert(Boolean(restored),'B3: reconstruction failed after cellular state restoration');
-assert(restored?.conceptIds.some(id=>result!.conceptIds.includes(id)),'B3: restored state did not recover original engram concepts');
+assert(Boolean(restored && restored.conceptIds.some(id=>result!.conceptIds.includes(id))),'B3: restored state did not recover original engram concepts');
 
 console.log('B3 CA3 pattern completion: GREEN');
 console.log('B3 distributed cortical reconstruction: GREEN');
