@@ -21,15 +21,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+if (process.env.NODE_ENV === 'production') {
+  app.disable('x-powered-by');
+  app.use((_req,res,next)=>{res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');next();});
+}
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
 const cookieValue=(req:express.Request,name:string):string|undefined=>{const raw=req.headers.cookie||'';for(const part of raw.split(';')){const [k,...v]=part.trim().split('=');if(k===name)return decodeURIComponent(v.join('='));}return undefined;};
-const setSessionCookie=(res:express.Response,token:string)=>res.setHeader('Set-Cookie',`oi_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${process.env.NODE_ENV==='production'?'; Secure':''}`);
-const clearSessionCookie=(res:express.Response)=>res.setHeader('Set-Cookie','oi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
-const currentAccount=(req:express.Request)=>security.authenticate(cookieValue(req,'oi_session'));
+const setSessionCookie=(res:express.Response,token:string)=>res.setHeader('Set-Cookie',`__Host-oi_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800; Secure${process.env.NODE_ENV==='production'?'; Secure':''}`);
+const clearSessionCookie=(res:express.Response)=>res.setHeader('Set-Cookie','__Host-oi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure');
+const currentAccount=(req:express.Request)=>security.authenticate(cookieValue(req,'__Host-oi_session'));
 const requireAuth=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const account=currentAccount(req);if(!account)return res.status(401).json({error:'Authentication required'});(req as any).account=account;next();};
 const requireFounder=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const account=(req as any).account||currentAccount(req);if(!account||account.role!=='founder')return res.status(403).json({error:'Founder authorization required'});(req as any).account=account;next();};
 
@@ -39,7 +43,7 @@ const requireFounder=(req:express.Request,res:express.Response,next:express.Next
 app.get('/api/auth/me',(req,res)=>res.json({authenticated:Boolean(currentAccount(req)),account:currentAccount(req)}));
 app.post('/api/auth/create',(req,res)=>{try{const {username,password,displayName}=req.body||{};const account=security.createUser(String(username||''),String(password||''),String(displayName||''));const login=security.login(String(username),String(password));setSessionCookie(res,login.token);res.status(201).json({success:true,account});}catch(err:any){res.status(400).json({success:false,error:err.message||'Account creation failed'});}});
 app.post('/api/auth/login',(req,res)=>{try{const {username,password}=req.body||{};const login=security.login(String(username||''),String(password||''));setSessionCookie(res,login.token);res.json({success:true,account:login.account});}catch(err:any){res.status(401).json({success:false,error:err.message||'Login failed'});}});
-app.post('/api/auth/logout',(req,res)=>{security.logout(cookieValue(req,'oi_session'));clearSessionCookie(res);res.json({success:true});});
+app.post('/api/auth/logout',(req,res)=>{security.logout(cookieValue(req,'__Host-oi_session'));clearSessionCookie(res);res.json({success:true});});
 app.get('/api/admin/accounts',requireFounder,(_req,res)=>res.json({success:true,accounts:security.listAccounts()}));
 app.post('/api/admin/accounts/:id/disable',requireFounder,(req,res)=>{try{res.json({success:true,account:security.setDisabled(req.params.id,true)});}catch(err:any){res.status(400).json({success:false,error:err.message});}});
 app.post('/api/admin/accounts/:id/enable',requireFounder,(req,res)=>{try{res.json({success:true,account:security.setDisabled(req.params.id,false)});}catch(err:any){res.status(400).json({success:false,error:err.message});}});
