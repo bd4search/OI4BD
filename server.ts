@@ -164,7 +164,7 @@ app.post('/api/brain/memory/consolidate', requireAuth, (req, res) => {
     const person = personSessions.get(account.id);
     const dtMs = Number(req.body?.dtMs ?? 1000);
     const sleeping = Boolean(req.body?.sleeping);
-    const state = person.docs.advanceBiologicalRuntime(dtMs, sleeping);
+    const state = person.docs.advanceSystemsConsolidationRuntime(dtMs, sleeping);
     personSessions.savePerson(account.id);
     res.json({
       success: true,
