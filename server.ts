@@ -261,6 +261,7 @@ app.post('/api/brain/learn-document', requireFounder, async (req, res) => {
     const account=(req as any).account as {id:string;role:SecurityRole};
     const founder = personSessions.get(account.id);
     const report = await founder.docs.learnDocument(title, extractedText, fileType);
+    personSessions.save();
 
     // অবিলম্বে এংগ্রাম ফাইলে নতুন জ্ঞান স্থায়ীভাবে সংরক্ষণ
     try {
