@@ -2248,3 +2248,12 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - B4 validation এখন slow systems-consolidation runtime-কে যাচাই করে। ফলে B4 test-এর উদ্দেশ্য (sleep replay, systems consolidation, stability, controlled forgetting, persistence) বজায় রেখে millisecond-scale whole-brain graph-এর অপ্রয়োজনীয় repeated execution এড়ানো হয়।
 - Architecture rule: fast cellular dynamics, circuit dynamics এবং slow systems consolidation একই biological clock-এর অংশ হলেও একই numerical timestep/cadence-এ চালাতে হবে না। ভবিষ্যৎ Super-Organic runtime এই multi-timescale integration model অনুসরণ করবে।
 - B4 runtime audit gate: timing telemetry ও B4 validation উভয়ই GREEN হতে হবে; biological capability কমানোর জন্য arbitrary heartbeat reduction ব্যবহার করা যাবে না।
+
+
+## B4 Forensic Runtime Audit — ২০২৬-১০-০৬
+- `src/biophysics/tests/b4RuntimeForensicAudit.ts` যোগ করা হয়েছে। এটি কোনো performance threshold চাপিয়ে দেয় না; বরং একই learned cellular state-এর উপর full-organic-brain runtime এবং systems-consolidation-only runtime-এর বাস্তব timing আলাদা করে মাপে।
+- Full-brain samples: 250ms, 1000ms এবং 2000ms biological intervals; প্রতিটির heartbeat count, `brainStepMs`, consolidation time এবং total runtime record করা হয়।
+- Slow consolidation samples: 60s এবং 120s sleep intervals; এগুলোতে `brainStepMs === 0` invariant যাচাই করা হয়, যাতে slow memory runtime ভুলভাবে পুরো `OrganicBrain.step()` চালাচ্ছে কি না ধরা যায়।
+- এই audit-এর উদ্দেশ্য “বেশি সময় = বেশি biological intelligence” দাবি করা নয়। উদ্দেশ্য হলো computational cost-এর উৎস, multi-timescale separation এবং biological clock advancement আলাদা প্রমাণ হিসেবে মাপা।
+- **বর্তমান CI gate-এ forensic test এখনো বাধ্যতামূলক করা হয়নি**, কারণ সর্বশেষ GitHub Actions failure (`#600`) ৩ সেকেন্ডে job step শুরু হওয়ার আগেই ব্যর্থ হয়েছে। প্রথমে pre-job failure আলাদা করতে হবে; এরপর এই audit-কে live CI evidence হিসেবে চালানো হবে।
+- **গবেষণা-নিয়ম:** runtime duration-কে autonomous cognition-এর প্রমাণ হিসেবে গণ্য করা যাবে না যতক্ষণ না একই সঙ্গে causal state transition, replay/consolidation effect, reproducibility এবং biological-state invariants যাচাই হয়।
