@@ -711,16 +711,15 @@ export class DocumentLearningEngine {
     if(!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
     this.brain.setSleepState(sleeping);
 
-    // Long biological intervals must be integrated as bounded solver steps.
-    // A single 60–120 second neural step can make membrane/circuit dynamics
-    // numerically unstable and can stall the live validation runner.
-    // The biological clock still advances by the exact requested interval.
-    const MAX_BRAIN_STEP_MS=1000;
-    let remaining=dtMs;
-    while(remaining>0){
-      const stepMs=Math.min(MAX_BRAIN_STEP_MS,remaining);
-      this.brain.step(stepMs);
-      remaining-=stepMs;
+    // Long biological intervals are integrated through a bounded number of
+    // whole-brain heartbeats. The hippocampal clock still advances by the
+    // exact requested interval, while we avoid multiplying the expensive
+    // full OrganicBrain graph into hundreds of tiny runner steps.
+    const MAX_BRAIN_HEARTBEATS=10;
+    if(dtMs>0){
+      const heartbeatCount=Math.min(MAX_BRAIN_HEARTBEATS,Math.max(1,Math.ceil(dtMs/1000)));
+      const heartbeatDtMs=dtMs/heartbeatCount;
+      for(let i=0;i<heartbeatCount;i++) this.brain.step(heartbeatDtMs);
     }
 
     this.hippocampalLearning.consolidate(dtMs, sleeping);
