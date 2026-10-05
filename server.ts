@@ -61,11 +61,8 @@ const documentLearningEngine = new DocumentLearningEngine(backendBrain, linguist
 const security = new SecurityIdentityEngine();
 const relationships = new BrainRelationshipEngine();
 const personSessions = new PersonBrainSessionEngine(backendBrain);
-const founderSession = personSessions.get('founder:devobaydulbc');
-founderSession.cortex.importEngramState(linguisticCortex.exportEngramState());
-founderSession.docs.importEngramState(documentLearningEngine.exportEngramState());
 
-// ১. স্থায়ী বায়োলজিক্যাল এংগ্রাম স্ন্যাপশট থেকে স্মৃতি পুনরুদ্ধার (Persistent Cellular Engram Rehydration)
+// ১. স্থায়ী বায়োলজিক্যাল এংগ্রাম স্ন্যাপশট থেকে পুরনো founder/runtime state পুনরুদ্ধার
 const engramLoaded = EngramPersistenceEngine.loadSnapshot(
   backendBrain,
   linguisticCortex,
@@ -75,6 +72,17 @@ if (engramLoaded) {
   console.log('✓ [EngramPersistenceEngine] স্থায়ী সেলুলার এংগ্রাম থেকে স্মৃতি সফলভাবে রিস্টোর হয়েছে।');
 } else {
   console.log('ℹ [EngramPersistenceEngine] নতুন এংগ্রাম ইনিশিয়ালাইজেশন হচ্ছে।');
+}
+
+// Legacy global snapshot থেকে founder-এর person-scoped brain-এ একবারই migration.
+// এরপর live user memory আর global linguisticCortex/documentLearningEngine-এ লেখা হয় না।
+const founderId = 'founder:devobaydulbc';
+if (!personSessions.has(founderId)) {
+  const founderSession = personSessions.get(founderId);
+  founderSession.cortex.importEngramState(linguisticCortex.exportEngramState());
+  founderSession.docs.importEngramState(documentLearningEngine.exportEngramState());
+  personSessions.savePerson(founderId);
+  console.log('✓ [PersonBrainSessionEngine] legacy founder engram person-scoped memory-তে migrate হয়েছে।');
 }
 
 // ব্যাকএন্ডে ২৪/৭ অবিরাম স্বয়ংক্রিয় জৈব জীবনচক্র লুপ (Autonomous Biological Heartbeat)
@@ -87,18 +95,8 @@ setInterval(() => {
   }
 }, 50);
 
-// সার্কেডিয়ান মেমরি কনসোলিডেশন লুপ (প্রতি ৩০ সেকেন্ডে এংগ্রাম স্বয়ংক্রিয় স্ন্যাপশট ব্যাকআপ)
-setInterval(() => {
-  try {
-    EngramPersistenceEngine.saveSnapshot(
-      backendBrain,
-      linguisticCortex,
-      documentLearningEngine
-    );
-  } catch {
-    // নীরব সুরক্ষা
-  }
-}, 30000);
+// Person-scoped engram persistence এখন PersonBrainSessionEngine-এর মাধ্যমে হয়.
+// Shared global linguisticCortex/documentLearningEngine-এ আর periodic memory write করা হয় না.
 
 // ==========================================
 // ১. ব্যাকএন্ড ব্রেন লাইভ স্টেট এপিআই
@@ -213,12 +211,11 @@ app.post('/api/brain/chat', (req, res) => {
   const dialogResponse = person.cortex.processIncomingMessage(message);
   personSessions.save();
 
-  // মেমরি ও নাম পরিবর্তনের তাৎক্ষণিক এংগ্রাম পারসিস্টেন্স
+  // এই user's cellular engram person-scoped persistence-এ লেখা হয়।
   try {
-    EngramPersistenceEngine.saveSnapshot(backendBrain, linguisticCortex, documentLearningEngine);
-    personSessions.save();
+    personSessions.savePerson(account.id);
   } catch (err) {
-    console.error('Failed to auto-save engram after chat:', err);
+    console.error('Failed to auto-save person engram after chat:', err);
   }
 
   res.json({
@@ -265,16 +262,9 @@ app.post('/api/brain/learn-document', requireFounder, async (req, res) => {
 
     // ব্যাকএন্ড অর্গানিক ব্রেইনে হেবিয়ান প্লাস্টিসিটি ও হিপোক্যাম্পাল শিখন চক্র
     const account=(req as any).account as {id:string;role:SecurityRole};
-    const founder = personSessions.get(account.id);
-    const report = await founder.docs.learnDocument(title, extractedText, fileType);
-    personSessions.save();
-
-    // অবিলম্বে এংগ্রাম ফাইলে নতুন জ্ঞান স্থায়ীভাবে সংরক্ষণ
-    try {
-      EngramPersistenceEngine.saveSnapshot(backendBrain, linguisticCortex, documentLearningEngine);
-    } catch (saveErr) {
-      console.error('Failed to persist engram after document learning:', saveErr);
-    }
+    const person = personSessions.get(account.id);
+    const report = await person.docs.learnDocument(title, extractedText, fileType);
+    personSessions.savePerson(account.id);
 
     res.json({
       success: true,
@@ -325,34 +315,39 @@ app.post('/api/brain/engram/load', (_req, res) => {
 });
 
 // সংরক্ষিত ডকুমেন্টের তালিকা
-app.get('/api/brain/learned-documents', requireFounder, (_req, res) => {
-  const docs = documentLearningEngine.getLearnedDocumentsList();
+app.get('/api/brain/learned-documents', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
   res.json({
     success: true,
-    documents: docs,
+    documents: person.docs.getLearnedDocumentsList(),
   });
 });
 
 // সংরক্ষিত ডকুমেন্টের বিস্তারিত তথ্য ও সিন্যাপ্টিক ফ্যাক্টস
-app.get('/api/brain/learned-documents-detailed', requireFounder, (_req, res) => {
-  const details = documentLearningEngine.getDetailedDocuments();
+app.get('/api/brain/learned-documents-detailed', requireAuth, (req, res) => {
+  const account=(req as any).account as {id:string};
+  const person=personSessions.get(account.id);
   res.json({
     success: true,
-    documents: details,
+    documents: person.docs.getDetailedDocuments(),
   });
 });
 
-// নির্দিষ্ট তথ্য বা প্রশ্নের জন্য সরাসরি হিপোক্যাম্পাল নলেজ অনুসন্ধান
-app.post('/api/brain/query-knowledge', requireFounder, (req, res) => {
+// নির্দিষ্ট তথ্য বা প্রশ্নের জন্য এই user's hippocampal/document engram থেকে recall
+app.post('/api/brain/query-knowledge', requireAuth, (req, res) => {
   const { query = '' } = req.body;
+  const account=(req as any).account as {id:string};
   if (!query || typeof query !== 'string') {
     return res.status(400).json({ error: 'Query string is required.' });
   }
-  const fact = documentLearningEngine.searchKnowledge(query);
+  const person=personSessions.get(account.id);
+  const fact = person.docs.searchKnowledge(query);
   res.json({
     success: true,
     query,
     recalledSnippet: fact,
+    memoryOwner: account.id,
   });
 });
 
