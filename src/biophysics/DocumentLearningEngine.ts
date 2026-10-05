@@ -27,6 +27,21 @@ export interface LearnedConceptFact {
   sourceIndex?: number;
 }
 
+export interface DocumentBiologicalPathState {
+  ingestionProgress: number;
+  fullCoverage: number;
+  hierarchicalCoherence: number;
+  bookRecall: number;
+  knowledgeConsolidation: number;
+  learningEfficiency: number;
+  wholePdfLearningStability: number;
+  semanticConsolidation: number;
+  longTermKnowledge: number;
+  sourceCompleteness: number;
+  chapterIntegration: number;
+  timeMs: number;
+}
+
 export interface DocumentLearningReport {
   documentTitle: string;
   fileType: string;
@@ -41,6 +56,7 @@ export interface DocumentLearningReport {
   timestamp: string;
   engramVersion?: number;
   sourceFingerprint?: string;
+  biologicalPath?: DocumentBiologicalPathState;
 }
 
 export interface DocumentDetail {
@@ -52,6 +68,7 @@ export interface DocumentDetail {
   engramVersion?: number;
   sourceCharacterCount?: number;
   sourceFingerprint?: string;
+  biologicalPath?: DocumentBiologicalPathState;
 }
 
 export const STOP_WORDS = new Set([
@@ -300,6 +317,78 @@ export class DocumentLearningEngine {
     this.linguisticCortex = linguisticCortex;
   }
 
+  /**
+   * Phase 141–148 is the authoritative document-learning biological path.
+   * The PDF is treated as sensory/document input; its progress drives the
+   * already-wired WholeDocument → PDF book → consolidation → whole-PDF
+   * engines inside NeuralCircuit141to148 and its downstream circuits.
+   */
+  private stepAuthoritativeDocumentPath(
+    dtMs: number,
+    progress: number,
+    sectionProgress: number,
+    chapterProgress: number,
+    novelty: number,
+    semanticConsistency: number,
+    crossReference: number,
+    sleepConsolidation: number,
+    sourceConfidence: number,
+  ): DocumentBiologicalPathState {
+    const state = this.brain.step(
+      Math.max(0.1, dtMs),
+      new Map<string, number>([
+        ['Document_Afferent', Math.max(0, Math.min(16, 4 + progress * 12))],
+      ]),
+      0,
+      0.35,
+      {},
+      {},
+      {},
+      {},
+      {
+        documentChunkProgress: progress,
+        documentSectionProgress: sectionProgress,
+        documentNovelty: novelty,
+        documentSemanticConsistency: semanticConsistency,
+        documentCrossReference: crossReference,
+        documentSleepConsolidation: sleepConsolidation,
+        pageProgress: progress,
+        chapterProgress,
+        tableFigureSignal: semanticConsistency,
+        crossPageCue: crossReference,
+        sourceConfidence,
+        webContentCoverage: progress,
+        webNovelty: novelty,
+        webSemanticQuality: semanticConsistency,
+        sourceAgreement: sourceConfidence,
+        sourceConflict: Math.max(0, 1 - sourceConfidence),
+        sourceDiversity: Math.max(0.25, Math.min(1, 0.5 + crossReference * 0.5)),
+        worldUncertainty: Math.max(0, 1 - semanticConsistency),
+      },
+    );
+
+    const path = state.cortexState;
+    const wholeDocument = path.wholeDocumentLearning;
+    const pdfBook = path.pdfWholeBookIntegration;
+    const consolidation = path.documentKnowledgeConsolidation;
+    const wholePdf = path.wholePdfLearningIntegration;
+
+    return {
+      ingestionProgress: wholePdf.ingestionProgress,
+      fullCoverage: wholePdf.fullCoverage,
+      hierarchicalCoherence: wholePdf.hierarchicalCoherence,
+      bookRecall: wholePdf.bookRecall,
+      knowledgeConsolidation: wholePdf.knowledgeConsolidation,
+      learningEfficiency: wholePdf.learningEfficiency,
+      wholePdfLearningStability: wholePdf.wholePdfLearningStability,
+      semanticConsolidation: consolidation.semanticConsolidation,
+      longTermKnowledge: consolidation.longTermKnowledge,
+      sourceCompleteness: wholeDocument.sourceCompleteness,
+      chapterIntegration: wholeDocument.chapterIntegration,
+      timeMs: path.timeMs,
+    };
+  }
+
   private segmentText(rawText: string): string[] {
     let normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
@@ -378,10 +467,48 @@ export class DocumentLearningEngine {
     const effectiveParagraphs = this.segmentText(rawText);
     const learnedFacts: LearnedConceptFact[] = [];
     let synapsesUpdated = 0;
+    let biologicalPath: DocumentBiologicalPathState = {
+      ingestionProgress: 0,
+      fullCoverage: 0,
+      hierarchicalCoherence: 0,
+      bookRecall: 0,
+      knowledgeConsolidation: 0,
+      learningEfficiency: 0,
+      wholePdfLearningStability: 0,
+      semanticConsolidation: 0,
+      longTermKnowledge: 0,
+      sourceCompleteness: 0,
+      chapterIntegration: 0,
+      timeMs: 0,
+    };
 
     for (let index = 0; index < effectiveParagraphs.length; index += 1) {
       const paragraph = effectiveParagraphs[index];
       const statement = compactStatement(paragraph);
+      const progress = effectiveParagraphs.length > 0
+        ? (index + 1) / effectiveParagraphs.length
+        : 1;
+      const sectionProgress = Math.min(1, (index + 1) / Math.max(1, Math.ceil(effectiveParagraphs.length / 4)));
+      const chapterProgress = Math.min(1, (index + 1) / Math.max(1, Math.ceil(effectiveParagraphs.length / 12)));
+      const novelty = Math.min(1, informationScore(statement) / 45);
+      const semanticConsistency = Math.min(1, 0.35 + normalizeTokens(statement).length / 40);
+      const crossReference = index === 0
+        ? 0.25
+        : Math.min(1, learnedFacts.length > 0
+          ? learnedFacts[learnedFacts.length - 1].keywords.filter((keyword) => statement.toLowerCase().includes(keyword)).length / 3
+          : 0.25);
+      const sleepConsolidation = this.brain.step(0.1).isSleeping ? 0.9 : 0.35;
+      biologicalPath = this.stepAuthoritativeDocumentPath(
+        0.5,
+        progress,
+        sectionProgress,
+        chapterProgress,
+        novelty,
+        semanticConsistency,
+        crossReference,
+        sleepConsolidation,
+        Math.min(1, 0.65 + semanticConsistency * 0.3),
+      );
       const tokens = normalizeTokens(statement);
       const frequency = new Map<string, number>();
 
@@ -476,6 +603,7 @@ export class DocumentLearningEngine {
       engramVersion: 3,
       sourceCharacterCount: rawText.length,
       sourceFingerprint,
+      biologicalPath,
     };
 
     this.learnedDocuments.set(documentTitle, detail);
@@ -495,12 +623,13 @@ export class DocumentLearningEngine {
       timestamp: new Date().toLocaleTimeString(),
       engramVersion: 4,
       sourceFingerprint,
+      biologicalPath,
     };
 
     devLogger.addLog(
       'success',
       'DocumentLearning',
-      '[DocumentEngram v4 | CellularLearning] "' + documentTitle + '" এংগ্রামে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | semantic associations=' + learnedFacts.reduce((n, f) => n + (f.associations?.length || 0), 0) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
+      '[Phase141-148 | CellularDocumentLearning] "' + documentTitle + '" জৈবিক ডকুমেন্ট-পাথে আত্তীকৃত। micro-engrams=' + learnedFacts.length + ' | wholePDFCoverage=' + biologicalPath.fullCoverage.toFixed(3) + ' | consolidation=' + biologicalPath.knowledgeConsolidation.toFixed(3) + ' | synapses=' + synapsesUpdated + ' | ATP=-' + atpDrain.toFixed(1) + '%',
       report
     );
 
