@@ -26,10 +26,12 @@ assert(before.distributedEngrams.length>=2,'B4: no distributed engrams available
 assert(beforeConsolidation.replayEvents===0,'B4: replay started before sleep cycle');
 
 const wake=engine.advanceSystemsConsolidationRuntime(5000,false);
+console.log('B4 runtime timing (wake):', wake.runtimeTiming);
 const afterWake=engine.getSystemsConsolidationState();
 assert(afterWake.wakeTimeMs>beforeConsolidation.wakeTimeMs,'B4: wake runtime did not advance');
 
 const sleep=engine.advanceSystemsConsolidationRuntime(60000,true);
+console.log('B4 runtime timing (sleep):', sleep.runtimeTiming);
 const afterSleep=engine.getHippocampalLearningState();
 const afterSleepConsolidation=engine.getSystemsConsolidationState();
 assert(afterSleepConsolidation.sleepTimeMs>=60000,'B4: sleep runtime did not advance');
@@ -39,6 +41,7 @@ assert(afterSleepConsolidation.meanStability>=beforeConsolidation.meanStability,
 assert(afterSleep.distributedEngrams.length===before.distributedEngrams.length,'B4: healthy consolidated engrams were lost during sleep');
 
 const wakeAgain=engine.advanceSystemsConsolidationRuntime(120000,false);
+console.log('B4 runtime timing (wake-again):', wakeAgain.runtimeTiming);
 const finalState=engine.getHippocampalLearningState();
 assert(wakeAgain.consolidationEvents>afterSleepConsolidation.consolidationEvents,'B4: live wake heartbeat did not advance consolidation clock');
 assert(finalState.distributedEngrams.length<=afterSleep.distributedEngrams.length,'B4: controlled forgetting invariant violated');
