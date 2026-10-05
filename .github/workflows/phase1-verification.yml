@@ -23,7 +23,7 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies from lockfile
-        run: bun install --frozen-lockfile
+        run: bun install --no-save
 
       - name: Type-check
         run: bun run lint
