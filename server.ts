@@ -13,6 +13,8 @@ import { OrganicBrain } from './src/biophysics/OrganicBrain';
 import { LinguisticCortex } from './src/biophysics/LinguisticCortex';
 import { DocumentLearningEngine } from './src/biophysics/DocumentLearningEngine';
 import { EngramPersistenceEngine } from './src/biophysics/EngramPersistenceEngine';
+import { SecurityIdentityEngine, type SecurityRole } from './src/security/SecurityIdentityEngine';
+import { BrainRelationshipEngine } from './src/biophysics/BrainRelationshipEngine';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,10 +25,34 @@ const PORT = Number(process.env.PORT) || 3000;
 app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true, limit: '30mb' }));
 
+const cookieValue=(req:express.Request,name:string):string|undefined=>{const raw=req.headers.cookie||'';for(const part of raw.split(';')){const [k,...v]=part.trim().split('=');if(k===name)return decodeURIComponent(v.join('='));}return undefined;};
+const setSessionCookie=(res:express.Response,token:string)=>res.setHeader('Set-Cookie',`oi_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${process.env.NODE_ENV==='production'?'; Secure':''}`);
+const clearSessionCookie=(res:express.Response)=>res.setHeader('Set-Cookie','oi_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+const currentAccount=(req:express.Request)=>security.authenticate(cookieValue(req,'oi_session'));
+const requireAuth=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const account=currentAccount(req);if(!account)return res.status(401).json({error:'Authentication required'});(req as any).account=account;next();};
+const requireFounder=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const account=(req as any).account||currentAccount(req);if(!account||account.role!=='founder')return res.status(403).json({error:'Founder authorization required'});(req as any).account=account;next();};
+
+// ==========================================
+// ০. নিরাপদ পরিচয়, সম্পর্ক ও Founder authorization
+// ==========================================
+app.get('/api/auth/me',(req,res)=>res.json({authenticated:Boolean(currentAccount(req)),account:currentAccount(req)}));
+app.post('/api/auth/create',(req,res)=>{try{const {username,password,displayName}=req.body||{};const account=security.createUser(String(username||''),String(password||''),String(displayName||''));const login=security.login(String(username),String(password));setSessionCookie(res,login.token);res.status(201).json({success:true,account});}catch(err:any){res.status(400).json({success:false,error:err.message||'Account creation failed'});}});
+app.post('/api/auth/login',(req,res)=>{try{const {username,password}=req.body||{};const login=security.login(String(username||''),String(password||''));setSessionCookie(res,login.token);res.json({success:true,account:login.account});}catch(err:any){res.status(401).json({success:false,error:err.message||'Login failed'});}});
+app.post('/api/auth/logout',(req,res)=>{security.logout(cookieValue(req,'oi_session'));clearSessionCookie(res);res.json({success:true});});
+app.get('/api/admin/accounts',requireFounder,(_req,res)=>res.json({success:true,accounts:security.listAccounts()}));
+app.post('/api/admin/accounts/:id/disable',requireFounder,(req,res)=>{try{res.json({success:true,account:security.setDisabled(req.params.id,true)});}catch(err:any){res.status(400).json({success:false,error:err.message});}});
+app.post('/api/admin/accounts/:id/enable',requireFounder,(req,res)=>{try{res.json({success:true,account:security.setDisabled(req.params.id,false)});}catch(err:any){res.status(400).json({success:false,error:err.message});}});
+
+// সব Brain API এখন authentication boundary-এর ভেতরে।
+app.use('/api/brain',requireAuth);
+
+
 // ব্যাকএন্ডে লাইভ জীবন্ত অর্গানিক মস্তিষ্ক ইনস্ট্যান্স (Persistent Backend Organic Brain)
 const backendBrain = new OrganicBrain();
 const linguisticCortex = new LinguisticCortex(backendBrain);
 const documentLearningEngine = new DocumentLearningEngine(backendBrain, linguisticCortex);
+const security = new SecurityIdentityEngine();
+const relationships = new BrainRelationshipEngine();
 
 // ১. স্থায়ী বায়োলজিক্যাল এংগ্রাম স্ন্যাপশট থেকে স্মৃতি পুনরুদ্ধার (Persistent Cellular Engram Rehydration)
 const engramLoaded = EngramPersistenceEngine.loadSnapshot(
@@ -66,7 +92,7 @@ setInterval(() => {
 // ==========================================
 // ১. ব্যাকএন্ড ব্রেন লাইভ স্টেট এপিআই
 // ==========================================
-app.get('/api/brain/state', (_req, res) => {
+app.get('/api/brain/state', requireFounder, (_req, res) => {
   const state = backendBrain.step(0.01);
   res.json({
     status: 'online',
@@ -90,7 +116,7 @@ app.get('/api/brain/state', (_req, res) => {
 // ==========================================
 // ২. ব্যাকএন্ড সেন্সরি উদ্দীপনা
 // ==========================================
-app.post('/api/brain/stimulate', (req, res) => {
+app.post('/api/brain/stimulate', requireFounder, (req, res) => {
   const { neuronId = 'Sensory_A1', currentNa = 15.0 } = req.body;
   backendBrain.stimulateSensoryNeuron(neuronId, Number(currentNa));
   res.json({
@@ -102,7 +128,7 @@ app.post('/api/brain/stimulate', (req, res) => {
 // ==========================================
 // ৩. ব্যাকএন্ড হুমকি ও অ্যামিগডালা ফিয়ার ট্রিগার
 // ==========================================
-app.post('/api/brain/threat', (req, res) => {
+app.post('/api/brain/threat', requireFounder, (req, res) => {
   const { intensity = 1.0 } = req.body;
   const state = backendBrain.step(0.1, new Map([['Sensory_A1', 18.0]]), -Number(intensity));
   res.json({
@@ -114,7 +140,7 @@ app.post('/api/brain/threat', (req, res) => {
 // ==========================================
 // ৪. ব্যাকএন্ড ঘুম ও জাগরণ সাইকেল
 // ==========================================
-app.post('/api/brain/sleep', (req, res) => {
+app.post('/api/brain/sleep', requireFounder, (req, res) => {
   const { isSleeping } = req.body;
   backendBrain.setSleepState(Boolean(isSleeping));
   res.json({
@@ -126,7 +152,7 @@ app.post('/api/brain/sleep', (req, res) => {
 // ==========================================
 // ৫. ব্যাকএন্ড ডোপামিন / অ্যাসিটাইলকোলিন ট্রিগার
 // ==========================================
-app.post('/api/brain/neuromodulator', (req, res) => {
+app.post('/api/brain/neuromodulator', requireFounder, (req, res) => {
   const { type = 'dopamine', amount = 1.0 } = req.body;
   if (type === 'dopamine') {
     backendBrain.triggerDopamineReward(Number(amount));
@@ -139,7 +165,7 @@ app.post('/api/brain/neuromodulator', (req, res) => {
 // ==========================================
 // ৬. ব্যাকএন্ড স্মৃতি এনকোডিং ও রিকল টেস্ট
 // ==========================================
-app.post('/api/brain/memory/recall', (req, res) => {
+app.post('/api/brain/memory/recall', requireFounder, (req, res) => {
   const { partialCue = [1, 0, 0, 0, 1, 0, 0, 0] } = req.body;
   const recallResult = backendBrain.getHippocampus().recallMemory(partialCue);
   res.json({
@@ -151,7 +177,7 @@ app.post('/api/brain/memory/recall', (req, res) => {
 // ==========================================
 // ৭. ব্যাকএন্ড ব্রেন রিসেট
 // ==========================================
-app.post('/api/brain/reset', (_req, res) => {
+app.post('/api/brain/reset', requireFounder, (_req, res) => {
   backendBrain.reset();
   res.json({
     success: true,
@@ -164,8 +190,13 @@ app.post('/api/brain/reset', (_req, res) => {
 // ==========================================
 app.post('/api/brain/chat', (req, res) => {
   const { message = '' } = req.body;
+  const account=(req as any).account as {id:string;role:SecurityRole;displayName:string};
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'Message text is required.' });
+  }
+  const relationship = relationships.observe(account.id,message,account.role);
+  if (account.role!=='founder' && relationship.disclosure<0.12 && relationship.threat>0.55) {
+    return res.json({success:true,response:{userInput:message,brainReply:'আমি এই মুহূর্তে আপনার সঙ্গে সীমিতভাবে কথা বলছি। সংবেদনশীল বা ব্যক্তিগত তথ্য আমি শেয়ার করব না।',emotionalTone:'সতর্ক/ভীত (Amygdala Alert)',activatedBrainState:{dopamineUm:0,fearLevel:relationship.threat,thalamicGating:0,atpPercentage:backendBrain.step(0.01).wholeBrainAtpPercentage,recalledConcept:'relationship-safety'}}});
   }
   const dialogResponse = linguisticCortex.processIncomingMessage(message);
 
@@ -178,14 +209,14 @@ app.post('/api/brain/chat', (req, res) => {
 
   res.json({
     success: true,
-    response: dialogResponse,
+    response: {...dialogResponse, relationship: {familiarity:relationship.familiarity,trust:relationship.trust,threat:relationship.threat,disclosure:relationship.disclosure}},
   });
 });
 
 // ==========================================
 // ৮.১. অর্গানিক ব্রেন ডকুমেন্ট ও পিডিএফ লার্নিং এপিআই (Document & PDF Learning API)
 // ==========================================
-app.post('/api/brain/learn-document', async (req, res) => {
+app.post('/api/brain/learn-document', requireFounder, async (req, res) => {
   try {
     const { title = 'ডকুমেন্ট', text = '', pdfBase64 = '', fileType = 'text/plain' } = req.body;
     let extractedText = typeof text === 'string' ? text.trim() : '';
@@ -244,7 +275,7 @@ app.post('/api/brain/learn-document', async (req, res) => {
 // ==========================================
 // ৮.২. স্থায়ী এংগ্রাম স্ন্যাপশট স্ট্যাটাস ও নিয়ন্ত্রণ এপিআই (Engram Snapshot API)
 // ==========================================
-app.get('/api/brain/engram/status', (_req, res) => {
+app.get('/api/brain/engram/status', requireFounder, (_req, res) => {
   const status = EngramPersistenceEngine.getStatus();
   res.json({
     success: true,
@@ -277,7 +308,7 @@ app.post('/api/brain/engram/load', (_req, res) => {
 });
 
 // সংরক্ষিত ডকুমেন্টের তালিকা
-app.get('/api/brain/learned-documents', (_req, res) => {
+app.get('/api/brain/learned-documents', requireFounder, (_req, res) => {
   const docs = documentLearningEngine.getLearnedDocumentsList();
   res.json({
     success: true,
@@ -286,7 +317,7 @@ app.get('/api/brain/learned-documents', (_req, res) => {
 });
 
 // সংরক্ষিত ডকুমেন্টের বিস্তারিত তথ্য ও সিন্যাপ্টিক ফ্যাক্টস
-app.get('/api/brain/learned-documents-detailed', (_req, res) => {
+app.get('/api/brain/learned-documents-detailed', requireFounder, (_req, res) => {
   const details = documentLearningEngine.getDetailedDocuments();
   res.json({
     success: true,
@@ -295,7 +326,7 @@ app.get('/api/brain/learned-documents-detailed', (_req, res) => {
 });
 
 // নির্দিষ্ট তথ্য বা প্রশ্নের জন্য সরাসরি হিপোক্যাম্পাল নলেজ অনুসন্ধান
-app.post('/api/brain/query-knowledge', (req, res) => {
+app.post('/api/brain/query-knowledge', requireFounder, (req, res) => {
   const { query = '' } = req.body;
   if (!query || typeof query !== 'string') {
     return res.status(400).json({ error: 'Query string is required.' });
@@ -311,7 +342,7 @@ app.post('/api/brain/query-knowledge', (req, res) => {
 // ==========================================
 // ৯. সম্পূর্ণ OI ব্রেন কনসোল লগ ও হেলথ ডায়াগনস্টিক স্ক্যান
 // ==========================================
-app.get('/api/brain/full-diagnostics', (_req, res) => {
+app.get('/api/brain/full-diagnostics', requireFounder, (_req, res) => {
   const state = backendBrain.step(0.01);
   const anomalies: Array<{ module: string; severity: 'low' | 'medium' | 'high'; issue: string; resolution: string }> = [];
 
