@@ -50,8 +50,9 @@ import { BrainDialogue } from './components/BrainDialogue';
 import { MobileDevTools } from './components/MobileDevTools';
 import { DocumentLearningHub } from './components/DocumentLearningHub';
 import { devLogger } from './utils/devLogger';
+import { AuthGate } from './components/AuthGate';
 
-export default function App() {
+function BrainApp() {
   // সেলুলার ইঞ্জিন ইনস্ট্যান্স
   const cellRef = useRef<CellMembrane>(new CellMembrane());
 
@@ -932,4 +933,9 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+
+export default function App() {
+  return <AuthGate><BrainApp /></AuthGate>;
 }
