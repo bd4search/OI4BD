@@ -2215,4 +2215,16 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - The learned document detail records the latest Phase 141–148 biological-path state as a projection for diagnostics/persistence. This projection is not the conceptual memory substrate.
 - `DocumentLearningHub` messaging now describes runtime persistence as serialization of the biological engram projection rather than a separate compact-note learning path.
 - **Validation gate:** B1 is complete only after OI4BD Cellular Learning Validation and Phase 1 Verification are green on the B1 commit.
-- **Next step after green:** B2 — connect the Phase 141–148 learning outputs more directly to repeated-exposure synaptic strengthening and distributed engram consolidation, without creating duplicate document facts.
+
+## B2 — Distributed Engram Consolidation & Repeated Exposure
+
+- `HippocampalPlasticityEngine` এখন প্রতিটি document concept-এর CA3 assembly-এর পাশাপাশি distributed cortical engram trace তৈরি করে।
+- একই `conceptId` পুনরায় শেখানো হলে নতুন duplicate assembly তৈরি না হয়ে বিদ্যমান hippocampal assembly, completion strength, distributed consolidation strength, stability এবং exposure count শক্তিশালী হয়।
+- প্রতিটি distributed trace-এ temporal/parietal/prefrontal/multimodal association-region-এর sparse cortical neuron IDs এবং CA3→cortical plastic synapses রাখা হয়।
+- `consolidate(dtMs, sleeping)`/`advance(...)` replay-driven consolidation, stability growth এবং homeostatic scaling চালায়; document learning-এর শেষে B2 consolidation pass হয়।
+- `DocumentLearningEngine` এখন `cellularConsolidation` projection-এ distributed engram count, repeated-exposure concept count, mean consolidation/stability এবং replay count প্রকাশ করে।
+- `ConceptNeuronAssemblyEngine` ও `HippocampalPlasticityEngine`-এ explicit state import hooks যুক্ত হয়েছে, যাতে cellular engram projection recovery-র পর একই neural state পুনর্গঠন করা যায়।
+- `PersonBrainSessionEngine` এখন person-scoped document facts-এর সঙ্গে B2 cellular assembly/hippocampal/distributed-engram state-ও persist ও rehydrate করে।
+- পুরোনো persistence state backward-compatible রাখা হয়েছে; `distributedEngrams` অনুপস্থিত হলে runtime স্বাভাবিকভাবে empty state থেকে শুরু করে।
+- **B2 validation gate:** TypeScript validation/Cellular Learning Validation/Phase 1 Verification green হতে হবে এবং repeated exposure-এ `encodingCount`/`exposureCount` বৃদ্ধি, duplicate concept না তৈরি হওয়া, distributed consolidation বৃদ্ধি এবং persistence reload-এর পর state পুনরুদ্ধার যাচাই করতে হবে।
+- **Next step:** B3 — distributed engram থেকে cue-driven cortical reconstruction ও language articulation-কে একীভূত করা; lexical scoring-কে একমাত্র recall authority হিসেবে রাখা হবে না।
