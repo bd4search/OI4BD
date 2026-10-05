@@ -2232,4 +2232,10 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - B3 pathway diagnostics-এ CA3 completion, cortical coverage, region activations এবং Broca-style articulation path প্রকাশ করা হয়।
 - `src/biophysics/tests/b3CorticalReconstructionValidation.ts` repeated exposure, reconstruction, cortical coverage এবং cellular state restoration যাচাই করে।
 - **B3 validation gate:** Cellular Learning Validation ও Phase 1 Verification উভয় workflow-এ B3 test বাধ্যতামূলক।
-- **Next step:** B4 — sleep/replay-driven systems consolidation এবং distributed engram-এর দীর্ঘমেয়াদি stability/forgetting dynamics-কে live runtime heartbeat-এর সঙ্গে যুক্ত করা।
+- **B4 implementation:** `HippocampalPlasticityEngine` এখন wake maintenance ও sleep replay আলাদা করে মডেল করে; sleep-এ replay-driven consolidation/stability বৃদ্ধি পায়, wake-এ passive decay ও eligibility-aware controlled forgetting সক্রিয় থাকে।
+- `SystemsConsolidationState`-এ sleep/wake biological time, replay events, consolidation events, forgotten weak synapses/engrams এবং mean consolidation/stability প্রকাশ করা হয় এবং cellular state-এর সঙ্গে persist হয়।
+- `DocumentLearningEngine.advanceBiologicalRuntime()` এখন `OrganicBrain.setSleepState()` + `OrganicBrain.step()` + hippocampal systems consolidation-কে একই runtime heartbeat-এ যুক্ত করে।
+- `/api/brain/memory/consolidate` person-scoped B4 heartbeat endpoint হিসেবে যুক্ত হয়েছে; sleep replay বা wake maintenance চালানোর পর cellular state person persistence-এ সংরক্ষিত হয়।
+- `src/biophysics/tests/b4SystemsConsolidationValidation.ts` wake maintenance, sleep replay, consolidation gain, stability preservation, controlled-forgetting invariant এবং persistence recovery যাচাই করে।
+- **B4 validation gate:** Cellular Learning Validation ও Phase 1 Verification উভয় workflow-এ B4 test বাধ্যতামূলক।
+- **Next step:** B5 — biological reconstruction output-কে person-scoped live runtime, conversational context এবং autonomous recall loop-এর সঙ্গে একীভূত করা।
