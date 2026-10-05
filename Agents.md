@@ -2227,4 +2227,9 @@ OrganicBrain এখন এগুলো একই live step-এ চালায় �
 - `PersonBrainSessionEngine` এখন person-scoped document facts-এর সঙ্গে B2 cellular assembly/hippocampal/distributed-engram state-ও persist ও rehydrate করে।
 - পুরোনো persistence state backward-compatible রাখা হয়েছে; `distributedEngrams` অনুপস্থিত হলে runtime স্বাভাবিকভাবে empty state থেকে শুরু করে।
 - **B2 validation gate:** TypeScript validation/Cellular Learning Validation/Phase 1 Verification green হতে হবে এবং repeated exposure-এ `encodingCount`/`exposureCount` বৃদ্ধি, duplicate concept না তৈরি হওয়া, distributed consolidation বৃদ্ধি এবং persistence reload-এর পর state পুনরুদ্ধার যাচাই করতে হবে।
-- **Next step:** B3 — distributed engram থেকে cue-driven cortical reconstruction ও language articulation-কে একীভূত করা; lexical scoring-কে একমাত্র recall authority হিসেবে রাখা হবে না।
+- **B3 implementation:** `HippocampalPlasticityEngine.reconstructFromCue()` এখন linguistic cue → DG/CA3 pattern completion → associative synaptic spreading → distributed cortical region activation → reconstruction trace তৈরি করে।
+- `DocumentLearningEngine.reconstructKnowledge()` biological reconstruction থেকে learned concept statements পুনর্গঠন করে language-ready output দেয়; `server.ts`-এর `/api/brain/query-knowledge` ও `/api/brain/chat` এখন biological recall-কে primary authority হিসেবে ব্যবহার করে এবং প্রয়োজনে lexical fallback রাখে।
+- B3 pathway diagnostics-এ CA3 completion, cortical coverage, region activations এবং Broca-style articulation path প্রকাশ করা হয়।
+- `src/biophysics/tests/b3CorticalReconstructionValidation.ts` repeated exposure, reconstruction, cortical coverage এবং cellular state restoration যাচাই করে।
+- **B3 validation gate:** Cellular Learning Validation ও Phase 1 Verification উভয় workflow-এ B3 test বাধ্যতামূলক।
+- **Next step:** B4 — sleep/replay-driven systems consolidation এবং distributed engram-এর দীর্ঘমেয়াদি stability/forgetting dynamics-কে live runtime heartbeat-এর সঙ্গে যুক্ত করা।
