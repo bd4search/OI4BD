@@ -215,7 +215,6 @@ export class HippocampalPlasticityEngine {
       if(!sleeping && adjustedConsolidation<.08 && adjustedStability<.12){this.forgottenWeakEngrams+=1; continue;}
       this.distributedEngrams.set(id,{...t,consolidationStrength:adjustedConsolidation,stability:adjustedStability,replayCount:t.replayCount+replayCount,lastReplayMs:sleeping&&replayCount>0?this.timeMs:t.lastReplayMs});
       this.reinforceCorticalTrace(t,adjustedConsolidation,sleeping);
-      this.reinforceCorticalTrace(t,consolidation,sleeping);
     }
     this.homeostaticScale();
     const weights=[...this.synapses.values()].map(s=>s.weight);
