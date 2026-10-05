@@ -445,9 +445,7 @@ export class DocumentLearningEngine {
     for (let i = 1; i < learnedFacts.length; i += 1) {
       const previous = learnedFacts[i - 1];
       const current = learnedFacts[i];
-      const overlap = new Set(previous.keywords).intersection
-        ? 0
-        : previous.keywords.filter((keyword) => current.keywords.includes(keyword)).length;
+      const overlap = previous.keywords.filter((keyword) => current.keywords.includes(keyword)).length;
       this.hippocampalLearning.associate(previous.conceptId, current.conceptId, Math.min(1, overlap / 3 + 0.35), current.intent === 'general' ? 0.4 : 0.8);
     }
     synapsesUpdated += learnedFacts.reduce(
