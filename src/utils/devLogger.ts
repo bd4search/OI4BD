@@ -37,12 +37,30 @@ class DevLoggerService {
   private listeners: Set<LogListener> = new Set();
   private originalConsoleError: typeof console.error;
   private originalConsoleWarn: typeof console.warn;
+  private originalConsoleLog: typeof console.log;
+  private originalConsoleInfo: typeof console.info;
 
   constructor() {
     this.originalConsoleError = console.error.bind(console);
     this.originalConsoleWarn = console.warn.bind(console);
+    this.originalConsoleLog = console.log.bind(console);
+    this.originalConsoleInfo = console.info.bind(console);
     this.interceptConsole();
     this.addLog('info', 'ClientUI', 'Mobile DevTools ইন-অ্যাপ ইন্সপেক্টর সক্রিয় হয়েছে।');
+  }
+
+  private safeStringify(value: unknown): string {
+    if (typeof value === 'string') return value;
+    if (value instanceof Error) return value.stack || value.message || String(value);
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+
+  private formatConsoleArgs(args: unknown[]): string {
+    return args.map((a) => this.safeStringify(a)).join(' ');
   }
 
   private interceptConsole(): void {
@@ -52,24 +70,36 @@ class DevLoggerService {
           filename: event.filename,
           lineno: event.lineno,
           colno: event.colno,
+          stack: event.error?.stack || null,
         });
       });
 
       window.addEventListener('unhandledrejection', (event) => {
-        this.addLog('error', 'ClientUI', `Unhandled Promise Rejection: ${event.reason}`, event.reason);
+        const reason = event.reason instanceof Error
+          ? { message: event.reason.message, stack: event.reason.stack || null }
+          : event.reason;
+        this.addLog('error', 'ClientUI', 'Unhandled Promise Rejection', reason);
       });
     }
 
     console.error = (...args: unknown[]) => {
       this.originalConsoleError(...args);
-      const msg = args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
-      this.addLog('error', 'ClientUI', msg);
+      this.addLog('error', 'ClientUI', this.formatConsoleArgs(args));
     };
 
     console.warn = (...args: unknown[]) => {
       this.originalConsoleWarn(...args);
-      const msg = args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
-      this.addLog('warn', 'ClientUI', msg);
+      this.addLog('warn', 'ClientUI', this.formatConsoleArgs(args));
+    };
+
+    console.log = (...args: unknown[]) => {
+      this.originalConsoleLog(...args);
+      this.addLog('info', 'Console', this.formatConsoleArgs(args));
+    };
+
+    console.info = (...args: unknown[]) => {
+      this.originalConsoleInfo(...args);
+      this.addLog('info', 'Console', this.formatConsoleArgs(args));
     };
   }
 
@@ -125,17 +155,16 @@ class DevLoggerService {
   }
 
   public exportLogsAsText(): string {
-    const header = `=== ORGANIC INTELLIGENCE (OI) MOBILE DEVTOOLS LOG EXPORT ===\nExport Time: ${new Date().toISOString()}\nTotal Entries: ${this.logs.length}\n==========================================================\n\n`;
+    const header = `=== ORGANIC INTELLIGENCE (OI) MOBILE DEVTOOLS LOG EXPORT ===\\nExport Time: ${new Date().toISOString()}\\nTotal Entries: ${this.logs.length}\\n==========================================================\\n\\n`;
     const entries = this.logs
       .map(
         (l) =>
           `[${l.timestamp}] [${l.level.toUpperCase()}] [${l.source}] ${l.message} ${
-            l.details ? '\n  DETAILS: ' + JSON.stringify(l.details, null, 2) : ''
+            l.details ? '\\n  DETAILS: ' + this.safeStringify(l.details) : ''
           }`
       )
-      .join('\n\n');
+      .join('\\n\\n');
     return header + entries;
-  }
-}
+  }}
 
 export const devLogger = new DevLoggerService();
