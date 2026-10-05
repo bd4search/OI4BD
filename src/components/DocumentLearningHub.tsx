@@ -368,7 +368,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
       );
 
       // Local biological learning-এর compact engram Kosh-এ persist করা হয়।
-      // পুরো PDF আবার Worker-এ পাঠানো হয় না; শুধু 35টি নির্বাচিত learned fact পাঠানো হয়।
+      // পুরো PDF আবার Worker-এ পাঠানো হয় না; শুধু compact semantic micro-engram set পাঠানো হয়।
       try {
         const learnedDetail = localDocEngineRef.current
           .getDetailedDocuments()
