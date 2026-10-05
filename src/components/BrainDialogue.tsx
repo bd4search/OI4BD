@@ -135,28 +135,12 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
           },
         ]);
       } else {
-        throw new Error(`Server returned HTTP ${res.status}`);
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Server returned HTTP ${res.status}`);
       }
     } catch (err) {
-      devLogger.addLog(
-        'warn',
-        'ClientUI',
-        'সার্ভার অফলাইন; লোকাল ক্লায়েন্ট সেলুলার ইঞ্জিনে ফলব্যাক করা হলো।',
-        err
-      );
-      // ২. ক্লায়েন্ট-সাইড লোকাল ফলব্যাক
-      const localReply = fallbackLinguisticRef.current.processIncomingMessage(text);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `brain-${Date.now()}`,
-          sender: 'brain',
-          text: localReply.brainReply,
-          tone: localReply.emotionalTone,
-          telemetry: localReply.activatedBrainState,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+      devLogger.addLog('warn','ClientUI','সার্ভার Organic Brain উত্তর দিতে পারেনি; অনিরাপদ লোকাল fallback বন্ধ রাখা হয়েছে।',err);
+      setMessages((prev) => [...prev,{id:`brain-${Date.now()}`,sender:'brain',text:'এই মুহূর্তে Brain-এর নিরাপদ সার্ভার সেশন থেকে উত্তর পাওয়া যাচ্ছে না। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন।',tone:'সতর্ক/ভীত (Amygdala Alert)',timestamp:new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}]);
     } finally {
       setIsProcessing(false);
     }
@@ -222,11 +206,7 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
       }
 
       if (!report) {
-        report = await localDocEngineRef.current.learnDocument(
-          title,
-          textContent || 'PDF ডকুমেন্ট',
-          isPdf ? 'application/pdf' : 'text/plain'
-        );
+        throw new Error('Admin authorization or Brain server is required for document learning.');
       }
 
       const displayTitle = cleanDocumentTitle(title);
@@ -282,11 +262,7 @@ export const BrainDialogue: React.FC<BrainDialogueProps> = ({
       }
 
       if (!report) {
-        report = await localDocEngineRef.current.learnDocument(
-          sampleTitle,
-          sampleText,
-          'application/pdf'
-        );
+        throw new Error('Admin authorization or Brain server is required for document learning.');
       }
 
       const sysMsg: ChatMessage = {
