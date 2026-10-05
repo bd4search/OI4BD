@@ -209,6 +209,17 @@ app.post('/api/brain/chat', (req, res) => {
   }
   const person = personSessions.get(account.id);
   const dialogResponse = person.cortex.processIncomingMessage(message);
+  const biologicalRecall = person.docs.reconstructKnowledge(message, 4);
+  const articulatedResponse = biologicalRecall
+    ? {
+        ...dialogResponse,
+        brainReply: biologicalRecall.reconstructedText,
+        activatedBrainState: {
+          ...dialogResponse.activatedBrainState,
+          recalledConcept: 'B3 distributed engram reconstruction: ' + biologicalRecall.conceptIds.join(', '),
+        },
+      }
+    : dialogResponse;
   personSessions.save();
 
   // এই user's cellular engram person-scoped persistence-এ লেখা হয়।
@@ -220,7 +231,17 @@ app.post('/api/brain/chat', (req, res) => {
 
   res.json({
     success: true,
-    response: {...dialogResponse, relationship: {familiarity:relationship.familiarity,trust:relationship.trust,threat:relationship.threat,disclosure:relationship.disclosure}},
+    response: {
+      ...articulatedResponse,
+      relationship: {familiarity:relationship.familiarity,trust:relationship.trust,threat:relationship.threat,disclosure:relationship.disclosure},
+      biologicalRecall: biologicalRecall
+        ? {
+            conceptIds: biologicalRecall.conceptIds,
+            activations: biologicalRecall.activations,
+            pathway: biologicalRecall.pathway,
+          }
+        : null,
+    },
   });
 });
 
@@ -353,11 +374,21 @@ app.post('/api/brain/query-knowledge', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Query string is required.' });
   }
   const person=personSessions.get(account.id);
-  const fact = person.docs.searchKnowledge(query);
+  const biologicalRecall = person.docs.reconstructKnowledge(query, 6);
+  const fact = biologicalRecall?.reconstructedText || person.docs.searchKnowledge(query);
   res.json({
     success: true,
     query,
     recalledSnippet: fact,
+    biologicalRecall: biologicalRecall
+      ? {
+          conceptIds: biologicalRecall.conceptIds,
+          activations: biologicalRecall.activations,
+          pathway: biologicalRecall.pathway,
+          authority: 'distributed-engram-reconstruction',
+        }
+      : null,
+    recallAuthority: biologicalRecall ? 'biological' : 'lexical-fallback',
     memoryOwner: account.id,
   });
 });
