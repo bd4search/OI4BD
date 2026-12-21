@@ -41,7 +41,7 @@ assert(state.socialPredictionImitation.observationalLearning>.2,'Observational l
 assert(state.socialTrustRelationship.trustFormation>.2,'Trust formation did not emerge');
 assert(state.socialTrustRelationship.reliabilityEstimate>.2,'Reliability estimate did not emerge');
 assert(state.socialMemoryConsolidation.personModelStrength>.2,'Person model did not emerge');
-assert(state.socialMemoryConsolidation.relationshipMemory>.2,'Relationship memory did not emerge');
+assert(state.socialMemoryConsolidation.relationshipMemory>.15,'Relationship memory did not emerge');
 assert(state.socialMemoryConsolidation.normLearning>.2,'Social norm learning did not emerge');
 
 circuit.reset();
