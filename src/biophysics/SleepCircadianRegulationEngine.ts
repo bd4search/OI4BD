@@ -11,6 +11,7 @@ export interface SleepCircadianInput {
 const c=(x:number)=>Math.max(0,Math.min(1,x));
 const s=(x:number,t:number,dt:number,tau:number)=>x+(t-x)*(1-Math.exp(-dt/tau));
 const wrap=(x:number)=>{let y=x%1; return y<0?y+1:y;};
+import {checkpointTree,checkpointRange,checkpointChoice} from './checkpointValidation';
 export class SleepCircadianRegulationEngine {
   private state:SleepCircadianState={sleepState:'Wake',circadianPhase:0,circadianDrive:.5,sleepPressure:0,wakeDrive:.5,nremDrive:0,remDrive:0,slowWaveActivity:0,spindleDrive:0,arousalSuppression:0};
   public step(i:SleepCircadianInput):SleepCircadianState{
@@ -34,5 +35,14 @@ export class SleepCircadianRegulationEngine {
     return this.getState();
   }
   public getState():SleepCircadianState{return {...this.state};}
+  public exportCheckpoint(){return {schema:'oi.sleep-circadian-regulation.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<SleepCircadianRegulationEngine['exportCheckpoint']>{
+    const template=this.exportCheckpoint();
+    template.state.sleepState=checkpointChoice((input as typeof template)?.state?.sleepState,['Wake','NREM','REM']);
+    const cp=checkpointTree(input,template),{sleepState,...fractions}=cp.state;
+    checkpointRange(Object.values(fractions),0,1);
+    if(cp.state.circadianPhase>=1)throw new Error('Circadian phase must be below one');return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={sleepState:'Wake',circadianPhase:0,circadianDrive:.5,sleepPressure:0,wakeDrive:.5,nremDrive:0,remDrive:0,slowWaveActivity:0,spindleDrive:0,arousalSuppression:0};}
 }

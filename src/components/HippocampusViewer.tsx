@@ -79,11 +79,11 @@ export const HippocampusViewer: React.FC = () => {
 
   // আংশিক ক্লু দিয়ে মেমরি রিকল টেস্ট
   const handleRecall = () => {
-    const result = circuitRef.current.recallMemory(testCue);
+    const result = circuitRef.current.recallMemory(testCue, inputPattern);
     const updated = circuitRef.current.getState();
     setState({ ...updated });
     const pat = result.recalledPattern;
-    const success = pat.every((v, i) => v === inputPattern[i]);
+    const success = result.completionAccuracy >= 100;
     setActionToast(
       success
         ? `✨ পূর্ণ স্মৃতি পুনরুদ্ধার সফল (${result.completionAccuracy.toFixed(0)}%)! ক্লু: [${testCue.join(', ')}] -> CA3 আউটপুট: [${pat.join(', ')}]`

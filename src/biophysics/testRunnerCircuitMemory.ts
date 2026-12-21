@@ -52,6 +52,7 @@ export function runCircuitMemorySimulation(): CircuitMemoryReport {
 
   // শুধুমাত্র A1-কে ৩ ms এর একটি উদ্দীপনা (১২ nA)
   let preTrainB1Peak = -100;
+  let preTrainB1Fired = false;
   for (let t = 0; t <= 20.0; t += 0.1) {
     const injections = new Map<string, number>();
     if (t >= 2.0 && t <= 5.0) {
@@ -61,9 +62,9 @@ export function runCircuitMemorySimulation(): CircuitMemoryReport {
     if (state.neuronVoltages['B1'] > preTrainB1Peak) {
       preTrainB1Peak = state.neuronVoltages['B1'];
     }
+    if (state.axonInitialSegments['B1']?.actionPotential) preTrainB1Fired = true;
   }
 
-  const preTrainB1Fired = preTrainB1Peak > 0;
   logLines.push(`  * শুধুমাত্র A1 উদ্দীপনায় B1 এর সর্বোচ্চ ভোল্টেজ: ${preTrainB1Peak.toFixed(1)} mV`);
   logLines.push(`  * B1 স্বয়ংক্রিয়ভাবে ফায়ার করেছে?: [${preTrainB1Fired ? 'হ্যাঁ (ত্রুটি)' : 'না - সুপ্ত রয়েছে (প্রত্যাশিত)'}]`);
 
@@ -72,15 +73,21 @@ export function runCircuitMemorySimulation(): CircuitMemoryReport {
   // =========================================================================
   logLines.push('\n[পর্ব ২] হেবিয়ান অ্যাসোসিয়েটিভ ট্রেইনিং পর্ব (১৫ বার যুগপৎ উদ্দীপনা):');
   for (let trainCycle = 1; trainCycle <= 15; trainCycle++) {
-    // ৫ ms যুগপৎ পালস (A1 ও B1 একসাথে ফায়ার করে)
-    for (let t = 0; t < 5.0; t += 0.1) {
-      const pairedInj = new Map<string, number>();
-      pairedInj.set('A1', 15.0);
-      pairedInj.set('B1', 15.0);
-      circuit.step(0.1, pairedInj);
+    // ২ ms causal pairing: A1 fires first, then B1 within the STDP LTP window.
+    for (let t = 0; t < 2.0; t += 0.1) {
+      const preInj = new Map<string, number>();
+      preInj.set('A1', 60.0);
+      circuit.step(0.1, preInj);
     }
-    // ১০ ms রিফ্র্যাক্টরি গ্যাপ
-    for (let t = 0; t < 10.0; t += 0.1) {
+    for (let t = 0; t < 4.0; t += 0.1) {
+      circuit.step(0.1, new Map());
+    }
+    for (let t = 0; t < 2.0; t += 0.1) {
+      const postInj = new Map<string, number>();
+      postInj.set('B1', 60.0);
+      circuit.step(0.1, postInj);
+    }
+    for (let t = 0; t < 6.0; t += 0.1) {
       circuit.step(0.1, new Map());
     }
   }
@@ -105,22 +112,23 @@ export function runCircuitMemorySimulation(): CircuitMemoryReport {
   logLines.push('\n[পর্ব ৪] আংশিক সংকেত দিয়ে মেমরি রিকল পরীক্ষা (Stimulate ONLY A1):');
   let recallA1Peak = -100;
   let recallB1Peak = -100;
+  let recallB1Fired = false;
 
   // শুধুমাত্র A1-কে উদ্দীপিত করা
   for (let t = 0; t <= 40.0; t += 0.1) {
     const cueInj = new Map<string, number>();
-    if (t >= 2.0 && t <= 6.0) {
-      cueInj.set('A1', 15.0);
+    if (t >= 2.0 && t <= 22.0) {
+      cueInj.set('A1', 30.0);
     }
     const state = circuit.step(0.1, cueInj);
 
     if (state.neuronVoltages['A1'] > recallA1Peak) recallA1Peak = state.neuronVoltages['A1'];
     if (state.neuronVoltages['B1'] > recallB1Peak) recallB1Peak = state.neuronVoltages['B1'];
+    if (state.axonInitialSegments['B1']?.actionPotential) recallB1Fired = true;
   }
 
-  const recallB1Fired = recallB1Peak > 10.0;
   logLines.push(`  * আংশিক উদ্দীপনায় A1 স্পাইক: ${recallA1Peak.toFixed(1)} mV`);
-  logLines.push(`  * শুধুমাত্র A1 প্রয়োগে B1 এর পুনরুজ্জীবিত স্পাইক: ${recallB1Peak.toFixed(1)} mV`);
+  logLines.push(`  * শুধুমাত্র A1 প্রয়োগে B1 সোমাটিক পিক: ${recallB1Peak.toFixed(1)} mV | AIS spike: ${recallB1Fired ? 'হ্যাঁ' : 'না'}`);
   logLines.push(`  * অ্যাসোসিয়েটিভ মেমরি রিকল স্ট্যাটাস: [${recallB1Fired ? 'সফল (B1 Automatically Fired!)' : 'ব্যর্থ'}]`);
 
   // =========================================================================

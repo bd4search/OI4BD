@@ -14,6 +14,7 @@ import { LinguisticCortex } from './LinguisticCortex';
 import { ConceptNeuronAssemblyEngine } from './ConceptNeuronAssemblyEngine';
 import { HippocampalPlasticityEngine } from './HippocampalPlasticityEngine';
 import { devLogger } from '../utils/devLogger';
+import type { VisualPage, VisualReport } from './LocalVisualInput';
 
 export interface LearnedConceptFact {
   conceptId: string;
@@ -25,6 +26,9 @@ export interface LearnedConceptFact {
   intent?: string;
   associations?: string[];
   sourceIndex?: number;
+  sourceArtifactId?: string;
+  sourcePages?: number[];
+  sourceVerification?: 'machine-extracted-unverified';
 }
 
 export interface DocumentBiologicalPathState {
@@ -65,6 +69,10 @@ export interface CellularConsolidationState {
 }
 
 export interface DocumentLearningReport {
+  visualInput?: VisualReport;
+  processingScope?: string;
+  neuralSimulationSamples?: number;
+  materializedAssemblies?: number;
   documentTitle: string;
   fileType: string;
   totalCharacters: number;
@@ -83,6 +91,7 @@ export interface DocumentLearningReport {
 }
 
 export interface DocumentDetail {
+  visualInput?: VisualReport;
   title: string;
   fileType: string;
   factCount: number;
@@ -477,7 +486,9 @@ export class DocumentLearningEngine {
   public async learnDocument(
     documentTitle: string,
     rawText: string,
-    fileType: string = 'text/plain'
+    fileType: string = 'text/plain',
+    onProgress?: (completed: number, total: number) => void,
+    visualSource?: { pages: VisualPage[]; report: VisualReport },
   ): Promise<DocumentLearningReport> {
     const initialAtp = this.brain.step(0.01).wholeBrainAtpPercentage;
 
@@ -489,6 +500,12 @@ export class DocumentLearningEngine {
     );
 
     const effectiveParagraphs = this.segmentText(rawText);
+    onProgress?.(0, effectiveParagraphs.length);
+    let neuralSimulationSamples = 0;
+    let materializedAssemblies = 0;
+    // Store every selected textual fact, but sample the expensive electrical model.
+    // This is not a claim of simulating every word/paragraph as a complete human brain.
+    const sampleStride = Math.max(1, Math.ceil(effectiveParagraphs.length / 16));
     const learnedFacts: LearnedConceptFact[] = [];
     let synapsesUpdated = 0;
     let biologicalPath: DocumentBiologicalPathState = {
@@ -522,6 +539,7 @@ export class DocumentLearningEngine {
           ? learnedFacts[learnedFacts.length - 1].keywords.filter((keyword) => statement.toLowerCase().includes(keyword)).length / 3
           : 0.25);
       const sleepConsolidation = 0.35;
+      if (index % sampleStride === 0 || index === effectiveParagraphs.length - 1) {
       biologicalPath = this.stepAuthoritativeDocumentPath(
         0.5,
         progress,
@@ -533,6 +551,8 @@ export class DocumentLearningEngine {
         sleepConsolidation,
         Math.min(1, 0.65 + semanticConsistency * 0.3),
       );
+      neuralSimulationSamples++;
+      }
       const tokens = normalizeTokens(statement);
       const frequency = new Map<string, number>();
 
@@ -558,15 +578,25 @@ export class DocumentLearningEngine {
 
       // Phase 1: materialize the sparse concept assembly in the live cortical substrate.
       const cortex = this.brain.getNeocortex();
+      if (materializedAssemblies < 8) {
       for (const neuronId of assembly.neuronIds) {
         if (!cortex.getNeuron(neuronId)) cortex.addNeuron(neuronId, true);
       }
       for (let n = 1; n < assembly.neuronIds.length; n += 1) {
-        cortex.connect(assembly.neuronIds[n - 1], assembly.neuronIds[n], 'Excitatory', 0.32, 'basal');
-        cortex.connect(assembly.neuronIds[n], assembly.neuronIds[n - 1], 'Excitatory', 0.32, 'basal');
+        // Re-exposure strengthens existing assemblies elsewhere; it must not
+        // replace a live contact's junction, axon or plasticity history.
+        const forward=`${assembly.neuronIds[n - 1]}->${assembly.neuronIds[n]}`;
+        const reverse=`${assembly.neuronIds[n]}->${assembly.neuronIds[n - 1]}`;
+        if(!cortex.getConnection(forward))cortex.connect(assembly.neuronIds[n - 1], assembly.neuronIds[n], 'Excitatory', 0.32, 'basal');
+        if(!cortex.getConnection(reverse))cortex.connect(assembly.neuronIds[n], assembly.neuronIds[n - 1], 'Excitatory', 0.32, 'basal');
+      }
+      materializedAssemblies++;
       }
 
       const fact: LearnedConceptFact = {
+        ...(visualSource ? { sourceArtifactId: visualSource.report.artifactId, sourceVerification: 'machine-extracted-unverified' as const,
+          sourcePages: visualSource.pages.filter(page => page.accepted &&
+            compactStatement(page.text).normalize('NFC').includes(statement.normalize('NFC'))).map(page => page.page) } : {}),
         conceptId,
         topic: keywords.slice(0, 3).join(' '),
         statement,
@@ -591,6 +621,7 @@ export class DocumentLearningEngine {
       });
 
       synapsesUpdated += Math.max(8, keywords.length * 6);
+      onProgress?.(index + 1, effectiveParagraphs.length);
 
       if ((index + 1) % 8 === 0 || index === effectiveParagraphs.length - 1) {
         devLogger.addLog(
@@ -638,6 +669,7 @@ export class DocumentLearningEngine {
     const sourceFingerprint = fingerprintText(rawText);
 
     const detail: DocumentDetail = {
+      ...(visualSource ? { visualInput: visualSource.report } : {}),
       title: documentTitle,
       fileType,
       factCount: learnedFacts.length,
@@ -654,6 +686,10 @@ export class DocumentLearningEngine {
     this.brain.triggerDopamineReward(Math.min(0.85, 0.25 + learnedFacts.length * 0.004));
 
     const report: DocumentLearningReport = {
+      ...(visualSource ? { visualInput: visualSource.report } : {}),
+      processingScope: 'textual-facts-with-bounded-neural-sampling-not-full-human-learning',
+      neuralSimulationSamples,
+      materializedAssemblies,
       documentTitle,
       fileType,
       totalCharacters: rawText.length,
@@ -759,6 +795,9 @@ export class DocumentLearningEngine {
     const cleanQuery=String(query||'').trim();
     if(!cleanQuery) return null;
 
+    const queryTokens = new Set(normalizeTokens(cleanQuery).map(stem));
+    if (!queryTokens.size) return null;
+
     const cue=generateSemanticVector(cleanQuery);
     const traces=this.hippocampalLearning.reconstructFromCue(cue,Math.max(1,topK));
     const factByConcept=new Map<string,LearnedConceptFact>();
@@ -767,7 +806,20 @@ export class DocumentLearningEngine {
     }
 
     const usable=traces
-      .filter(trace=>trace.activation>=0.18 && factByConcept.has(trace.conceptId))
+      .filter(trace=>{
+        if(trace.activation<0.18) return false;
+        const fact=factByConcept.get(trace.conceptId);
+        if(!fact) return false;
+
+        const factTokens=new Set([
+          ...(fact.keywords||[]),
+          ...normalizeTokens(fact.statement||''),
+        ].map(stem));
+
+        // Activation alone is not evidence that a memory answers this query.
+        // Require at least one normalized lexical match before articulating it.
+        return [...queryTokens].some(token=>factTokens.has(token));
+      })
       .map(trace=>({trace,fact:factByConcept.get(trace.conceptId)!}));
     if(!usable.length) return null;
 
@@ -822,6 +874,17 @@ export class DocumentLearningEngine {
 
   public getDetailedDocuments(): DocumentDetail[] {
     return Array.from(this.learnedDocuments.values());
+  }
+
+  public getSourceEvidence(conceptIds: string[]) {
+    const wanted = new Set(conceptIds.slice(0, 32));
+    const evidence: Array<{ conceptId: string; title: string; artifactId: string; pages: number[] }> = [];
+    for (const document of this.learnedDocuments.values()) for (const fact of document.facts) {
+      if (wanted.has(fact.conceptId) && fact.sourceArtifactId && fact.sourcePages?.length && evidence.length < 16) {
+        evidence.push({ conceptId: fact.conceptId, title: document.title, artifactId: fact.sourceArtifactId, pages: fact.sourcePages });
+      }
+    }
+    return evidence;
   }
 
   public searchKnowledge(query: string): string | null {
@@ -882,23 +945,113 @@ export class DocumentLearningEngine {
   }
 
 
+  /**
+   * Rebuild missing per-document cellular traces from validated persisted facts.
+   * Never resets or merges into an existing cellular state.
+   */
+  public rebuildCellularTracesFromFactsIfEmpty(): { rebuilt: boolean; concepts: number } {
+    const hippocampus = this.hippocampalLearning.getState();
+    const conceptState = this.conceptAssemblies.getState();
+
+    if (
+      hippocampus.assemblies.length ||
+      hippocampus.distributedEngrams.length ||
+      hippocampus.synapses.length ||
+      conceptState.length
+    ) {
+      return { rebuilt: false, concepts: 0 };
+    }
+
+    const facts = new Map<string, LearnedConceptFact>();
+    for (const doc of this.learnedDocuments.values()) {
+      if (!doc || !Array.isArray(doc.facts)) return { rebuilt: false, concepts: 0 };
+      for (const fact of doc.facts) {
+        if (
+          !fact ||
+          typeof fact.conceptId !== 'string' ||
+          !fact.conceptId.trim() ||
+          !Array.isArray(fact.vector) ||
+          fact.vector.length !== 8 ||
+          !fact.vector.every((value) => Number.isFinite(value)) ||
+          !fact.vector.some((value) => value !== 0)
+        ) {
+          return { rebuilt: false, concepts: 0 };
+        }
+        if (!facts.has(fact.conceptId)) facts.set(fact.conceptId, fact);
+      }
+    }
+
+    if (!facts.size) return { rebuilt: false, concepts: 0 };
+
+    const conceptSnapshot = this.conceptAssemblies.getState();
+    const hippocampusSnapshot = this.hippocampalLearning.getState();
+
+    try {
+      for (const fact of facts.values()) {
+        this.conceptAssemblies.encode(fact.conceptId, fact.vector);
+        this.hippocampalLearning.encode(fact.conceptId, fact.vector, 0.7);
+      }
+
+      this.hippocampalLearning.consolidate(Math.max(100, facts.size * 4), false);
+      const rebuiltState = this.hippocampalLearning.getState();
+      if (
+        rebuiltState.assemblies.length !== facts.size ||
+        rebuiltState.distributedEngrams.length !== facts.size
+      ) {
+        throw new Error('Cellular trace migration did not produce the expected trace count.');
+      }
+    } catch (error) {
+      const rollbackErrors: string[] = [];
+
+      try {
+        this.conceptAssemblies.importState(conceptSnapshot);
+      } catch (rollbackError) {
+        rollbackErrors.push(
+          'concept state: ' +
+          (rollbackError instanceof Error ? rollbackError.message : String(rollbackError))
+        );
+      }
+
+      try {
+        this.hippocampalLearning.importState(hippocampusSnapshot);
+      } catch (rollbackError) {
+        rollbackErrors.push(
+          'hippocampal state: ' +
+          (rollbackError instanceof Error ? rollbackError.message : String(rollbackError))
+        );
+      }
+
+      if (rollbackErrors.length) {
+        throw new Error(
+          'Cellular trace migration failed; rollback was incomplete. Original error: ' +
+          (error instanceof Error ? error.message : String(error)) +
+          '. Rollback errors: ' + rollbackErrors.join('; ')
+        );
+      }
+
+      throw error;
+    }
+
+    return { rebuilt: true, concepts: facts.size };
+  }
+
   public exportEngramState(): Array<[string, DocumentDetail]> {
     return Array.from(this.learnedDocuments.entries());
   }
 
   public importEngramState(entries: Array<[string, DocumentDetail]>): void {
     if (!Array.isArray(entries)) return;
+    const existingIds = new Set(this.linguisticCortex.getDynamicConcepts().map(c => c.id));
 
     for (const [title, doc] of entries) {
       this.learnedDocuments.set(title, doc);
 
       for (const fact of doc.facts || []) {
         const conceptId = fact.conceptId || 'doc_' + title.replace(/\s+/g, '_');
-        const existing = this.linguisticCortex
-          .getDynamicConcepts()
-          .some((concept) => concept.id === conceptId);
+        const existing = existingIds.has(conceptId);
 
         if (!existing) {
+          existingIds.add(conceptId);
           this.linguisticCortex.registerDynamicConcept({
             id: conceptId,
             keys: fact.keywords,

@@ -1,3 +1,4 @@
+import {validateElapsedMs} from './elapsedTime';
 export interface ContinualLearningInput{dtMs:number;newLearningSignal:number;existingMemoryStrength:number;predictionError:number;attention:number;plasticityGate:number;consolidationGain:number;replayDrive:number;taskSimilarity:number;interferencePressure:number;}
 export interface ContinualLearningState{learningEligibility:number;plasticityBudget:number;stabilityPressure:number;memoryRetention:number;newLearningRate:number;interferenceRisk:number;catastrophicInterferenceRisk:number;consolidatedLearning:number;adaptiveCapacity:number;}
 const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -5,7 +6,7 @@ const s=(x:number,t:number,dt:number,tau=160)=>x+(t-x)*(1-Math.exp(-dt/tau));
 export class ContinualLearningEngine{
  private state:ContinualLearningState={learningEligibility:0,plasticityBudget:.5,stabilityPressure:.5,memoryRetention:.5,newLearningRate:0,interferenceRisk:0,catastrophicInterferenceRisk:0,consolidatedLearning:0,adaptiveCapacity:.5};
  public step(i:ContinualLearningInput):ContinualLearningState{
-  const dt=Math.max(.1,i.dtMs), novelty=c(i.newLearningSignal), existing=c(i.existingMemoryStrength), error=c(i.predictionError);
+  const dt=validateElapsedMs(i.dtMs);if(dt===0)return this.getState();const  novelty=c(i.newLearningSignal), existing=c(i.existingMemoryStrength), error=c(i.predictionError);
   const similarity=c(i.taskSimilarity), interference=c(i.interferencePressure);
   const eligibility=c(.35*novelty+.25*error+.20*i.attention+.20*i.plasticityGate);
   const stability=c(.45*existing+.30*i.consolidationGain+.25*i.replayDrive);

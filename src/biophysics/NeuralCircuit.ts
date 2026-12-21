@@ -4,7 +4,7 @@
  * 
  * Module 7, 9 & 10: NeuralCircuit — ক্লোজড-লুপ মাল্টি-কম্পার্টমেন্ট কর্টিক্যাল সার্কিট
  * 
- * মানব মস্তিষ্কের সম্পূর্ণ সেলুলার ইন্টিগ্রেশন:
+ * সীমিত computational circuit-এর উপাদান; সম্পূর্ণ মানব মস্তিষ্ক নয়:
  *   ১. মাল্টি-কম্পার্টমেন্ট ডেনড্রাইটিক ক্যাবল (DendriticArbor): সোমা, ব্যাসাল, এপিক্যাল ট্রাঙ্ক ও টাফট।
  *   ২. ব্যাক-প্রোপাগেটিং অ্যাকশন পটেনশিয়াল (bAP) ও মিলি-সেকেন্ড STDP (Bi & Poo 1998)।
  *   ৩. অ্যাক্সন ট্র‍্যাক্ট সল্টেটরি কন্ডাকশন (Nodes of Ranvier) ও কেমিক্যাল সিন্যাপ্স (২০nm ক্লেফট)।
@@ -13,8 +13,11 @@
  *   ৬. গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন ও PING ৪০ Hz গামা ব্রেন ওয়েভ অসিলেটর।
  */
 
-import { CellMembrane, type MembraneState } from './CellMembrane';
-import { SynapticJunction } from './SynapticJunction';
+import { CellMembrane, type MembraneState, type MembraneConfig } from './CellMembrane';
+import {checkpointTree,compatibleConfig} from './checkpointValidation';
+import {electricalCurrents,type ElectricalEdge} from './ElectricalCoupling';
+import { CellularRespiration, type MetabolicDelivery, type CellularRespirationState } from './CellularRespiration';
+import { SynapticJunction, type SynapseConfig } from './SynapticJunction';
 import { NMDAReceptor } from './NMDAReceptor';
 import { PlasticityEngine } from './PlasticityEngine';
 import { Astrocyte } from './Astrocyte';
@@ -23,7 +26,8 @@ import { NeuromodulatorSystem, type NeuromodulatorLevels } from './Neuromodulato
 import { RetrogradeSignaling } from './RetrogradeSignaling';
 import { PerineuronalNets } from './PerineuronalNets';
 import { CerebrospinalFluid, type CSFState } from './CerebrospinalFluid';
-import { AxonTract } from './AxonTract';
+import { AxonTract, type AxonTractConfig } from './AxonTract';
+import { CORTICAL_GEOMETRY_PROFILE } from './CorticalAxonGeometry';
 import { DendriticArbor, type ArborState } from './DendriticArbor';
 import { GlymphaticEngine, type GlymphaticState } from './GlymphaticEngine';
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
@@ -67,6 +71,8 @@ import { PredictiveProcessingEngine, type PredictiveProcessingState } from './Pr
 import { EpisodicMemoryDynamicsEngine, type EpisodicMemoryState } from './EpisodicMemoryDynamicsEngine';
 import { SleepCircadianRegulationEngine, type SleepCircadianState } from './SleepCircadianRegulationEngine';
 import { MemoryConsolidationReplayEngine, type MemoryConsolidationState } from './MemoryConsolidationReplayEngine';
+import {chemicalContactIdentity} from './ChemicalContactIdentity';
+import {readSensoryAfferents} from './SensoryAfferents';
 
 export interface SynapticConnection {
   id: string;
@@ -80,12 +86,16 @@ export interface SynapticConnection {
   plasticity?: PlasticityEngine;
   retrograde?: RetrogradeSignaling;
   pnn?: PerineuronalNets;
+  /** Explicit normalized multiplier; omitted legacy connections retain 1. */
+  inhibitoryWeight?: number;
 }
 
 export interface CircuitState {
+  electricalCoupling?:{scope:'last-circuit-substep';dtMs:number;injectedCurrentsNa:Record<string,number>;netCurrentNa:number};
   timeMs: number;
   neuronVoltages: Record<string, number>;
   neuronAtpLevels: Record<string, number>;
+  neuronMetabolism: Record<string, CellularRespirationState>;
   synapticWeights: Record<string, number>;
   dendriticStates: Record<string, ArborState>;
   lastStdpEvents: Record<string, { deltaTMs: number; event: 'LTP' | 'LTD' | 'Neutral' }>;
@@ -137,6 +147,7 @@ export interface CircuitState {
 
 export class NeuralCircuit {
   private neurons: Map<string, CellMembrane> = new Map();
+  private metabolicDelivery: MetabolicDelivery = { oxygenFraction: 1, glucoseFraction: 1, oxidativeCapacity: 1 };
   private arbors: Map<string, DendriticArbor> = new Map();
   private dendriticComputations: Map<string, DendriticComputationEngine> = new Map();
   private axonInitialSegments: Map<string, AxonInitialSegmentEngine> = new Map();
@@ -178,6 +189,9 @@ export class NeuralCircuit {
   private sleepCircadian = new SleepCircadianRegulationEngine();
   private memoryConsolidation = new MemoryConsolidationReplayEngine();
   private connections: Map<string, SynapticConnection> = new Map();
+  private electricalConnections:ElectricalEdge[]=[];
+  /** Short-lived postsynaptic current trace for physiologic temporal summation. */
+  private synapticCurrentTraces: Map<string, number> = new Map();
   private astrocyte: Astrocyte;
   private microglia: Microglia;
   private neuromodulators: NeuromodulatorSystem;
@@ -225,8 +239,8 @@ export class NeuralCircuit {
     this.predictiveProcessing = new PredictiveProcessingEngine();
   }
 
-  public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype): CellMembrane {
-    const neuron = new CellMembrane({ activeChannelsEnabled: true });
+  public addNeuron(id: string, isExcitatory: boolean = true, subtype?: NeuronSubtype, membrane?: Partial<MembraneConfig>): CellMembrane {
+    const neuron = new CellMembrane({ activeChannelsEnabled: true, ...membrane });
     const resolvedSubtype = subtype ?? (isExcitatory ? 'Pyramidal' : 'PVInterneuron');
     const arbor = new DendriticArbor();
     this.neurons.set(id, neuron);
@@ -237,7 +251,7 @@ export class NeuralCircuit {
     }));
     this.neuronSubtypes.set(id, new NeuronSubtypeEngine(resolvedSubtype));
     this.oligodendrocytes.set(id, new Oligodendrocyte());
-    this.previousVoltages.set(id, -65.0);
+    this.previousVoltages.set(id, neuron.getState().membranePotential);
     return neuron;
   }
 
@@ -246,16 +260,26 @@ export class NeuralCircuit {
     targetId: string,
     type: 'Excitatory' | 'Inhibitory' = 'Excitatory',
     initialWeight: number = 0.5,
-    targetCompartment: 'basal' | 'tuft' = 'basal'
+    targetCompartment: 'basal' | 'tuft' = 'basal',
+    synapseConfig?: Partial<SynapseConfig>,
+    axonConfig?: Partial<AxonTractConfig>,
+    inhibitoryWeight: number = 1,
+    contactId?:string
   ): SynapticConnection {
-    const id = `${sourceId}->${targetId}`;
+    if (!Number.isFinite(inhibitoryWeight) || inhibitoryWeight < 0 || inhibitoryWeight > 10) throw new Error('Invalid inhibitory weight');
+    const id=chemicalContactIdentity(sourceId,targetId,contactId);
+    if(!this.neurons.has(sourceId)||!this.neurons.has(targetId)||this.connections.has(id))throw new Error('Unresolved or duplicate chemical contact');
     const axon = new AxonTract({
+      ...CORTICAL_GEOMETRY_PROFILE,
       numNodes: 3,
       internodesPerNode: 2,
       isMyelinated: true,
-      axialResistanceMohm: 12.0,
+      ...axonConfig,
     });
-    const synapse = new SynapticJunction(type === 'Excitatory' ? 'Glutamate' : 'GABA');
+    const synapse = new SynapticJunction(
+      type === 'Excitatory' ? 'Glutamate' : 'GABA',
+      synapseConfig,
+    );
 
     let nmda: NMDAReceptor | undefined;
     let plasticity: PlasticityEngine | undefined;
@@ -281,6 +305,7 @@ export class NeuralCircuit {
       plasticity,
       retrograde,
       pnn,
+      inhibitoryWeight,
     };
 
     this.connections.set(id, connection);
@@ -293,7 +318,40 @@ export class NeuralCircuit {
     this.oscillator.setMode(isSleeping ? 'slowWaveSleep' : 'active');
   }
 
+  public setMetabolicDelivery(delivery: MetabolicDelivery): void {
+    CellularRespiration.validateDelivery(delivery);
+    this.metabolicDelivery = { ...delivery };
+  }
+
+  public connectElectrical(cellA:string,cellB:string,conductanceUs:number):void {
+    if(!this.neurons.has(cellA)||!this.neurons.has(cellB)||cellA===cellB||!Number.isFinite(conductanceUs)||conductanceUs<0||conductanceUs>10||
+      this.electricalConnections.some(e=>(e.cellA===cellA&&e.cellB===cellB)||(e.cellA===cellB&&e.cellB===cellA)))throw new Error('Invalid or duplicate electrical edge');
+    this.electricalConnections.push({cellA,cellB,conductanceUs});
+  }
+
+  public validateStepBudget(dt:number):{count:number;h:number} {
+    if (!Number.isFinite(dt) || dt <= 0 || dt > 100) throw new Error('Circuit frame dt must be in (0, 100] ms');
+    const incident=new Map<string,number>();
+    for(const e of this.electricalConnections)for(const id of [e.cellA,e.cellB])incident.set(id,(incident.get(id)??0)+e.conductanceUs);
+    let fastest=0;
+    for(const [id,g] of incident)fastest=Math.max(fastest,g/this.neurons.get(id)!.getState().capacitance);
+    // Explicit electrical coupling: bound each node's incident h*g/C by 0.25.
+    const hMax=fastest>0?Math.min(.1,.25/fastest):.1,count=Math.ceil(dt/hMax);
+    if(!Number.isSafeInteger(count)||count>100000)throw new Error('Electrical solver step budget exceeded');
+    return {count,h:dt/count};
+  }
+
   public step(dt: number, externalInjections: Map<string, number> = new Map()): CircuitState {
+    readSensoryAfferents(externalInjections); // validate typed ports before advancing owners
+    // Keep legacy multi-ms controller frames, but integrate the coupled circuit
+    // at <=0.1 ms. Call the private kernel, not subclass-dispatched this.step().
+    const {count,h}=this.validateStepBudget(dt);
+    let state!: CircuitState;
+    for (let i = 0; i < count; i++) state = this.stepInterval(h, externalInjections);
+    return state;
+  }
+
+  private stepInterval(dt: number, externalInjections: Map<string, number>): CircuitState {
     const preVoltages = new Map<string, number>();
 
     // ১. বায়োকেমিক্যাল নিউরোমডুলেশন ও এক্সাইটাবিলিটি গেইন
@@ -305,11 +363,19 @@ export class NeuralCircuit {
     this.neurons.forEach((neuron, id) => {
       preVoltages.set(id, neuron.getState().membranePotentialMv);
     });
+    const electricalInjections=electricalCurrents(preVoltages,this.electricalConnections);
 
     // ৩. ক্লোজড-লুপ সিন্যাপ্টিক ও অ্যাক্সন সঞ্চালন
     const targetSynapticCurrents = new Map<string, number>();
+    const targetChlorideCurrents = new Map<string,number>();
+    const basalSynapticCurrents = new Map<string, number>();
+    const tuftSynapticCurrents = new Map<string, number>();
+    const sourceAxialCurrents = new Map<string, number>();
     const lastStdpEvents: Record<string, { deltaTMs: number; event: 'LTP' | 'LTD' | 'Neutral' }> = {};
     let totalVesiclesReleased = 0;
+    // Current excitatory-cleft concentration statistic, NOT accumulated uptake.
+    // Equal-contact mean is a regulatory proxy, not a tissue-volume mass pool.
+    let currentGlutamateMm = 0, glutamateContacts = 0;
 
     this.connections.forEach((conn) => {
       const isProtected = conn.pnn?.isProtectedFromPruning() ?? false;
@@ -329,18 +395,28 @@ export class NeuralCircuit {
       // (ক) অ্যাক্সন ট্র‍্যাক্ট ড্রাইভ ও সল্টেটরি কন্ডাকশন (Nodes of Ranvier)
       conn.axon.driveFromSomaVoltage(vSource);
       conn.axon.step(dt);
+      // Reciprocal lagged coupling: the soma pays exactly the boundary charge
+      // transferred into the axon during this interval. This is not a fully
+      // simultaneous soma/cable voltage solve; check timestep convergence.
+      sourceAxialCurrents.set(conn.sourceId, (sourceAxialCurrents.get(conn.sourceId) ?? 0) -
+        conn.axon.getLastSomaTransferChargePc() / dt);
       const presynapticTerminalVm = conn.axon.getTerminalVoltage();
 
       // (খ) রেট্রোগ্রেড সিগন্যালিং মডুলেশন
       const retroFactor = conn.retrograde?.getPresynapticReleaseMultiplier() ?? 1.0;
 
       // (গ) অ্যাক্সন টার্মিনাল ভোল্টেজ ও এটিপি সাপেক্ষে সিন্যাপ্টিক ভেসিকল রিলিজ
+      const chlorideReversal=conn.type==='Inhibitory'
+        ?this.neurons.get(conn.targetId)?.getSynapticChlorideReversal():undefined;
+      const chlorideTarget=chlorideReversal===undefined?undefined:
+        {voltageMv:preVoltages.get(conn.targetId)??-65,reversalMv:chlorideReversal};
       const synState = conn.synapse.step(
         presynapticTerminalVm,
         dt,
         atpMultiplier,
         0,
         conn.pnn?.getState().matrixDensity ?? 0.1,
+        chlorideTarget,
       );
       totalVesiclesReleased += synState.releasedMolecules;
 
@@ -350,7 +426,11 @@ export class NeuralCircuit {
       }
 
       // (ঙ) গ্লুটামেট নির্গমনে অ্যাস্ট্রোসাইটের গ্লুটামেট শোষণ (GLT-1 Uptake)
-      if (synState.cleftTransmitterMm > 0) {
+      if (conn.type === 'Excitatory') {
+        currentGlutamateMm += synState.cleftTransmitterMm;
+        glutamateContacts++;
+      }
+      if (conn.type === 'Excitatory' && synState.cleftTransmitterMm > 0) {
         this.astrocyte.absorbSynapticGlutamate(synState.cleftTransmitterMm, dt);
       }
 
@@ -359,7 +439,7 @@ export class NeuralCircuit {
         this.astrocyte.accumulateExtracellularPotassium(0.04);
       }
 
-      let weightMultiplier = 1.0;
+      let weightMultiplier = conn.type === 'Inhibitory' ? (conn.inhibitoryWeight ?? 1) : 1;
 
       if (conn.type === 'Excitatory' && conn.nmda && conn.plasticity && conn.retrograde && conn.pnn) {
         const cleftGlu = synState.cleftTransmitterMm * retroFactor;
@@ -393,9 +473,21 @@ export class NeuralCircuit {
         };
       }
 
-      const synapticCurrent = -synState.synapticCurrentNa * weightMultiplier * excitabilityGain;
+      const rawSynapticCurrent = -synState.synapticCurrentNa * weightMultiplier * excitabilityGain;
+      // A chemical EPSC does not disappear completely after one 0.1 ms integration step.
+      // Preserve a short trace so temporally adjacent receptor openings can summate at the
+      // postsynaptic soma; this is especially important for learned recurrent associations.
+      const previousTrace = this.synapticCurrentTraces.get(conn.id) ?? 0;
+      const synapticCurrent = conn.type === 'Excitatory'
+        ? rawSynapticCurrent * 0.65 + previousTrace * 0.35
+        : rawSynapticCurrent;
+      if (conn.type === 'Excitatory') this.synapticCurrentTraces.set(conn.id, synapticCurrent);
+      if(chlorideTarget&&synState.receptorType==='GABA-A'&&synapticCurrent!==0)
+        targetChlorideCurrents.set(conn.targetId,(targetChlorideCurrents.get(conn.targetId)??0)-synapticCurrent);
       const currentSum = targetSynapticCurrents.get(conn.targetId) ?? 0;
       targetSynapticCurrents.set(conn.targetId, currentSum + synapticCurrent);
+      const branch=conn.targetCompartment==='tuft'?tuftSynapticCurrents:basalSynapticCurrents;
+      branch.set(conn.targetId,(branch.get(conn.targetId)??0)+synapticCurrent);
     });
 
     // ৪. প্রতিটি নিউরনে কারেন্ট প্রয়োগ, সোমা মেমব্রেন ও ডেনড্রাইটিক ক্যাবল আপডেট
@@ -412,25 +504,30 @@ export class NeuralCircuit {
     this.neurons.forEach((neuron, id) => {
       const extInj = externalInjections.get(id) ?? 0;
       const synInj = targetSynapticCurrents.get(id) ?? 0;
-      const totalInj = extInj + synInj;
+      const basalInj=basalSynapticCurrents.get(id)??0,tuftInj=tuftSynapticCurrents.get(id)??0;
+      const totalInj = extInj + synInj + (sourceAxialCurrents.get(id) ?? 0)+(electricalInjections.get(id)??0);
       const arbor = this.arbors.get(id);
       const dendriticEngine = this.dendriticComputations.get(id);
       const subtypeEngine = this.neuronSubtypes.get(id);
       const bapFraction = arbor ? arbor.getState().bapIntensity : 0;
       const dendriticComputation = dendriticEngine?.step([
-        { branch: 'basal', amplitudePa: Math.max(0, synInj * 1000), dtMs: dt, glutamateFraction: synInj > 0 ? 1 : 0, bAPFraction: bapFraction },
-        { branch: 'tuft', amplitudePa: Math.max(0, extInj * 1000), dtMs: dt, glutamateFraction: extInj > 0 ? 1 : 0, bAPFraction: bapFraction },
+        { branch: 'basal', amplitudePa: Math.max(0, basalInj * 1000), dtMs: dt, glutamateFraction: basalInj > 0 ? 1 : 0, bAPFraction: bapFraction },
+        { branch: 'tuft', amplitudePa: Math.max(0, tuftInj * 1000), dtMs: dt, glutamateFraction: tuftInj > 0 ? 1 : 0, bAPFraction: bapFraction },
       ]);
       if (dendriticComputation) dendriticComputations[id] = dendriticComputation;
       if (subtypeEngine) neuronSubtypes[id] = subtypeEngine.getProfile();
       const oligodendrocyte = this.oligodendrocytes.get(id);
       const dendriticNonlinearity = dendriticComputation?.nonlinearOutput ?? 0;
       const dendriticGain = subtypeEngine?.getDendriticGain(1) ?? 1;
-      const effectiveInj = totalInj + dendriticNonlinearity * dendriticGain * 0.5;
+      // A declared pure RC control must not acquire an unconfigured active
+      // dendritic current. Explicit external/synaptic/electrical inputs remain.
+      const effectiveInj = totalInj + (neuron.isPassiveTestbench()?0:dendriticNonlinearity * dendriticGain * 0.5);
 
       const vmBefore = preVoltages.get(id) ?? -65.0;
       neuron.injectCurrent(effectiveInj);
       neuron.step(dt);
+      const chlorideCurrent=targetChlorideCurrents.get(id);
+      if(chlorideCurrent!==undefined)neuron.getCellularSubstrate().applyCurrentFlux('Cl',chlorideCurrent,dt,-1);
 
       const vm = neuron.getState().membranePotentialMv;
       neuronVoltages[id] = vm;
@@ -445,9 +542,6 @@ export class NeuralCircuit {
       if (apInitiated) {
         totalSpikesThisStep++;
         this.connections.forEach((conn) => {
-          if (conn.sourceId === id) conn.axon.driveFromSomaVoltage(35.0);
-        });
-        this.connections.forEach((conn) => {
           if (conn.sourceId === id) conn.plasticity?.registerPreSpike(this.timeMs, plasticityMultiplier);
           if (conn.targetId === id) conn.plasticity?.registerPostSpike(this.timeMs, plasticityMultiplier);
         });
@@ -455,7 +549,11 @@ export class NeuralCircuit {
 
       // ডেনড্রাইটিক ক্যাবল ও bAP পরিবহন সমাধান:
       if (arbor) {
-        dendriticStates[id] = arbor.step(dt, vm, synInj * 0.4, extInj * 0.3);
+        // Actual chemical contact location, nA -> pA. A direct soma injection
+        // is not relabelled as an apical synapse. Soma integration remains the
+        // existing reduced lumped model, not a morphology-resolved cable solver.
+        // Use the interval's start voltage, not a just-computed future spike.
+        dendriticStates[id] = arbor.step(dt, vmBefore, basalInj * 1000, tuftInj * 1000);
       }
 
       this.previousVoltages.set(id, vm);
@@ -463,8 +561,20 @@ export class NeuralCircuit {
 
     // ৫. গ্লিয়াল সাপোর্ট ও ANLS ল্যাকটেট এনার্জি শাটল
     this.astrocyte.bufferPotassium(dt);
-    this.neurons.forEach((neuron) => {
-      this.astrocyte.shuttleLactateToNeuron(neuron.getMitochondria(), dt);
+    this.astrocyte.supplyGlucose(dt, this.metabolicDelivery.glucoseFraction);
+    const recipients = [...this.neurons.values()].filter(n => n.getMitochondria().getState().atpPercentage < 80);
+    const fairShare = recipients.length ? this.astrocyte.getState().lactatePoolMolecules / recipients.length : 0;
+    let intervalLactateDelivered = 0;
+    recipients.forEach(neuron => { intervalLactateDelivered += this.astrocyte.shuttleLactateToNeuron(neuron.getMitochondria(), dt, fairShare); });
+    // Actual accepted transfer per ms, normalized to this model's 50 molecules/ms
+    // shuttle capacity per eligible recipient. No lifetime latch or free ATP.
+    const lactateSupport = recipients.length ? Math.min(1, intervalLactateDelivered / (dt * 50 * recipients.length)) : 0;
+    currentGlutamateMm = glutamateContacts ? currentGlutamateMm / glutamateContacts : 0;
+    const neuronMetabolism: Record<string, CellularRespirationState> = {};
+    this.neurons.forEach((neuron, id) => {
+      neuron.getMitochondria().advanceMetabolism(dt, this.metabolicDelivery);
+      neuronAtpLevels[id] = neuron.getMitochondria().getState().atpPercentage;
+      neuronMetabolism[id] = neuron.getMitochondria().getMetabolicState();
     });
     const astroState = this.astrocyte.getState();
     this.connections.forEach((conn) => {
@@ -476,19 +586,19 @@ export class NeuralCircuit {
     this.microglia.step(this.timeMs, dt);
     const avgAtp = this.neurons.size ? Array.from(this.neurons.values()).reduce((sum,n)=>sum+n.getMitochondria().getState().atpPercentage,0)/this.neurons.size : 100;
     const avgOligo = Object.values(oligodendrocytes).length ? Object.values(oligodendrocytes).reduce((sum,o)=>sum+o.axonalAtpSupport,0)/Object.values(oligodendrocytes).length : 0;
-    const glialMetabolism = this.glialMetabolism.step({dtMs:dt,spikeRateHz:totalSpikesThisStep/Math.max(dt/1000,0.001),atpPercentage:avgAtp,astrocyteLactateSupport:astroState.totalLactateDelivered>0?1:0,oligodendrocyteSupport:avgOligo,glutamateMm:astroState.totalGlutamateAbsorbed,extracellularKMm:astroState.extracellularKMm});
+    const glialMetabolism = this.glialMetabolism.step({dtMs:dt,spikeRateHz:totalSpikesThisStep/Math.max(dt/1000,0.001),atpPercentage:avgAtp,astrocyteLactateSupport:lactateSupport,oligodendrocyteSupport:avgOligo,glutamateMm:currentGlutamateMm,extracellularKMm:astroState.extracellularKMm});
     const ependymalState = this.ependymal.step(dt, this.glymphatic.getState().isSleeping ? 0.7 : 1, 0);
     const csfState = this.csf.step(totalSpikesThisStep * 0.01, dt);
     this.csf.replenishSink(dt);
     const ecmState = this.extracellularMatrix.step(dt, Math.min(1, totalSpikesThisStep / 10), 0);
-    const bbbState = this.bloodBrainBarrier.step(dt, 0, Math.min(1, astroState.totalGlutamateAbsorbed / 100));
+    const bbbState = this.bloodBrainBarrier.step(dt, 0, Math.min(1, currentGlutamateMm / 100));
 
     // ৬. গ্লিম্ফ্যাটিক বর্জ্য সঞ্চয় ও নিষ্কাশন (মেটাবলিক ক্লোজড-লুপ)
     if (totalSpikesThisStep > 0 || totalVesiclesReleased > 0) {
       this.glymphatic.depositMetabolicWaste(totalSpikesThisStep * 0.08 + totalVesiclesReleased * 0.015);
     }
     this.glymphatic.coupleToCSF(csfState.csfFlowRateMlPerMin);
-    this.glymphatic.setAquaporin4Polarization(Math.min(1, 0.6 + 0.4 * (astroState.totalLactateDelivered > 0 ? 1 : 0.8)));
+    this.glymphatic.setAquaporin4Polarization(0.92 + 0.08 * lactateSupport);
     this.glymphatic.step(dt);
     const glymphaticState = this.glymphatic.getState();
 
@@ -500,7 +610,7 @@ export class NeuralCircuit {
       synapticReleaseEvents: totalVesiclesReleased,
       calciumLoad: totalVesiclesReleased,
       atpPercentage: avgAtpForEnergy,
-      lactateSupport: astroState.totalLactateDelivered > 0 ? 1 : 0,
+      lactateSupport,
     });
 
     // Phase 34–35: mitochondrial quality and reversible metabolic resilience.
@@ -556,7 +666,7 @@ export class NeuralCircuit {
     // ওজনের রেকর্ড
     const synapticWeights: Record<string, number> = {};
     this.connections.forEach((conn) => {
-      synapticWeights[conn.id] = conn.plasticity ? conn.plasticity.getWeight() : 1.0;
+      synapticWeights[conn.id] = conn.plasticity ? conn.plasticity.getWeight() : (conn.inhibitoryWeight ?? 1);
     });
 
     const sleepFraction = this.glymphatic.getState().isSleeping ? 1 : 0;
@@ -582,9 +692,12 @@ export class NeuralCircuit {
 
     // Phase 40–42: sensory transduction/relay states feed the existing thalamocortical controller.
     const attentionGain = brainStateControl.attention;
-    const visualSensory = this.visualSensory.step({dtMs:dt,luminance:0.7,contrast:0.6,motion:0.4,colorContrast:0.5,spatialDetail:0.7,corticalFeedback:microcircuitState.netDrive,attentionGain});
-    const auditorySensory = this.auditorySensory.step({dtMs:dt,soundIntensity:0.5,frequency:0.5,temporalModulation:0.5,spatialCue:0.5,corticalFeedback:microcircuitState.netDrive,attentionGain});
-    const somatosensory = this.somatosensory.step({dtMs:dt,touch:0.5,proprioception:0.4,temperature:0.3,nociceptiveDrive:0.05,bodyLocation:0.5,attentionGain});
+    const afferents=readSensoryAfferents(externalInjections);
+    // No fabricated stimulus in the three typed input paths. Internal cortical
+    // feedback is still an explicit separate top-down input, not peripheral data.
+    const visualSensory = this.visualSensory.step({dtMs:dt,luminance:afferents.visual,contrast:afferents.visual,motion:0,colorContrast:0,spatialDetail:0,corticalFeedback:microcircuitState.netDrive,attentionGain});
+    const auditorySensory = this.auditorySensory.step({dtMs:dt,soundIntensity:afferents.auditory,frequency:.5,temporalModulation:afferents.auditory,spatialCue:0,corticalFeedback:microcircuitState.netDrive,attentionGain});
+    const somatosensory = this.somatosensory.step({dtMs:dt,touch:afferents.somatic,proprioception:0,temperature:0,nociceptiveDrive:0,bodyLocation:.5,attentionGain});
 
     // Phase 43: olfactory bulb -> anterior olfactory/piriform association.
     const olfactory = this.olfactory.step({
@@ -867,8 +980,11 @@ export class NeuralCircuit {
 
     return {
       timeMs: this.timeMs,
+      ...(this.electricalConnections.length?{electricalCoupling:{scope:'last-circuit-substep' as const,dtMs:dt,
+        injectedCurrentsNa:Object.fromEntries(electricalInjections),netCurrentNa:[...electricalInjections.values()].reduce((a,b)=>a+b,0)}}:{}),
       neuronVoltages,
       neuronAtpLevels,
+      neuronMetabolism,
       synapticWeights,
       dendriticStates,
       lastStdpEvents,
@@ -919,8 +1035,328 @@ export class NeuralCircuit {
     };
   }
 
+  /** Actual owner clocks, not reconstructed from the latest report. */
+  public getOwnedClockReadout(): {circuitTimeMs:number; membraneTimesMs:Record<string,number>} {
+    return {circuitTimeMs:this.timeMs,membraneTimesMs:Object.fromEntries(
+      [...this.neurons].map(([id,cell])=>[id,cell.getState().timeMs]))};
+  }
+
   public getNeuron(id: string): CellMembrane | undefined {
     return this.neurons.get(id);
+  }
+
+  /** Enumerate actual base AND inherited own fields. This is a read-only
+   * inventory, not reflective serialization or a completeness score. */
+  public getRecoveryOwnerManifest(){
+    const api=(value:unknown)=>{
+      const o=value!==null&&typeof value==='object'?value as Record<string,unknown>:{};
+      return {export:typeof o.exportCheckpoint==='function',validate:typeof o.validateCheckpoint==='function',
+        import:typeof o.importCheckpoint==='function'};
+    };
+    const coverage:Record<string,string>={neurons:'membrane-owners',arbors:'propagation-owners',
+      connections:'partial-junction-and-axon-owners',astrocyte:'membrane-owners',oscillator:'oscillator-owner',
+      visualSensory:'sensory-regions',auditorySensory:'sensory-regions',somatosensory:'sensory-regions',
+      previousVoltages:'runtime-boundary',synapticCurrentTraces:'runtime-boundary',metabolicDelivery:'runtime-boundary',
+      dendriticComputations:'local-regulator-owners',axonInitialSegments:'local-regulator-owners',oligodendrocytes:'local-regulator-owners',
+      glialMetabolism:'local-regulator-owners',microglia:'local-regulator-owners',complementSurveillance:'local-regulator-owners',
+      csf:'fluid-support-owners',glymphatic:'fluid-support-owners',neuromodulators:'fluid-support-owners',
+      corticalMicrocircuit:'fluid-support-owners',thalamocortical:'fluid-support-owners',brainStateControl:'fluid-support-owners',
+      bloodBrainBarrier:'fluid-support-owners',ependymal:'fluid-support-owners',extracellularMatrix:'fluid-support-owners',
+      cellularEnergy:'energy-regulator-owners',mitochondrialQualityControl:'energy-regulator-owners',
+      metabolicFailureRecovery:'energy-regulator-owners',neuronSubtypes:'energy-subtype-binding-only',
+      neurovascular:'metabolic-routing-owners',oxygenGlucose:'metabolic-routing-owners',metabolicStress:'metabolic-routing-owners',
+      neuronPopulationEngine:'cellular-population-owners',astrocytes:'cellular-population-owners',
+      oligodendrocytePopulationEngine:'cellular-population-owners',microgliaPopulationEngine:'cellular-population-owners',
+      integration:'cellular-population-owners',
+      episodicMemory:'memory-regulator-owners',sleepCircadian:'memory-regulator-owners',memoryConsolidation:'memory-regulator-owners',
+      timeMs:'anchor-only',electricalConnections:'topology-validation-only'};
+    const fields=Object.entries(this).map(([id,value])=>({id,
+      kind:value instanceof Map?'map':Array.isArray(value)?'array':value===null?'null':typeof value,
+      implementation:value!==null&&typeof value==='object'?value.constructor.name:typeof value,
+      checkpointApi:api(value),coverage:coverage[id]??'not-in-selected-bundle',
+      entries:value instanceof Map?[...value].map(([key,owner])=>({id:String(key),
+        implementation:owner!==null&&typeof owner==='object'?owner.constructor.name:typeof owner,checkpointApi:api(owner)})):[],
+    })).sort((a,b)=>a.id.localeCompare(b.id));
+    return {schema:'oi.circuit-owner-inventory.v1' as const,scope:'actual-base-and-inherited-fields-with-map-entry-api-inventory' as const,
+      fields,uncoveredFieldIds:fields.filter(f=>f.coverage==='not-in-selected-bundle'||f.coverage.startsWith('partial-')).map(f=>f.id),
+      nestedChildClosureAudited:false as const,wholeCircuitContinuation:false as const,methodPresenceIsRecoveryProof:false as const};
+  }
+
+  /** Selected controller-bound numerical history. The circuit clock is an
+   * anchor only: this API never moves it or hydrates omitted regional owners. */
+  public exportRuntimeBoundaryCheckpoint(){
+    return {schema:'oi.circuit-runtime-boundary.v1' as const,scope:'same-anchor-traces-voltage-history-and-delivery-only' as const,
+      wholeCircuitContinuation:false as const,timeMs:this.timeMs,
+      topology:{neurons:[...this.neurons.keys()],connections:[...this.connections].map(([id,c])=>({id,
+        sourceId:c.sourceId,targetId:c.targetId,type:c.type,targetCompartment:c.targetCompartment})),
+        electricalConnections:this.electricalConnections.map(e=>({...e}))},
+      metabolicDelivery:{oxygenFraction:this.metabolicDelivery.oxygenFraction,glucoseFraction:this.metabolicDelivery.glucoseFraction,
+        oxidativeCapacity:this.metabolicDelivery.oxidativeCapacity},previousVoltages:[...this.previousVoltages].map(([id,v])=>[id,v] as [string,number]),
+      synapticCurrentTraces:[...this.synapticCurrentTraces].map(([id,v])=>[id,v] as [string,number])};
+  }
+  public validateRuntimeBoundaryCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportRuntimeBoundaryCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportRuntimeBoundaryCheckpoint']>,template=this.exportRuntimeBoundaryCheckpoint();
+    if(!raw||!Array.isArray(raw.synapticCurrentTraces))throw new Error('Invalid circuit history checkpoint');
+    const seen=new Set<string>();
+    template.synapticCurrentTraces=raw.synapticCurrentTraces.map(pair=>{
+      if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||!Number.isFinite(pair[1])||
+        seen.has(pair[0])||this.connections.get(pair[0])?.type!=='Excitatory')throw new Error('Invalid synaptic trace owner');
+      seen.add(pair[0]);return [pair[0],pair[1]];
+    });
+    const cp=checkpointTree(input,template);compatibleConfig(cp.topology,template.topology);
+    CellularRespiration.validateDelivery(cp.metabolicDelivery);
+    if(cp.wholeCircuitContinuation!==false||cp.timeMs<0||Math.abs(cp.timeMs-this.timeMs)>1e-6)
+      throw new Error('Circuit boundary requires an existing matching clock anchor');
+    return cp;
+  }
+  public importRuntimeBoundaryCheckpoint(input:unknown):void{
+    const cp=this.validateRuntimeBoundaryCheckpoint(input);
+    this.metabolicDelivery=cp.metabolicDelivery;this.previousVoltages=new Map(cp.previousVoltages);
+    this.synapticCurrentTraces=new Map(cp.synapticCurrentTraces);
+  }
+  public exportSensoryRegionCheckpoint(){return {schema:'oi.circuit-sensory-regions.v1' as const,
+    scope:'visual-auditory-somatosensory-population-owners-only' as const,wholeCircuitContinuation:false as const,
+    visual:this.visualSensory.exportCheckpoint(),auditory:this.auditorySensory.exportCheckpoint(),
+    somatosensory:this.somatosensory.exportCheckpoint()};}
+  public validateSensoryRegionCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportSensoryRegionCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportSensoryRegionCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false)throw new Error('Invalid sensory region checkpoint');
+    const template={...this.exportSensoryRegionCheckpoint(),visual:this.visualSensory.validateCheckpoint(raw.visual),
+      auditory:this.auditorySensory.validateCheckpoint(raw.auditory),somatosensory:this.somatosensory.validateCheckpoint(raw.somatosensory)};
+    return checkpointTree(raw,template);
+  }
+  public importSensoryRegionCheckpoint(input:unknown):void{
+    const cp=this.validateSensoryRegionCheckpoint(input);
+    this.visualSensory.importCheckpoint(cp.visual);this.auditorySensory.importCheckpoint(cp.auditory);
+    this.somatosensory.importCheckpoint(cp.somatosensory);
+  }
+
+  /** Actual cell-local regulators and selected glial ledgers, not all glia or
+   * inherited regional engines. The circuit clock remains an existing anchor. */
+  public exportMemoryRegulatorCheckpoint(){return {schema:'oi.circuit-memory-regulators.v1' as const,
+    scope:'same-anchor-episodic-sleep-and-consolidation-owners-only' as const,wholeCircuitContinuation:false as const,
+    anchorTimeMs:this.timeMs,episodic:this.episodicMemory.exportCheckpoint(),sleep:this.sleepCircadian.exportCheckpoint(),
+    consolidation:this.memoryConsolidation.exportCheckpoint()};}
+  public validateMemoryRegulatorCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportMemoryRegulatorCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportMemoryRegulatorCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false||!Number.isFinite(raw.anchorTimeMs)||raw.anchorTimeMs<0||
+      Math.abs(raw.anchorTimeMs-this.timeMs)>1e-6)throw new Error('Invalid memory regulator anchor/scope');
+    return checkpointTree(raw,{...this.exportMemoryRegulatorCheckpoint(),episodic:this.episodicMemory.validateCheckpoint(raw.episodic),
+      sleep:this.sleepCircadian.validateCheckpoint(raw.sleep),consolidation:this.memoryConsolidation.validateCheckpoint(raw.consolidation)});
+  }
+  public importMemoryRegulatorCheckpoint(input:unknown):void{
+    const cp=this.validateMemoryRegulatorCheckpoint(input);
+    this.episodicMemory.importCheckpoint(cp.episodic);this.sleepCircadian.importCheckpoint(cp.sleep);
+    this.memoryConsolidation.importCheckpoint(cp.consolidation);
+  }
+
+  public exportEnergyRegulatorCheckpoint(){return {schema:'oi.circuit-energy-regulators.v1' as const,
+    scope:'same-anchor-energy-quality-failure-owners-not-atp-stocks' as const,wholeCircuitContinuation:false as const,
+    anchorTimeMs:this.timeMs,subtypes:[...this.neuronSubtypes].map(([id,o])=>({id,profile:o.getProfile()})),
+    energy:this.cellularEnergy.exportCheckpoint(),quality:this.mitochondrialQualityControl.exportCheckpoint(),
+    failure:this.metabolicFailureRecovery.exportCheckpoint()};}
+  public validateEnergyRegulatorCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportEnergyRegulatorCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportEnergyRegulatorCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false||!Number.isFinite(raw.anchorTimeMs)||raw.anchorTimeMs<0||
+      Math.abs(raw.anchorTimeMs-this.timeMs)>1e-6)throw new Error('Invalid energy regulator anchor/scope');
+    const template=this.exportEnergyRegulatorCheckpoint();compatibleConfig(raw.subtypes,template.subtypes);
+    return checkpointTree(raw,{...template,energy:this.cellularEnergy.validateCheckpoint(raw.energy),
+      quality:this.mitochondrialQualityControl.validateCheckpoint(raw.quality),failure:this.metabolicFailureRecovery.validateCheckpoint(raw.failure)});
+  }
+  public importEnergyRegulatorCheckpoint(input:unknown):void{
+    const cp=this.validateEnergyRegulatorCheckpoint(input);
+    this.cellularEnergy.importCheckpoint(cp.energy);this.mitochondrialQualityControl.importCheckpoint(cp.quality);
+    this.metabolicFailureRecovery.importCheckpoint(cp.failure);
+  }
+
+  public exportFluidSupportCheckpoint(){return {schema:'oi.circuit-fluid-support.v1' as const,
+    scope:'same-anchor-selected-fluid-barrier-modulator-and-regional-control-owners' as const,wholeCircuitContinuation:false as const,
+    anchorTimeMs:this.timeMs,csf:this.csf.exportCheckpoint(),glymphatic:this.glymphatic.exportCheckpoint(),
+    neuromodulators:this.neuromodulators.exportCheckpoint(),bbb:this.bloodBrainBarrier.exportCheckpoint(),
+    ependymal:this.ependymal.exportCheckpoint(),ecm:this.extracellularMatrix.exportCheckpoint(),
+    microcircuit:this.corticalMicrocircuit.exportCheckpoint(),thalamocortical:this.thalamocortical.exportCheckpoint(),
+    brainState:this.brainStateControl.exportCheckpoint()};}
+  public validateFluidSupportCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportFluidSupportCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportFluidSupportCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false||!Number.isFinite(raw.anchorTimeMs)||
+      Math.abs(raw.anchorTimeMs-this.timeMs)>1e-6||raw.anchorTimeMs<0)throw new Error('Invalid fluid support anchor');
+    const template={...this.exportFluidSupportCheckpoint(),csf:this.csf.validateCheckpoint(raw.csf),
+      glymphatic:this.glymphatic.validateCheckpoint(raw.glymphatic),
+      neuromodulators:this.neuromodulators.validateCheckpoint(raw.neuromodulators),
+      bbb:this.bloodBrainBarrier.validateCheckpoint(raw.bbb),ependymal:this.ependymal.validateCheckpoint(raw.ependymal),
+      ecm:this.extracellularMatrix.validateCheckpoint(raw.ecm),microcircuit:this.corticalMicrocircuit.validateCheckpoint(raw.microcircuit),
+      thalamocortical:this.thalamocortical.validateCheckpoint(raw.thalamocortical),brainState:this.brainStateControl.validateCheckpoint(raw.brainState)};
+    return checkpointTree(raw,template);
+  }
+  public importFluidSupportCheckpoint(input:unknown):void{
+    const cp=this.validateFluidSupportCheckpoint(input);
+    this.csf.importCheckpoint(cp.csf);this.glymphatic.importCheckpoint(cp.glymphatic);
+    this.neuromodulators.importCheckpoint(cp.neuromodulators);this.bloodBrainBarrier.importCheckpoint(cp.bbb);
+    this.ependymal.importCheckpoint(cp.ependymal);this.extracellularMatrix.importCheckpoint(cp.ecm);
+    this.corticalMicrocircuit.importCheckpoint(cp.microcircuit);this.thalamocortical.importCheckpoint(cp.thalamocortical);
+    this.brainStateControl.importCheckpoint(cp.brainState);
+  }
+
+  public exportLocalRegulatorCheckpoint(){return {schema:'oi.circuit-local-regulators.v1' as const,
+    scope:'same-anchor-dendritic-ais-myelin-and-selected-glial-owners' as const,wholeCircuitContinuation:false as const,anchorTimeMs:this.timeMs,
+    dendriticComputations:[...this.dendriticComputations].map(([id,o])=>({id,checkpoint:o.exportCheckpoint()})),
+    axonInitialSegments:[...this.axonInitialSegments].map(([id,o])=>({id,checkpoint:o.exportCheckpoint()})),
+    oligodendrocytes:[...this.oligodendrocytes].map(([id,o])=>({id,checkpoint:o.exportCheckpoint()})),
+    glialMetabolism:this.glialMetabolism.exportCheckpoint(),microglia:this.microglia.exportCheckpoint(),
+    complement:this.complementSurveillance.exportCheckpoint()};}
+  public validateLocalRegulatorCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportLocalRegulatorCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit['exportLocalRegulatorCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false||!Number.isFinite(raw.anchorTimeMs)||raw.anchorTimeMs<0||
+      Math.abs(raw.anchorTimeMs-this.timeMs)>1e-6)throw new Error('Invalid local regulator checkpoint anchor/scope');
+    const validateMap=<T>(value:unknown,owners:ReadonlyMap<string,{validateCheckpoint(input:unknown):T}>)=>{
+      if(!Array.isArray(value)||value.length!==owners.size)throw new Error('Invalid local regulator owner count');
+      return [...owners].map(([id,owner],i)=>{
+        const row=value[i];if(!row||row.id!==id)throw new Error('Invalid local regulator owner identity/order');
+        return {id,checkpoint:owner.validateCheckpoint(row.checkpoint)};
+      });
+    };
+    const template={...this.exportLocalRegulatorCheckpoint(),
+      dendriticComputations:validateMap(raw.dendriticComputations,this.dendriticComputations),
+      axonInitialSegments:validateMap(raw.axonInitialSegments,this.axonInitialSegments),
+      oligodendrocytes:validateMap(raw.oligodendrocytes,this.oligodendrocytes),
+      glialMetabolism:this.glialMetabolism.validateCheckpoint(raw.glialMetabolism),
+      microglia:this.microglia.validateCheckpoint(raw.microglia),complement:this.complementSurveillance.validateCheckpoint(raw.complement)};
+    const cp=checkpointTree(raw,template);
+    if(cp.microglia.trackedSynapses.length!==this.connections.size||cp.microglia.trackedSynapses.some(row=>
+      !this.connections.has(row.id)||row.lastActiveTimeMs>this.timeMs+1e-6)||
+      cp.complement.records.some(row=>!this.connections.has(row.id)))throw new Error('Unresolved or future glial synapse ledger');
+    return cp;
+  }
+  public importLocalRegulatorCheckpoint(input:unknown):void{
+    const cp=this.validateLocalRegulatorCheckpoint(input);
+    cp.dendriticComputations.forEach(row=>this.dendriticComputations.get(row.id)!.importCheckpoint(row.checkpoint));
+    cp.axonInitialSegments.forEach(row=>this.axonInitialSegments.get(row.id)!.importCheckpoint(row.checkpoint));
+    cp.oligodendrocytes.forEach(row=>this.oligodendrocytes.get(row.id)!.importCheckpoint(row.checkpoint));
+    this.glialMetabolism.importCheckpoint(cp.glialMetabolism);this.microglia.importCheckpoint(cp.microglia);
+    this.complementSurveillance.importCheckpoint(cp.complement);
+  }
+
+  /** Cortical neuron energy/fuel only: not membrane gates, glia, synapses or circuit time. */
+  public exportMetabolicCheckpoint() {
+    return { schema: 'oi.circuit-metabolism.v1' as const,
+      scope: 'neuron-energy-and-fuel-only' as const,
+      neurons: [...this.neurons].map(([id, neuron]) => ({ id, checkpoint: neuron.getMitochondria().exportCheckpoint() })) };
+  }
+
+  /** Chemical edge junctions/spines and their outer plasticity owners, not regional/controller state. */
+  public exportSynapticCheckpoint(){
+    return {schema:'oi.circuit-junctions.v1' as const,scope:'chemical-edge-junction-and-plasticity-owners-only' as const,
+      wholeCircuitContinuation:false as const,
+      connections:[...this.connections].map(([id,c])=>({id,sourceId:c.sourceId,targetId:c.targetId,
+        type:c.type,targetCompartment:c.targetCompartment,inhibitoryWeight:c.inhibitoryWeight??1,checkpoint:c.synapse.exportCheckpoint(),
+        nmda:c.nmda?[c.nmda.exportCheckpoint()]:[],plasticity:c.plasticity?[c.plasticity.exportCheckpoint()]:[],
+        retrograde:c.retrograde?[c.retrograde.exportCheckpoint()]:[],pnn:c.pnn?[c.pnn.exportCheckpoint()]:[]}))};
+  }
+  public validateSynapticCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportSynapticCheckpoint']>{
+    const cp=input as ReturnType<NeuralCircuit['exportSynapticCheckpoint']>,template=this.exportSynapticCheckpoint();
+    if(!cp||Object.keys(cp).sort().join()!==Object.keys(template).sort().join()||
+      cp.schema!==template.schema||cp.scope!==template.scope||cp.wholeCircuitContinuation!==false||
+      !Array.isArray(cp.connections)||cp.connections.length!==template.connections.length)
+      throw new Error('Invalid circuit junction checkpoint');
+    const connections=cp.connections.map((entry,i)=>{
+      const expected=template.connections[i];
+      if(!entry||Object.keys(entry).sort().join()!==Object.keys(expected).sort().join())throw new Error('Invalid junction ownership');
+      compatibleConfig({id:entry.id,sourceId:entry.sourceId,targetId:entry.targetId,type:entry.type,targetCompartment:entry.targetCompartment,inhibitoryWeight:entry.inhibitoryWeight},
+        {id:expected.id,sourceId:expected.sourceId,targetId:expected.targetId,type:expected.type,targetCompartment:expected.targetCompartment,inhibitoryWeight:expected.inhibitoryWeight});
+      for(const key of ['nmda','plasticity','retrograde','pnn'] as const)
+        if(!Array.isArray(entry[key])||entry[key].length!==expected[key].length)throw new Error('Invalid edge accessory ownership');
+      const c=this.connections.get(entry.id)!;
+      return {...expected,checkpoint:c.synapse.validateCheckpoint(entry.checkpoint),
+        nmda:c.nmda?[c.nmda.validateCheckpoint(entry.nmda[0])]:[],
+        plasticity:c.plasticity?[c.plasticity.validateCheckpoint(entry.plasticity[0])]:[],
+        retrograde:c.retrograde?[c.retrograde.validateCheckpoint(entry.retrograde[0])]:[],
+        pnn:c.pnn?[c.pnn.validateCheckpoint(entry.pnn[0])]:[]};
+    });
+    return {...template,connections};
+  }
+  public importSynapticCheckpoint(input:unknown):void{
+    const cp=this.validateSynapticCheckpoint(input);
+    cp.connections.forEach(entry=>{
+      const c=this.connections.get(entry.id)!;c.synapse.importCheckpoint(entry.checkpoint);
+      c.nmda?.importCheckpoint(entry.nmda[0]);c.plasticity?.importCheckpoint(entry.plasticity[0]);
+      c.retrograde?.importCheckpoint(entry.retrograde[0]);c.pnn?.importCheckpoint(entry.pnn[0]);
+    });
+  }
+
+  /** Actual arbor and edge-axon owners; not a whole-circuit resume token. */
+  public exportPropagationCheckpoint() {
+    return {schema:'oi.circuit-propagation.v1' as const,
+      scope:'cortical-arbors-and-chemical-edge-axons-only' as const,
+      wholeCircuitContinuation:false as const,
+      arbors:[...this.arbors].map(([id,arbor])=>({id,checkpoint:arbor.exportCheckpoint()})),
+      axons:[...this.connections].map(([id,c])=>({id,sourceId:c.sourceId,targetId:c.targetId,
+        type:c.type,targetCompartment:c.targetCompartment,checkpoint:c.axon.exportCheckpoint()}))};
+  }
+  public validatePropagationCheckpoint(input:unknown):ReturnType<NeuralCircuit['exportPropagationCheckpoint']> {
+    const raw=input as ReturnType<NeuralCircuit['exportPropagationCheckpoint']>,template=this.exportPropagationCheckpoint();
+    if(!raw||!Array.isArray(raw.arbors)||raw.arbors.length!==template.arbors.length)throw new Error('Invalid propagation arbor owners');
+    // Delay histories are variable-length. Validate each owner's history before
+    // using its detached shape, rather than matching a fresh empty queue length.
+    raw.arbors.forEach((entry,i)=>{
+      if(!entry||entry.id!==template.arbors[i].id)throw new Error('Propagation arbor identity mismatch');
+      template.arbors[i].checkpoint=this.arbors.get(entry.id)!.validateCheckpoint(entry.checkpoint);
+    });
+    const cp=checkpointTree(input,template);
+    if(cp.wholeCircuitContinuation!==false)throw new Error('Propagation checkpoint is not whole-circuit continuation');
+    // IDs/endpoints/types/order are bound by checkpointTree; every dynamic owner
+    // validates before committing any arbor or axon. This does NOT rewind the
+    // membrane, synapse, regional model, circuit/controller clock or body.
+    return {...cp,arbors:cp.arbors.map(entry=>({...entry,
+      checkpoint:this.arbors.get(entry.id)!.validateCheckpoint(entry.checkpoint)})),
+      axons:cp.axons.map(entry=>({...entry,
+        checkpoint:this.connections.get(entry.id)!.axon.validateCheckpoint(entry.checkpoint)}))};
+  }
+  public importPropagationCheckpoint(input:unknown):void {
+    const cp=this.validatePropagationCheckpoint(input);
+    cp.arbors.forEach(({id,checkpoint})=>this.arbors.get(id)!.importCheckpoint(checkpoint));
+    cp.axons.forEach(({id,checkpoint})=>this.connections.get(id)!.axon.importCheckpoint(checkpoint));
+  }
+
+  /** Membrane and astrocyte owners. Arbor/axon/synapses and circuit timing remain separate. */
+  public exportMembraneCheckpoint() {
+    return { schema: 'oi.circuit-membranes.v1' as const,
+      scope: 'cortical-membrane-and-astrocyte-owners-only' as const,
+      astrocyte: this.astrocyte.exportCheckpoint(),
+      neurons: [...this.neurons].map(([id, neuron]) => ({ id, checkpoint: neuron.exportCheckpoint() })) };
+  }
+  public validateMembraneCheckpoint(input: unknown): ReturnType<NeuralCircuit['exportMembraneCheckpoint']> {
+    const cp = input as ReturnType<NeuralCircuit['exportMembraneCheckpoint']>;
+    if (!cp || cp.schema !== 'oi.circuit-membranes.v1' || cp.scope !== 'cortical-membrane-and-astrocyte-owners-only' ||
+        Object.keys(cp).sort().join()!=='astrocyte,neurons,schema,scope'||
+        !Array.isArray(cp.neurons) || cp.neurons.length !== this.neurons.size) throw new Error('Invalid circuit membrane checkpoint');
+    const seen = new Set<string>();
+    const glia = this.astrocyte.validateCheckpoint(cp.astrocyte);
+    const staged = cp.neurons.map(entry => {
+      if (!entry || Object.keys(entry).sort().join()!=='checkpoint,id'||seen.has(entry.id) || !this.neurons.has(entry.id)) throw new Error('Invalid checkpoint neuron ownership');
+      seen.add(entry.id);
+      const owner = this.neurons.get(entry.id)!;
+      return { id:entry.id, checkpoint: owner.validateCheckpoint(entry.checkpoint) };
+    });
+    return {schema:cp.schema,scope:cp.scope,astrocyte:glia,neurons:staged};
+  }
+  public importMembraneCheckpoint(input: unknown): void {
+    const cp=this.validateMembraneCheckpoint(input);
+    cp.neurons.forEach(({id,checkpoint})=>this.neurons.get(id)!.importCheckpoint(checkpoint));
+    this.astrocyte.importCheckpoint(cp.astrocyte);
+  }
+
+  public importMetabolicCheckpoint(input: unknown): void {
+    const cp = input as ReturnType<NeuralCircuit['exportMetabolicCheckpoint']>;
+    if (!cp || cp.schema !== 'oi.circuit-metabolism.v1' || cp.scope !== 'neuron-energy-and-fuel-only' ||
+        !Array.isArray(cp.neurons) || cp.neurons.length !== this.neurons.size) throw new Error('Invalid circuit metabolic checkpoint');
+    const seen = new Set<string>();
+    const staged = cp.neurons.map(entry => {
+      if (!entry || seen.has(entry.id) || !this.neurons.has(entry.id)) throw new Error('Invalid checkpoint neuron ownership');
+      seen.add(entry.id);
+      const owner = this.neurons.get(entry.id)!.getMitochondria();
+      return { owner, checkpoint: owner.validateCheckpoint(entry.checkpoint) };
+    });
+    staged.forEach(({ owner, checkpoint }) => owner.importCheckpoint(checkpoint));
   }
 
   public getArbor(id: string): DendriticArbor | undefined {
@@ -1006,6 +1442,7 @@ export class NeuralCircuit {
 
   public reset(): void {
     this.timeMs = 0;
+    this.metabolicDelivery = { oxygenFraction: 1, glucoseFraction: 1, oxidativeCapacity: 1 };
     this.neurons.forEach((n) => n.reset());
     this.arbors.forEach((a) => a.reset());
     this.dendriticComputations.forEach((d) => d.reset());
@@ -1055,9 +1492,12 @@ export class NeuralCircuit {
       c.plasticity?.reset();
       c.retrograde?.reset();
       c.pnn?.reset();
-    });
+    })
+    this.synapticCurrentTraces.clear();;
     this.astrocyte.reset();
     this.microglia.reset();
+    this.neurons.forEach((n,id)=>this.previousVoltages.set(id,n.getState().membranePotential));
+    this.connections.forEach(c=>this.microglia.registerSynapse(c.id,0));
     this.neuromodulators.reset();
     this.csf.reset();
     this.glymphatic.reset();

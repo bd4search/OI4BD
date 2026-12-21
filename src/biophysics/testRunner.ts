@@ -11,6 +11,7 @@
  */
 
 import { CellMembrane } from './CellMembrane';
+import { simulationIntervals } from './SimulationProtocol';
 
 export interface TraceRecord {
   timeMs: number;
@@ -30,6 +31,9 @@ export interface SimulationReport {
   passedRestingStability: boolean;
   passedDepolarization: boolean;
   passedPassiveDecay: boolean;
+  expectedPulseEndMv: number;
+  expectedDecayEndMv: number;
+  passiveParameters: { capacitanceNf: number; leakConductanceUs: number; restingPotentialMv: number };
   logOutput: string;
 }
 
@@ -37,7 +41,9 @@ export function run100msMembraneSimulation(
   dt: number = 0.1,
   pulseCurrentNa: number = 0.5
 ): SimulationReport {
-  const membrane = new CellMembrane();
+  if (!Number.isFinite(pulseCurrentNa)) throw new Error('Pulse current must be finite');
+  const passiveParameters = { capacitanceNf: 1, leakConductanceUs: 0.05, restingPotentialMv: -70 };
+  const membrane = new CellMembrane({ activeChannelsEnabled: false, passiveParameters });
   const records: TraceRecord[] = [];
   const logLines: string[] = [];
 
@@ -52,7 +58,6 @@ export function run100msMembraneSimulation(
 
   let currentTime = 0;
   const totalDuration = 100.0;
-  const numSteps = Math.round(totalDuration / dt);
 
   // ০ মিলি-সেকেন্ডের আদি অবস্থা
   const state0 = membrane.getState();
@@ -64,8 +69,8 @@ export function run100msMembraneSimulation(
     phase: 'Baseline Resting',
   });
 
-  for (let step = 0; step < numSteps; step++) {
-    currentTime = Number(((step + 1) * dt).toFixed(3));
+  for (const interval of simulationIntervals(totalDuration, dt, [20, 70])) {
+    currentTime = interval.end;
 
     let phase: 'Baseline Resting' | 'Depolarization Pulse' | 'Passive Decay';
     let currentInjection = 0.0;
@@ -87,7 +92,7 @@ export function run100msMembraneSimulation(
     }
 
     membrane.injectCurrent(currentInjection);
-    const result = membrane.step(dt);
+    const result = membrane.step(interval.dt);
 
     records.push({
       timeMs: currentTime,
@@ -108,14 +113,17 @@ export function run100msMembraneSimulation(
   }
 
   // বিশ্লেষণ ও ভ্যালিডেশন
-  const vAt20ms = records.find((r) => Math.abs(r.timeMs - 20.0) < dt)?.membranePotentialMv ?? -70.0;
-  const vAt70ms = records.find((r) => Math.abs(r.timeMs - 70.0) < dt)?.membranePotentialMv ?? -70.0;
+  const vAt20ms = records.find((r) => r.timeMs === 20)!.membranePotentialMv;
+  const vAt70ms = records.find((r) => r.timeMs === 70)!.membranePotentialMv;
   const vAt100ms = records[records.length - 1].membranePotentialMv;
 
   const baselineDrift = Math.abs(vAt20ms - (-70.0));
   const passedRestingStability = baselineDrift < 0.001; // শূন্য ড্রিফট
-  const passedDepolarization = vAt70ms > -62.0;         // ৫০ ms এ উল্লেখযোগ্য ডিপোলারাইজেশন (থিওরিটিকাল: ~ -60.8 mV)
-  const passedPassiveDecay = Math.abs(vAt100ms - (-70.0)) < 2.5; // ৩০ ms পর প্রায় পূর্ণ রিকভারি
+  const expectedPulseEndMv = -70 + pulseCurrentNa / passiveParameters.leakConductanceUs * (1 - Math.exp(-50 / 20));
+  const expectedDecayEndMv = -70 + (expectedPulseEndMv + 70) * Math.exp(-30 / 20);
+  // Analytic RC agreement, not a threshold tuned to one positive pulse preset.
+  const passedDepolarization = Math.abs(vAt70ms - expectedPulseEndMv) < 0.001;
+  const passedPassiveDecay = Math.abs(vAt100ms - expectedDecayEndMv) < 0.001;
 
   logLines.push('----------------------------------------------------------------------');
   logLines.push('                             বিশ্লেষণ ও ফলাফল                         ');
@@ -137,6 +145,9 @@ export function run100msMembraneSimulation(
     passedRestingStability,
     passedDepolarization,
     passedPassiveDecay,
+    expectedPulseEndMv,
+    expectedDecayEndMv,
+    passiveParameters,
     logOutput,
   };
 }

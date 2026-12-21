@@ -1,0 +1,20 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "command": "node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 src/biophysics/tests/propagationRecovery.test.ts src/biophysics/tests/axonPropagation.test.ts src/biophysics/tests/corticalCableAcceptance.test.ts src/biophysics/tests/corticalSubstrate.test.ts src/biophysics/tests/electricalCoupling.test.ts src/biophysics/tests/wholeBrainClock.test.ts src/biophysics/tests/regionalElapsedTime.test.ts",
+  "exitCode": 0,
+  "tests": 67,
+  "passed": 67,
+  "failed": 0,
+  "skipped": 0,
+  "newTests": 7,
+  "durationMs": 17706.533,
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "scope": "selected-axon-and-dendrite-checkpoints-not-whole-brain-recovery",
+  "liveAccountMigrated": false,
+  "wholeBrainContinuation": false,
+  "fullSuiteRun": false,
+  "productionBuildRun": false,
+  "serverRestarted": false,
+  "humanEquivalenceValidated": false
+}

@@ -55,7 +55,25 @@ const DEFAULT_CONFIG: SynapticPlasticityConfig = {
   metaplasticityTauMs: 10000,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig,checkpointChoice} from './checkpointValidation';
+
 export class SynapticPlasticityEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.SynapticPlasticityEngine.v1' as const,config:{...this.config},runtime:structuredClone({weight:this.weight,proteinSynthesisFraction:this.proteinSynthesisFraction,plasticityThresholdShift:this.plasticityThresholdShift,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<SynapticPlasticityEngine['exportCheckpoint']> {
+    const direction=checkpointChoice((input as ReturnType<SynapticPlasticityEngine['exportCheckpoint']>)?.runtime?.lastResult?.direction,['potentiation','depression','stable']);
+    const template=this.exportCheckpoint();template.runtime.lastResult.direction=direction;
+    const cp=checkpointTree(input,template);
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.weight],this.config.minWeight,this.config.maxWeight);checkpointRange([cp.runtime.proteinSynthesisFraction],0,1);checkpointRange([cp.runtime.plasticityThresholdShift],-.1,.15);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.weight=cp.runtime.weight;this.proteinSynthesisFraction=cp.runtime.proteinSynthesisFraction;this.plasticityThresholdShift=cp.runtime.plasticityThresholdShift;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: SynapticPlasticityConfig;
   private weight: number;
   private proteinSynthesisFraction = 0;

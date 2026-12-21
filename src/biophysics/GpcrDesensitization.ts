@@ -38,7 +38,15 @@ const DEFAULT_CONFIG: GpcrDesensitizationConfig = {
   arrestinHillCoefficient: 2,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class GpcrDesensitization {
+  public exportCheckpoint() { return { config: { ...this.config }, phosphorylationFraction: this.phosphorylationFraction, arrestinBoundFraction: this.arrestinBoundFraction, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); checkpointRange([cp.phosphorylationFraction, cp.arrestinBoundFraction], 0, 1);
+    this.phosphorylationFraction = cp.phosphorylationFraction; this.arrestinBoundFraction = cp.arrestinBoundFraction; this.lastResult = cp.lastResult;
+  }
   private readonly config: GpcrDesensitizationConfig;
   private phosphorylationFraction = 0;
   private arrestinBoundFraction = 0;

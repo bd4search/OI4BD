@@ -2,6 +2,7 @@
  * Phase 18: reduced-order active dendritic computation.
  */
 export type DendriticBranch = 'basal' | 'tuft';
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 export interface DendriticInput {
   branch: DendriticBranch; amplitudePa: number; dtMs: number;
   glutamateFraction?: number; inhibitoryFraction?: number; bAPFraction?: number;
@@ -53,5 +54,26 @@ export class DendriticComputationEngine {
     bapFacilitation:this.bapFacilitation,nonlinearOutput:this.nonlinearOutput,branchOutput:this.branchOutput,
     basalVoltageProxyMv:-65+this.basalDrivePa*0.08,tuftVoltageProxyMv:-65+this.tuftDrivePa*0.12+this.calciumPlateau*40
   };}
+  public exportCheckpoint(){return {schema:'oi.dendritic-computation.v1' as const,
+    config:{tauMs:this.tauMs,nmdaThresholdPa:this.nmdaThresholdPa,plateauThreshold:this.plateauThreshold,maxPlateau:this.maxPlateau},
+    runtime:{basalDrivePa:this.basalDrivePa,tuftDrivePa:this.tuftDrivePa,temporalIntegration:this.temporalIntegration,
+      spatialCoincidence:this.spatialCoincidence,nmdaCoincidence:this.nmdaCoincidence,calciumPlateau:this.calciumPlateau,
+      bapFacilitation:this.bapFacilitation,nonlinearOutput:this.nonlinearOutput,branchOutput:this.branchOutput}};}
+  public validateCheckpoint(input:unknown):ReturnType<DendriticComputationEngine['exportCheckpoint']>{
+    const template=this.exportCheckpoint(),cp=checkpointTree(input,template);compatibleConfig(cp.config,template.config);
+    if(cp.config.tauMs<=0||cp.config.nmdaThresholdPa<0||cp.config.maxPlateau<0)throw new Error('Unsupported dendritic checkpoint configuration');
+    checkpointRange([cp.config.plateauThreshold],0,1);
+    const {basalDrivePa,tuftDrivePa,calciumPlateau,...fractions}=cp.runtime;
+    checkpointRange([basalDrivePa,tuftDrivePa]);checkpointRange([calciumPlateau],0,this.maxPlateau);
+    checkpointRange(Object.values(fractions),0,1);
+    if(!Number.isFinite(-65+tuftDrivePa*.12+calciumPlateau*40))throw new Error('Dendritic checkpoint derived voltage overflow');
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const s=this.validateCheckpoint(input).runtime;
+    this.basalDrivePa=s.basalDrivePa;this.tuftDrivePa=s.tuftDrivePa;this.temporalIntegration=s.temporalIntegration;
+    this.spatialCoincidence=s.spatialCoincidence;this.nmdaCoincidence=s.nmdaCoincidence;this.calciumPlateau=s.calciumPlateau;
+    this.bapFacilitation=s.bapFacilitation;this.nonlinearOutput=s.nonlinearOutput;this.branchOutput=s.branchOutput;
+  }
   public reset():void{this.basalDrivePa=0;this.tuftDrivePa=0;this.temporalIntegration=0;this.spatialCoincidence=0;this.nmdaCoincidence=0;this.calciumPlateau=0;this.bapFacilitation=0;this.nonlinearOutput=0;this.branchOutput=0;}
 }

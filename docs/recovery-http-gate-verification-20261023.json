@@ -1,0 +1,18 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "scope": "supported-snapshot-prevalidation-and-explicit-http-permission-gate",
+  "focusedTests": {"passed": 5, "failed": 0, "durationMs": 1636.7244},
+  "selectedRegionalSupervisorRegression": {"passed": 15, "failed": 0, "skipped": 0, "durationMs": 11287.8189},
+  "hypothalamusTrajectoryRegression": {"passed": 1, "failed": 0, "durationMs": 37595.3758, "elapsedSimulationMsPreserved": 1500, "frames": 15, "frameMs": 100},
+  "latestSnapshotFocused": {"passed": 2, "failed": 0, "durationMs": 1596.2802, "overlapsSelectedSuite": true},
+  "windowsRunner": {"exitCode": 1, "passed": 6, "failed": 1, "durationMs": 14507.3293, "receiptWorkspaceRelative": "outputs/recovery-http-check-X9ZBIs/receipt.json", "permissionDeniedObserved": true, "authenticatedHttpVerified": false},
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "isolatedBuild": {"exitCode": 0, "outputWorkspaceRelative": "outputs/recovery-prevalidation-build-20261023-a", "browserRuntimeSmokeTested": false, "liveDistOverwritten": false},
+  "securitySettingsChanged": false,
+  "liveDeploymentPerformed": false,
+  "liveAccountDataMigrated": false,
+  "fullBrainRestartRecoveryValidated": false,
+  "generalLanguageUnderstandingValidated": false,
+  "humanEquivalenceValidated": false
+}

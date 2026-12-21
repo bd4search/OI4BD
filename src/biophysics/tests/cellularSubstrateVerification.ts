@@ -76,6 +76,10 @@ export function verifyCellularSubstrate(): CellularSubstrateVerification {
   const membrane = new CellMembrane();
   const membraneBefore = membrane.getCellularSubstrate().getState();
   membrane.injectCurrent(1);
+  // The RK4 transport quadrature uses the gate state held during its step.
+  // The first step opens the voltage-gated Ca channel; the next step transports
+  // that current into the shared ion and calcium-load ledgers.
+  membrane.step(0.02);
   const membraneStep = membrane.step(0.02);
   const membraneAfter = membrane.getCellularSubstrate().getState();
   const membranePump = membraneStep.pumpResult;

@@ -27,7 +27,19 @@ export interface NMDAReceptorState {
   isCoincidenceDetected: boolean;   // প্রি ও পোস্ট একসাথে সক্রিয় কি না
 }
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class NMDAReceptor {
+  public exportCheckpoint(){return {schema:'oi.edge-nmda.v1' as const,config:{...this.config},
+    runtime:{openFraction:this.openFraction,totalCurrentNa:this.totalCurrentNa,calciumCurrentNa:this.calciumCurrentNa}};}
+  public validateCheckpoint(input:unknown):ReturnType<NMDAReceptor['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.openFraction],0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);this.openFraction=cp.runtime.openFraction;
+    this.totalCurrentNa=cp.runtime.totalCurrentNa;this.calciumCurrentNa=cp.runtime.calciumCurrentNa;
+  }
   private config: NMDAReceptorConfig;
   private openFraction: number = 0; // s_NMDA
   private totalCurrentNa: number = 0;

@@ -9,6 +9,8 @@
  * of isoform-specific human molecular counts.
  */
 
+import { hillOccupancy } from './kinetics';
+
 export interface GqProteinConfig {
   activationHalfSignal: number;
   activationHillCoefficient: number;
@@ -20,7 +22,9 @@ export interface GqProteinResult {
   receptorActivationSignal: number;
   activationFraction: number;
   activeFractionBefore: number;
+  /** Integrated population turnover, which may exceed one during repeated cycles. */
   gtpLoadingFraction: number;
+  /** Integrated population turnover, which may exceed one during repeated cycles. */
   gtpHydrolysisFraction: number;
   activeFractionAfter: number;
 }
@@ -32,7 +36,15 @@ const DEFAULT_CONFIG: GqProteinConfig = {
   gtpHydrolysisPerMs: 0.08,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class GqProtein {
+  public exportCheckpoint() { return { config: { ...this.config }, receptorActivationSignal: this.receptorActivationSignal, activeFraction: this.activeFraction, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); checkpointRange([cp.receptorActivationSignal, cp.activeFraction], 0, 1);
+    this.receptorActivationSignal = cp.receptorActivationSignal; this.activeFraction = cp.activeFraction; this.lastResult = cp.lastResult;
+  }
   private readonly config: GqProteinConfig;
   private receptorActivationSignal = 0;
   private activeFraction = 0;
@@ -71,12 +83,7 @@ export class GqProtein {
     if (!Number.isFinite(signal) || signal < 0 || signal > 1) {
       throw new Error('Gq activation signal must be between 0 and 1');
     }
-    const signalPower = Math.pow(signal, this.config.activationHillCoefficient);
-    const halfPower = Math.pow(
-      this.config.activationHalfSignal,
-      this.config.activationHillCoefficient,
-    );
-    return signalPower / (halfPower + signalPower);
+    return hillOccupancy(signal, this.config.activationHalfSignal, this.config.activationHillCoefficient);
   }
 
   public step(
@@ -92,29 +99,22 @@ export class GqProtein {
     const activeBefore = this.activeFraction;
     const activationFraction = this.estimateActivationFraction();
 
-    const requestedLoading =
-      (1 - this.activeFraction) *
-      this.config.maxActivationPerMs *
-      activationFraction *
-      dtMs;
-
-    const gtpLoadingFraction = Math.min(
-      1 - this.activeFraction,
-      Math.max(0, requestedLoading),
-    );
-
-    this.activeFraction += gtpLoadingFraction;
-
-    const requestedHydrolysis =
-      this.activeFraction * this.config.gtpHydrolysisPerMs * dtMs;
-
-    const gtpHydrolysisFraction = Math.min(
-      this.activeFraction,
-      Math.max(0, requestedHydrolysis),
-    );
-
-    this.activeFraction -= gtpHydrolysisFraction;
-    this.activeFraction = Math.min(1, Math.max(0, this.activeFraction));
+    const loadingRate = this.config.maxActivationPerMs * activationFraction;
+    const hydrolysisRate = this.config.gtpHydrolysisPerMs;
+    const totalRate = loadingRate + hydrolysisRate;
+    if (!Number.isFinite(totalRate)) throw new Error('Gq turnover rate outside representable numeric range');
+    const equilibrium = loadingRate / totalRate;
+    const relaxed = -Math.expm1(-totalRate * dtMs);
+    const activeAfter = activeBefore * (1 - relaxed) + equilibrium * relaxed;
+    // Integrate both reaction fluxes over the same interval, including repeated cycles.
+    const activeIntegral = equilibrium * dtMs + (activeBefore - equilibrium) * relaxed / totalRate;
+    const inactiveIntegral = (1 - equilibrium) * dtMs - (activeBefore - equilibrium) * relaxed / totalRate;
+    const gtpLoadingFraction = Math.max(0, loadingRate * inactiveIntegral);
+    const gtpHydrolysisFraction = Math.max(0, hydrolysisRate * activeIntegral);
+    if (![activeAfter, gtpLoadingFraction, gtpHydrolysisFraction].every(Number.isFinite)) {
+      throw new Error('Gq turnover outside representable numeric range');
+    }
+    this.activeFraction = activeAfter;
 
     substrate.setGqActiveFraction(this.activeFraction);
 

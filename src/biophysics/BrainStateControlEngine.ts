@@ -4,6 +4,7 @@
  * Integrates existing neuromodulator/oscillator outputs without taking ownership
  * of their chemistry or synaptic dynamics.
  */
+import {checkpointTree, checkpointRange, checkpointChoice} from './checkpointValidation';
 export interface BrainStateControlInput {
   dtMs: number;
   dopamineUm: number;
@@ -58,6 +59,14 @@ export class BrainStateControlEngine {
   }
 
   public getState(): BrainStateControlState { return { ...this.state }; }
+  public exportCheckpoint(){return {schema:'oi.brain-state-control.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<BrainStateControlEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<BrainStateControlEngine['exportCheckpoint']>;
+    const template=this.exportCheckpoint();template.state.state=checkpointChoice(raw?.state?.state,['sleep','focused','exploratory','aroused']);
+    const cp=checkpointTree(input,template),{state,signalToNoiseGain,...fractions}=cp.state;
+    checkpointRange(Object.values(fractions),0,1);checkpointRange([signalToNoiseGain],.8,1.75);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void {
     this.state = { arousal: 0, attention: 0, exploration: 0, learningGate: 0, signalToNoiseGain: 1, consolidationDrive: 0, state: 'focused' };
   }

@@ -14,10 +14,15 @@ const N:Record<CorticalAreaId,CorticalAreaId[]>={V1:['Parietal','Temporal'],A1:[
 const col=(area:CorticalAreaId,i:number):CorticalColumnState=>({id:area+'_column_'+i,area,l2_3:0,l4:0,l5:0,l6:0,pv:0,sst:0,vip:0,apicalContext:0,output:0,plasticityTrace:0});
 export class CorticalColumnNetwork{
  private timeMs=0;
+ private leftHemisphereDrive=0;
+ private rightHemisphereDrive=0;
  private readonly areas:Record<CorticalAreaId,CorticalAreaState>={} as Record<CorticalAreaId,CorticalAreaState>;
  constructor(columnsPerArea=4){const n=Math.max(1,Math.floor(columnsPerArea));for(const id of IDS)this.areas[id]={id,columns:Array.from({length:n},(_,i)=>col(id,i)),thalamicDrive:0,corticocorticalInput:0,recurrentActivity:0,inhibitoryBalance:.5,output:0,learningState:0};}
  public step(i:CorticalColumnInput):CorticalColumnNetworkState{
-  if(!Number.isFinite(i.dtMs)||i.dtMs<0)throw new Error('dtMs must be finite and non-negative');this.timeMs+=i.dtMs;
+  if(!Number.isFinite(i.dtMs)||i.dtMs<0)throw new Error('dtMs must be finite and non-negative');
+  if(i.dtMs===0)return this.getState();
+  this.timeMs+=i.dtMs;
+  this.leftHemisphereDrive=i.leftHemisphereDrive;this.rightHemisphereDrive=i.rightHemisphereDrive;
   const x:Record<CorticalAreaId,number>={V1:c(i.visual),A1:c(i.auditory),S1:c(i.somatosensory),M1:c(i.motor),PFC:c(.75*i.association+.25*i.limbic),Parietal:c(.55*i.somatosensory+.45*i.association),Temporal:c(.55*i.auditory+.45*i.association),Insula:c(.65*i.somatosensory+.35*i.limbic),Cingulate:c(.55*i.association+.45*i.limbic)};
   const prev={} as Record<CorticalAreaId,number>;for(const id of IDS)prev[id]=this.areas[id].output;
   const proj=(id:CorticalAreaId)=>c(N[id].reduce((z,n)=>z+prev[n],0)/N[id].length);
@@ -41,13 +46,15 @@ export class CorticalColumnNetwork{
    const mean=(k:keyof CorticalColumnState)=>c(a.columns.reduce((z,q)=>z+Number(q[k]),0)/a.columns.length);
    a.output=s(a.output,mean('output'),i.dtMs);a.inhibitoryBalance=c(1-.5*(mean('pv')+mean('sst'))+.2*mean('vip'));a.learningState=mean('plasticityTrace');
   }
+  return this.getState();
+ }
+ public getState():CorticalColumnNetworkState{
   const exc=c(IDS.reduce((z,id)=>z+this.areas[id].output,0)/IDS.length),inh=c(IDS.reduce((z,id)=>z+.5*this.areas[id].inhibitoryBalance,0)/IDS.length);
   const variance=IDS.reduce((z,id)=>z+Math.abs(this.areas[id].output-exc),0)/IDS.length;
   const coherence=c(1-variance),flow=c(IDS.reduce((z,id)=>z+this.areas[id].corticocorticalInput,0)/IDS.length);
-  const callosal=c(Math.abs(i.leftHemisphereDrive-i.rightHemisphereDrive)<.35?.5*(i.leftHemisphereDrive+i.rightHemisphereDrive):.35*(i.leftHemisphereDrive+i.rightHemisphereDrive));
+  const callosal=c(Math.abs(this.leftHemisphereDrive-this.rightHemisphereDrive)<.35?.5*(this.leftHemisphereDrive+this.rightHemisphereDrive):.35*(this.leftHemisphereDrive+this.rightHemisphereDrive));
   const plasticity=c(IDS.reduce((z,id)=>z+this.areas[id].learningState,0)/IDS.length);
   return{timeMs:this.timeMs,areas:Object.fromEntries(IDS.map(id=>[id,{...this.areas[id],columns:this.areas[id].columns.map(q=>({...q}))}])) as Record<CorticalAreaId,CorticalAreaState>,totalExcitatoryActivity:exc,totalInhibitoryActivity:inh,columnCoherence:coherence,corticocorticalFlow:flow,callosalFlow:callosal,functionalIntegration:c(.30*exc+.20*coherence+.20*flow+.15*callosal+.15*plasticity),plasticity};
  }
- public getState():CorticalColumnNetworkState{return this.step({dtMs:0,visual:0,auditory:0,somatosensory:0,motor:0,association:0,limbic:0,thalamicHigherOrder:0,neuromodulatoryGain:1,developmentalPlasticity:1,leftHemisphereDrive:0,rightHemisphereDrive:0});}
- public reset():void{this.timeMs=0;for(const id of IDS){const a=this.areas[id];a.thalamicDrive=0;a.corticocorticalInput=0;a.recurrentActivity=0;a.inhibitoryBalance=.5;a.output=0;a.learningState=0;for(const q of a.columns){q.l2_3=0;q.l4=0;q.l5=0;q.l6=0;q.pv=0;q.sst=0;q.vip=0;q.apicalContext=0;q.output=0;q.plasticityTrace=0;}}}
+ public reset():void{this.timeMs=0;this.leftHemisphereDrive=0;this.rightHemisphereDrive=0;for(const id of IDS){const a=this.areas[id];a.thalamicDrive=0;a.corticocorticalInput=0;a.recurrentActivity=0;a.inhibitoryBalance=.5;a.output=0;a.learningState=0;for(const q of a.columns){q.l2_3=0;q.l4=0;q.l5=0;q.l6=0;q.pv=0;q.sst=0;q.vip=0;q.apicalContext=0;q.output=0;q.plasticityTrace=0;}}}
 }

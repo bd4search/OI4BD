@@ -16,6 +16,7 @@ export interface MemorySubstrateState {
 }
 interface EngramTrace { strength: number; consolidation: number; lastActivityMs: number; }
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 export class BiologicalMemorySubstrateEngine {
   private traces = new Map<string, EngramTrace>();
   private timeMs = 0;
@@ -86,6 +87,24 @@ export class BiologicalMemorySubstrateEngine {
       memoryLoad: Math.min(1, count / this.maxTraces) };
   }
 
+  public exportCheckpoint(){return {schema:'oi.biological-memory-substrate.v1' as const,config:{maxTraces:this.maxTraces},
+    timeMs:this.timeMs,traces:[...this.traces].map(([id,trace])=>({id,...trace}))};}
+  public validateCheckpoint(input:unknown):ReturnType<BiologicalMemorySubstrateEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<BiologicalMemorySubstrateEngine['exportCheckpoint']>;
+    if(!raw||!Array.isArray(raw.traces)||raw.traces.length>this.maxTraces||!Number.isFinite(raw.timeMs)||raw.timeMs<0)
+      throw new Error('Invalid memory trace clock/capacity');
+    const seen=new Set<string>(),traces=Array.from(raw.traces,row=>{
+      if(!row||typeof row.id!=='string'||seen.has(row.id))throw new Error('Invalid/duplicate engram identity');
+      seen.add(row.id);
+      const r=checkpointTree(row,{id:row.id,strength:0,consolidation:0,lastActivityMs:0});
+      checkpointRange([r.strength,r.consolidation],0,1);checkpointRange([r.lastActivityMs],0,raw.timeMs);return r;
+    });
+    const cp=checkpointTree(raw,{...this.exportCheckpoint(),traces});compatibleConfig(cp.config,{maxTraces:this.maxTraces});return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    this.traces=new Map(cp.traces.map(({id,...trace})=>[id,trace]));this.timeMs=cp.timeMs;
+  }
   public reset(): void { this.traces.clear(); this.timeMs = 0; }
   private stateFor(trace: EngramTrace): MemorySubstrateState {
     return { activeEngramCells: 1, traceStrength: trace.strength, consolidationFraction: trace.consolidation,

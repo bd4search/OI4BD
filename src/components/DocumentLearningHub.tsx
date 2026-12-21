@@ -32,6 +32,8 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { devLogger } from '../utils/devLogger';
+import { learnDocumentRemotely, learnFileRemotely, describeDocumentProgress } from '../utils/documentJobsClient';
+import { VisualEvidence } from './VisualEvidence';
 import {
   DocumentLearningEngine,
   type DocumentLearningReport,
@@ -124,6 +126,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
   const [customText, setCustomText] = useState<string>('');
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [selectedUpload, setSelectedUpload] = useState<File | null>(null);
 
   // দ্রুত নলেজ সার্চ / স্মৃতি পরীক্ষা
   const [testQuery, setTestQuery] = useState<string>('');
@@ -194,6 +197,8 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 1024 ** 3) { setErrorMsg('সর্বোচ্চ upload 1 GiB; প্রক্রিয়াকরণের নিরাপত্তা সীমা আলাদা।'); return; }
+    setSelectedUpload(file);
 
     setErrorMsg(null);
     setSelectedFileName(file.name);
@@ -201,118 +206,6 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
     setCustomText('');
     setPdfBase64(null);
 
-    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      setIsLearning(true);
-      setLearningProgress(5);
-      setLearningStep('PDF প্রস্তুত করা হচ্ছে...');
-
-      try {
-        devLogger.addLog(
-          'info',
-          'DocumentLearning',
-          `পিডিএফ ফাইল প্রস্তুত: "${file.name}" (${(file.size / 1024).toFixed(1)} KB)`
-        );
-
-        setLearningProgress(15);
-        setLearningStep('PDF-এর আসল লেখা ব্রাউজারেই নিরাপদভাবে বের করা হচ্ছে...');
-
-        // pdf-parse v2 browser build ব্যবহার করা হচ্ছে। এতে ১০+ MB PDF-ও
-        // Cloudflare Worker-এ base64 পাঠানোর দরকার নেই; extraction ডিভাইসেই হয়।
-        const pdfModule = await import('pdf-parse') as {
-          PDFParse: {
-            setWorker: (workerSrc: string) => void;
-            new (options: { data: Uint8Array }): {
-              getText: () => Promise<{ text?: string; total?: number }>;
-              destroy: () => Promise<void>;
-            };
-          };
-        };
-
-        pdfModule.PDFParse.setWorker(
-          'https://cdn.jsdelivr.net/npm/pdf-parse@2.4.5/dist/pdf-parse/web/pdf.worker.mjs'
-        );
-
-        const fileBytes = new Uint8Array(await file.arrayBuffer());
-        devLogger.addLog(
-          'info',
-          'DocumentLearning',
-          `PDF bytes memory-তে প্রস্তুত: ${fileBytes.byteLength.toLocaleString()} bytes; browser extraction শুরু হচ্ছে...`
-        );
-
-        const parser = new pdfModule.PDFParse({ data: fileBytes });
-
-        try {
-          const extractionPromise = parser.getText();
-          const timeoutPromise = new Promise<never>((_, reject) => {
-            window.setTimeout(
-              () => reject(new Error('PDF text extraction 45 সেকেন্ডের মধ্যে শেষ হয়নি। মোবাইল ব্রাউজারের memory/worker সীমার কারণে বড় PDF আটকে যেতে পারে।')),
-              45000
-            );
-          });
-
-          const result = await Promise.race([extractionPromise, timeoutPromise]);
-          const extractedText = String(result?.text || '').trim();
-
-          if (extractedText.length < 15) {
-            throw new Error(
-              'এই PDF-এ পর্যাপ্ত selectable text পাওয়া যায়নি। এটি সম্ভবত scanned/image-only PDF; OCR pipeline প্রয়োজন।'
-            );
-          }
-
-          setCustomText(extractedText);
-          setPdfBase64(null);
-          setLearningProgress(100);
-          setLearningStep(
-            `✓ PDF থেকে ${extractedText.length.toLocaleString()} অক্ষরের লেখা পাওয়া গেছে${result?.total ? ` (${result.total} পৃষ্ঠা)` : ''}। এখন “মস্তিষ্কে জ্ঞান ইনজেক্ট করুন” চাপুন।`
-          );
-
-          devLogger.addLog(
-            'success',
-            'DocumentLearning',
-            `✓ PDF text extraction সম্পন্ন: "${file.name}" | ${extractedText.length} characters`,
-            {
-              fileSizeBytes: file.size,
-              extractedCharacters: extractedText.length,
-              pages: result?.total || null,
-            }
-          );
-        } finally {
-          await parser.destroy().catch(() => undefined);
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setErrorMsg(`PDF পড়তে ব্যর্থ: ${message}`);
-        setSelectedFileName(null);
-        setCustomText('');
-        devLogger.addLog(
-          'error',
-          'DocumentLearning',
-          `PDF extraction ব্যর্থ: ${message}`,
-          { fileName: file.name, fileSizeBytes: file.size, stack: err instanceof Error ? err.stack : null }
-        );
-      } finally {
-        setIsLearning(false);
-        setTimeout(() => setLearningStep(''), 8000);
-      }
-    } else {
-      const textReader = new FileReader();
-      textReader.onload = () => {
-        const text = textReader.result as string;
-        setCustomText(text);
-        setPdfBase64(null);
-        devLogger.addLog(
-          'info',
-          'DocumentLearning',
-          `টেক্সট ফাইল পাঠ করা হয়েছে: "${file.name}" (${text.length} অক্ষর)`
-        );
-      };
-      textReader.onerror = () => {
-        const message = textReader.error?.message || 'ফাইল পড়া যায়নি';
-        setErrorMsg(message);
-        devLogger.addLog('error', 'DocumentLearning', `টেক্সট ফাইল পড়া ব্যর্থ: ${message}`);
-      };
-      textReader.readAsText(file);
-    }
   };
 
 
@@ -328,7 +221,8 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
     const b64 = pdfBase64Override !== undefined ? pdfBase64Override : pdfBase64;
     const fileType = fileTypeOverride || (b64 ? 'application/pdf' : 'text/plain');
 
-    if (!text && !b64) {
+    const selected = titleOverride ? null : selectedUpload;
+    if (!text && !b64 && !selected) {
       setErrorMsg('অনুগ্রহ করে কোনো টেক্সট লিখুন অথবা একটি PDF/টেক্সট ফাইল আপলোড করুন।');
       return;
     }
@@ -336,75 +230,18 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
     setIsLearning(true);
     setErrorMsg(null);
     setLastReport(null);
-    setLearningProgress(10);
-    setLearningStep('১. ভার্নিক এরিয়া: টেক্সট ব্যবচ্ছেদ ও ধারণাগত এনসেম্বল প্রস্তুতি...');
+    setLearningProgress(0);
+    setLearningStep('ডকুমেন্ট সার্ভারে পাঠানো হচ্ছে…');
 
     try {
-      // অ্যানিমেশন স্টেপস
-      await new Promise((r) => setTimeout(r, 400));
-      setLearningProgress(35);
-      setLearningStep('২. নিওকর্টেক্স: সেন্সরি নিউরনে স্পাইক ইনজেকশন (Sensory_A1 ও A2)...');
-
-      await new Promise((r) => setTimeout(r, 500));
-      setLearningProgress(65);
-      setLearningStep('৩. হিপোক্যাম্পাস: ডেনটেট জাইরাস সেপারেশন ও CA3 Hebbian LTP সিন্যাপ্টিক ওয়েট আপগ্রেড...');
-
-      // Cloudflare Free runtime-এ বড় PDF/text payload আবার Worker-এ পাঠানো হয় না।
-      // PDF-এর লেখা ইতোমধ্যে browser-এ extract হয়েছে; এখানেই live local OI learning engine-এ
-      // hippocampal/LTP learning চালানো হবে। এতে ১০+ MB PDF-এর base64 request hang হওয়ার ঝুঁকি নেই।
-      let report: DocumentLearningReport | null = null;
-
-      devLogger.addLog(
-        'bio-process',
-        'DocumentLearning',
-        `[পঠন শুরু] "${title}" (${fileType}) লোকাল OI cortex + hippocampus learning pipeline-এ প্রবেশ করছে...`,
-        { characters: text.length }
-      );
-
-      report = await localDocEngineRef.current.learnDocument(
-        title,
-        text || 'PDF টেক্সট',
-        fileType
-      );
-
-      // Local biological learning-এর compact engram Kosh-এ persist করা হয়।
-      // পুরো PDF আবার Worker-এ পাঠানো হয় না; শুধু compact semantic micro-engram set পাঠানো হয়।
-      try {
-        const learnedDetail = localDocEngineRef.current
-          .getDetailedDocuments()
-          .find((doc) => doc.title === title);
-
-        if (learnedDetail) {
-          const persistResponse = await fetch('/api/brain/learn-document-facts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({ document: learnedDetail }),
-          });
-
-          if (!persistResponse.ok) {
-            const persistText = await persistResponse.text();
-            throw new Error(`persistent engram save failed (HTTP ${persistResponse.status}): ${persistText.slice(0, 300)}`);
-          }
-
-          devLogger.addLog(
-            'success',
-            'DocumentLearning',
-            `✓ Phase 141–148 biological engram projection persistent করা হয়েছে: "${title}"`,
-            { factCount: learnedDetail.factCount }
-          );
-        }
-      } catch (persistError) {
-        const message = persistError instanceof Error ? persistError.message : String(persistError);
-        devLogger.addLog('warn', 'DocumentLearning', `জৈবিক learning সফল, কিন্তু runtime engram persistence ব্যর্থ: ${message}`);
-      }
-
-      setLearningProgress(90);
-      setLearningStep('৪. পেরিনিউরোনাল নেট (PNN): স্মৃতি সিলিং ও ডোপামিন রিওয়ার্ড প্লাস্টিসিটি...');
-      await new Promise((r) => setTimeout(r, 400));
-
+      const progress = (job: import('../utils/documentJobsClient').DocumentProgress) => {
+        setLearningStep(describeDocumentProgress(job));
+        // This bar describes text-part encoding only; durable completion is separate.
+        setLearningProgress(job.total > 0 ? Math.floor(100 * job.completed / job.total) : 0);
+      };
+      const report = selected ? await learnFileRemotely(selected, progress) : await learnDocumentRemotely({ title, text, pdfBase64: b64, fileType }, progress);
       setLearningProgress(100);
-      setLearningStep('✓ সম্পূর্ণ নিউরোবায়োলজিক্যাল শিখন সম্পন্ন!');
+      setLearningStep('নির্বাচিত ডকুমেন্ট তথ্য server-এ সংরক্ষণ নিশ্চিত হয়েছে।');
       setLastReport(report);
 
       // তালিকা রিফ্রেশ
@@ -415,6 +252,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
       setCustomTitle('');
       setSelectedFileName(null);
       setPdfBase64(null);
+      setSelectedUpload(null);
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || 'শিখন প্রক্রিয়া সম্পন্ন হতে ব্যর্থ হয়েছে।');
@@ -508,10 +346,10 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Upload className="w-4 h-4 text-cyan-400" />
-                আপনার নিজস্ব PDF বা টেক্সট আপলোড করুন
+                PDF, ছবি বা টেক্সট আপলোড করুন
               </h3>
               <span className="text-[10px] text-slate-400 font-mono uppercase bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                PDF / TXT / MD / JSON
+                PDF / PNG / JPEG / TEXT
               </span>
             </div>
 
@@ -523,7 +361,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.txt,.md,.json,application/pdf,text/plain"
+                accept=".pdf,.png,.jpg,.jpeg,.txt,.md,.json,.csv,.tsv,.log,application/pdf,text/plain,image/png,image/jpeg"
                 onChange={handleFileUpload}
                 className="hidden"
               />
@@ -540,7 +378,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
                 )}
               </p>
               <p className="text-[11px] text-slate-400 mt-1">
-                মোবাইল বা পিসি থেকে ড্র্যাগ-ড্রপ অথবা ব্রাউজ করুন (সর্বোচ্চ ২৫ এমবি)
+                ব্রাউজ করুন: সর্বোচ্চ 1 GiB upload, ছোট অংশে স্থানান্তর; পৃষ্ঠা/RAM/disk সীমা প্রযোজ্য। ছবি PNG/JPEG; অন্য ফরম্যাট সমর্থিত নয়।
               </p>
             </div>
 
@@ -566,7 +404,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
               <textarea
                 rows={4}
                 value={customText}
-                onChange={(e) => setCustomText(e.target.value)}
+                onChange={(e) => { setCustomText(e.target.value); setSelectedUpload(null); setSelectedFileName(null); }}
                 placeholder="কোনো নিবন্ধ, বইয়ের অনুচ্ছেদ, বা নোট এখানে পেস্ট করে মস্তিষ্ককে শিখাতে পারেন..."
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-sans"
               />
@@ -576,11 +414,11 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
           {/* লার্নিং ট্রিগার বাটন */}
           <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
             <span className="text-[11px] text-slate-400">
-              {pdfBase64 ? '✓ পিডিএফ এনকোডেড' : customText ? `✓ ${customText.length} অক্ষর প্রস্তুত` : 'ফাইল বা লেখা দিন'}
+              {selectedUpload ? `✓ ${selectedUpload.name} · ছোট অংশে আপলোড হবে` : pdfBase64 ? '✓ পিডিএফ এনকোডেড' : customText ? `✓ ${customText.length} অক্ষর প্রস্তুত` : 'ফাইল বা লেখা দিন'}
             </span>
             <button
               onClick={() => handleExecuteLearning()}
-              disabled={isLearning || (!customText.trim() && !pdfBase64)}
+              disabled={isLearning || (!customText.trim() && !pdfBase64 && !selectedUpload)}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-medium text-xs sm:text-sm transition flex items-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {isLearning ? (
@@ -711,7 +549,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-white">
-                  ডকুমেন্ট সফলভাবে মস্তিষ্কে আত্তীকৃত: "{cleanDocumentTitle(lastReport.documentTitle)}"
+                  ডকুমেন্টের নির্বাচিত তথ্য সংরক্ষিত: "{cleanDocumentTitle(lastReport.documentTitle)}"
                 </h3>
                 <p className="text-[11px] text-emerald-300">
                   নিউরোনাল প্লাস্টিসিটি ও পেরিনিউরোনাল নেট (PNN) দ্বারা কর্টেক্সে স্থায়ী মেমরি ট্রেস প্রতিষ্ঠিত হয়েছে।
@@ -776,6 +614,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
       )}
 
       {/* দ্রুত স্মৃতি যাচাইকারী বক্স (Direct Recall Tester) */}
+      {lastReport?.visualInput && <VisualEvidence report={lastReport.visualInput} />}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
           <div className="flex items-center gap-2">
@@ -969,6 +808,7 @@ export const DocumentLearningHub: React.FC<DocumentLearningHubProps> = ({
                   {/* বিস্তারিত ফ্যাক্টস ড্রপডাউন */}
                   {isExpanded && doc.facts && (
                     <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                      {doc.visualInput && <VisualEvidence report={doc.visualInput} />}
                       <span className="text-[11px] font-medium text-slate-400 block">
                         এই ডকুমেন্ট থেকে গঠিত সিন্যাপ্টিক পাথওয়ে ও তথ্যসমূহ:
                       </span>

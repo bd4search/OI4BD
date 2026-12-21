@@ -1,0 +1,3 @@
+An argument offers reasons intended to support a conclusion.
+Premises are the reasons offered in support of an argument conclusion.
+Logical analysis examines whether the premises support the conclusion; this differs from checking whether individual statements are true.

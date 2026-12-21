@@ -13,6 +13,7 @@
  */
 
 import type { CellularSubstrate } from './CellularSubstrate';
+import { hillOccupancy } from './kinetics';
 
 const AVOGADRO = 6.02214076e23;
 const FEMTOLITER_TO_LITER = 1e-15;
@@ -82,6 +83,7 @@ export class Serca {
     const activation = this.calciumActivation(state.intracellular.Ca);
     const requestedCycles =
       this.config.maxCyclesPerMs * activation * dtMs;
+    if (!Number.isFinite(requestedCycles)) throw new Error('SERCA requested turnover outside representable numeric range');
 
     const cytosolicMoleculesPerMm = moleculesPerMm(
       substrate.getConfig().intracellularVolumeFemtoliters,
@@ -98,17 +100,15 @@ export class Serca {
     );
 
     const calciumSequesteredMolecules = completedCycles * 2;
-    const transfer = substrate.sequesterCalciumToEndoplasmicReticulum(
-      calciumSequesteredMolecules,
-    );
     const atpUnitsConsumed =
-      completedCycles / this.config.atpMoleculesPerUnit;
+      Math.min(state.atpUnits, completedCycles / this.config.atpMoleculesPerUnit);
+    const transfer = substrate.sequesterCalciumToEndoplasmicReticulum(
+      calciumSequesteredMolecules, atpUnitsConsumed,
+    );
 
     if (transfer.transferredMolecules !== calciumSequesteredMolecules) {
       throw new Error('SERCA calcium transfer did not match completed cycles');
     }
-
-    substrate.consumeAtp(atpUnitsConsumed);
 
     return {
       requestedCycles,
@@ -122,9 +122,6 @@ export class Serca {
   }
 
   private calciumActivation(calciumMm: number): number {
-    const power = this.config.calciumHillCoefficient;
-    const calciumPower = calciumMm ** power;
-    const halfPower = this.config.calciumHalfActivationMm ** power;
-    return calciumPower / (calciumPower + halfPower);
+    return hillOccupancy(calciumMm, this.config.calciumHalfActivationMm, this.config.calciumHillCoefficient);
   }
 }

@@ -29,7 +29,23 @@ export interface PoolState {
   reserveMobilizedVesicles: number;
 }
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class NeurotransmitterPool {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.NeurotransmitterPool.v1' as const,config:{...this.config},runtime:structuredClone({rrp:this.rrp,reserve:this.reserve,lastReleasedVesicles:this.lastReleasedVesicles,recycledVesicles:this.recycledVesicles,reserveMobilizedVesicles:this.reserveMobilizedVesicles})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<NeurotransmitterPool['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.rrp],0,this.config.maxRRP);checkpointRange([cp.runtime.reserve],0,this.config.maxReserve);checkpointRange([cp.runtime.lastReleasedVesicles,cp.runtime.recycledVesicles,cp.runtime.reserveMobilizedVesicles]);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.rrp=cp.runtime.rrp;this.reserve=cp.runtime.reserve;this.lastReleasedVesicles=cp.runtime.lastReleasedVesicles;this.recycledVesicles=cp.runtime.recycledVesicles;this.reserveMobilizedVesicles=cp.runtime.reserveMobilizedVesicles;
+  }
   private config: NeurotransmitterPoolConfig;
   private rrp: number;
   private reserve: number;
@@ -45,6 +61,7 @@ export class NeurotransmitterPool {
       replenishTimeConstantMs: 150.0,
       ...customConfig,
     };
+    if(!Object.values(this.config).every(v=>Number.isFinite(v)&&v>0))throw new Error('Positive finite vesicle pool parameters required');
     this.rrp = this.config.maxRRP;
     this.reserve = this.config.maxReserve;
   }
@@ -62,7 +79,9 @@ export class NeurotransmitterPool {
 
     // কোয়ান্টাল ভেসিকল ক্ষরণ: RRP হতে ফিউশন সম্ভাব্যতা অনুযায়ী ভেসিকল ফেটে যায়
     const expectedRelease = Math.min(this.rrp, this.rrp * fusionProbability);
-    const vesiclesReleased = Math.max(0, Math.round(expectedRelease));
+    // Replenishment is continuous, release is quantal: rounding must never
+    // consume more whole vesicles than are actually available in a fractional RRP.
+    const vesiclesReleased = Math.min(Math.floor(this.rrp),Math.max(0, Math.round(expectedRelease)));
 
     this.rrp -= vesiclesReleased;
     this.lastReleasedVesicles = vesiclesReleased;

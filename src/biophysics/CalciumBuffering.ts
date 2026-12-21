@@ -84,18 +84,25 @@ export class CalciumBuffering {
     const unbindingRequestedMm =
       this.config.calciumUnbindingRatePerMs * boundCa * dtMs;
 
-    const bindingCompletedMm = Math.min(
-      bindingRequestedMm,
-      freeCa,
-      freeSites,
+    const on = this.config.calciumBindingRatePerMmMs;
+    const off = this.config.calciumUnbindingRatePerMs;
+    const initialFlux = on * freeCa * freeSites - off * boundCa;
+    const relaxation = on * (freeCa + freeSites) + off;
+    // For a change x in bound calcium, dx/dt = initialFlux - relaxation*x + on*x².
+    const rootGap = Math.hypot(
+      on * (freeCa - freeSites),
+      off,
+      Math.sqrt(2 * on * off * (freeCa + freeSites + 2 * boundCa)),
     );
-    const unbindingCompletedMm = Math.min(
-      unbindingRequestedMm,
-      boundCa + bindingCompletedMm,
-    );
-
-    const netBoundCalciumDeltaMm =
-      bindingCompletedMm - unbindingCompletedMm;
+    const elapsed = rootGap === 0 ? dtMs : -Math.expm1(-rootGap * dtMs) / rootGap;
+    const change = initialFlux * elapsed / (1 + (relaxation - rootGap) * elapsed / 2);
+    if (![change, bindingRequestedMm, unbindingRequestedMm].every(Number.isFinite)) {
+      throw new Error('calcium buffer step outside representable numeric range');
+    }
+    const netBoundCalciumDeltaMm = Math.max(-boundCa, Math.min(freeCa, freeSites, change));
+    // Only the net transfer mutates the substrate. The requests retain the initial gross rates.
+    const bindingCompletedMm = Math.max(0, netBoundCalciumDeltaMm);
+    const unbindingCompletedMm = Math.max(0, -netBoundCalciumDeltaMm);
 
     if (netBoundCalciumDeltaMm > 0) {
       substrate.bindCytosolicCalciumToBuffer(netBoundCalciumDeltaMm);

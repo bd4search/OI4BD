@@ -16,6 +16,8 @@
  *      - ভিজিল্যান্স, অ্যারোজাল ও সিগন্যাল-টু-নয়েজ রেশিও (SNR) বৃদ্ধি করে।
  */
 
+import {checkpointTree, checkpointRange, compatibleConfig} from './checkpointValidation';
+
 export interface NeuromodulatorLevels {
   dopamineUm: number;        // প্রমিত বেসলাইন: 0.05 μM, রিওয়ার্ডে: > 1.0 μM
   serotoninUm: number;       // প্রমিত বেসলাইন: 0.10 μM
@@ -105,6 +107,26 @@ export class NeuromodulatorSystem {
   public setDirectLevel(type: keyof NeuromodulatorLevels, val: number): void {
     this.levels[type] = Math.max(0, val);
   }
+
+  /** Restore persisted levels without advancing decay. */
+  public importState(state: NeuromodulatorLevels): void {
+    if (!state || typeof state !== 'object') throw new Error('Invalid neuromodulator state.');
+    const fields: (keyof NeuromodulatorLevels)[] = ['dopamineUm', 'serotoninUm', 'acetylcholineUm', 'norepinephrineUm'];
+    for (const field of fields) {
+      if (!Number.isFinite(state[field]) || state[field] < 0) throw new Error('Neuromodulator levels must be finite and non-negative.');
+    }
+    this.levels = { ...state };
+  }
+
+  public exportCheckpoint() { return {schema:'oi.neuromodulators.v1' as const,
+    config:{decayTauMs:this.decayTauMs},levels:this.getLevels()}; }
+  public validateCheckpoint(input:unknown):ReturnType<NeuromodulatorSystem['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,{decayTauMs:this.decayTauMs});
+    if(cp.config.decayTauMs<=0)throw new Error('Invalid neuromodulator decay');
+    checkpointRange(Object.values(cp.levels));return cp;
+  }
+  public importCheckpoint(input:unknown):void {this.levels=this.validateCheckpoint(input).levels;}
 
   public reset(): void {
     this.levels = {

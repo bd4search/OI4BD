@@ -31,7 +31,16 @@ const DEFAULT_CONFIG: GpcrReceptorConfig = {
   ligandEfficacy: 1,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class GpcrReceptor {
+  public exportCheckpoint() { return { config: { ...this.config }, ligandConcentrationUm: this.ligandConcentrationUm, ligandOccupancyFraction: this.ligandOccupancyFraction, activeFraction: this.activeFraction, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config);
+    checkpointRange([cp.ligandConcentrationUm]); checkpointRange([cp.ligandOccupancyFraction, cp.activeFraction], 0, 1);
+    this.ligandConcentrationUm = cp.ligandConcentrationUm; this.ligandOccupancyFraction = cp.ligandOccupancyFraction; this.activeFraction = cp.activeFraction; this.lastResult = cp.lastResult;
+  }
   private readonly config: GpcrReceptorConfig;
   private ligandConcentrationUm = 0;
   private ligandOccupancyFraction = 0;
@@ -96,17 +105,13 @@ export class GpcrReceptor {
     }
 
     const occupancyBefore = this.ligandOccupancyFraction;
-    const bindingRate =
-      this.config.ligandKonPerUmMs *
-      this.ligandConcentrationUm *
-      (1 - this.ligandOccupancyFraction);
-    const unbindingRate =
-      this.config.ligandKoffPerMs * this.ligandOccupancyFraction;
-
-    const occupancyDelta = Math.max(
-      -this.ligandOccupancyFraction,
-      Math.min(1 - this.ligandOccupancyFraction, (bindingRate - unbindingRate) * dtMs),
-    );
+    const onRate = this.config.ligandKonPerUmMs * this.ligandConcentrationUm;
+    const rate = onRate + this.config.ligandKoffPerMs;
+    if (!Number.isFinite(rate)) throw new Error('GPCR binding rate outside representable numeric range');
+    // Exact solution of dB/dt = kon*L*(1-B) - koff*B for fixed ligand.
+    // Unlike clipped Euler, large steps do not fabricate full receptor occupancy.
+    const equilibrium = rate === 0 ? 0 : onRate / rate;
+    const occupancyDelta = (equilibrium - occupancyBefore) * -Math.expm1(-rate * dtMs);
 
     this.ligandOccupancyFraction += occupancyDelta;
     this.ligandOccupancyFraction = Math.min(
@@ -116,10 +121,11 @@ export class GpcrReceptor {
 
     const targetActiveFraction = this.estimateTargetActiveFraction();
     const activationAlpha =
-      this.config.activationTauMs === 0
+      dtMs === 0 ? 0 : this.config.activationTauMs === 0
         ? 1
-        : 1 - Math.exp(-dtMs / this.config.activationTauMs);
+        : -Math.expm1(-dtMs / this.config.activationTauMs);
 
+    const activeFractionBefore = this.activeFraction;
     this.activeFraction +=
       (targetActiveFraction - this.activeFraction) * activationAlpha;
     this.activeFraction = Math.min(1, Math.max(0, this.activeFraction));
@@ -134,8 +140,7 @@ export class GpcrReceptor {
       occupancyChangeFraction:
         this.ligandOccupancyFraction - occupancyBefore,
       targetActiveFraction,
-      activeFractionBefore: this.activeFraction -
-        (targetActiveFraction - this.activeFraction) * activationAlpha,
+      activeFractionBefore,
       activeFractionAfter: this.activeFraction,
     };
 

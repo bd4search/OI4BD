@@ -10,7 +10,7 @@
  * pump exposes its physical turnover separately from the energy-unit scale.
  */
 
-import type { CellularSubstrate, IonName } from './CellularSubstrate';
+import type { CellularSubstrate } from './CellularSubstrate';
 
 const AVOGADRO = 6.02214076e23;
 const FARADAY_C_PER_MOL = 96485.33212;
@@ -35,6 +35,10 @@ export interface NaKAtpaseResult {
   potassiumImportedMolecules: number;
   sodiumIntracellularDeltaMm: number;
   potassiumIntracellularDeltaMm: number;
+  /** Positive conventional charge exported by completed 3:2 cycles (pC). */
+  outwardChargePicoCoulombs: number;
+  /** Mean outward pump current over this call; zero for dt = 0 (nA). */
+  outwardCurrentNanoAmps: number;
 }
 
 export class NaKAtpase {
@@ -97,8 +101,9 @@ export class NaKAtpase {
       throw new Error('dtMs must be finite and non-negative');
     }
 
-    const sodiumInfluxMolecules = Math.max(0, -sodiumCurrentNa) * 1e-9 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
-    const potassiumEffluxMolecules = Math.max(0, potassiumCurrentNa) * 1e-9 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
+    // nA * ms = 1e-12 coulombs, not 1e-9 (the old code overcounted 1000x).
+    const sodiumInfluxMolecules = Math.max(0, -sodiumCurrentNa) * 1e-12 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
+    const potassiumEffluxMolecules = Math.max(0, potassiumCurrentNa) * 1e-12 * dtMs / FARADAY_C_PER_MOL * AVOGADRO;
     const activityDrivenCycles = Math.max(sodiumInfluxMolecules / 3, potassiumEffluxMolecules / 2) * this.config.activityCouplingFraction;
     const baselineCycles = this.config.baselineCyclesPerMs * dtMs;
 
@@ -166,6 +171,8 @@ export class NaKAtpase {
         potassiumImportedMolecules: 0,
         sodiumIntracellularDeltaMm: 0,
         potassiumIntracellularDeltaMm: 0,
+        outwardChargePicoCoulombs: 0,
+        outwardCurrentNanoAmps: 0,
       };
     }
 
@@ -177,22 +184,18 @@ export class NaKAtpase {
     const potassiumDeltaMm =
       potassiumImportedMolecules / potassiumMoleculesPerMm;
 
-    substrate.applyIonFlux(
-      'Na' satisfies IonName,
-      -sodiumDeltaMm,
-      sodiumExportedMolecules /
-        (AVOGADRO * volumeOutLiters / 1000),
-    );
-    substrate.applyIonFlux(
-      'K' satisfies IonName,
-      potassiumDeltaMm,
-      -potassiumImportedMolecules /
-        extracellularPotassiumMoleculesPerMm,
-    );
-
-    const atpUnitsConsumed =
-      completedCycles / this.config.atpMoleculesPerUnit;
-    substrate.consumeAtp(atpUnitsConsumed);
+    // A round trip through molecule units can exceed the available ledger by
+    // one floating-point ulp when ATP is the limiting resource.
+    const atpUnitsConsumed = completedCycles === maxByEnergy
+      ? state.atpUnits
+      : Math.min(state.atpUnits, completedCycles / this.config.atpMoleculesPerUnit);
+    // One positive elementary charge leaves per cycle (3 out minus 2 in).
+    const outwardChargePicoCoulombs = completedCycles * (FARADAY_C_PER_MOL / AVOGADRO) * 1e12;
+    const outwardCurrentNanoAmps = outwardChargePicoCoulombs / dtMs;
+    if (![sodiumDeltaMm, potassiumDeltaMm, outwardChargePicoCoulombs, outwardCurrentNanoAmps].every(Number.isFinite)) {
+      throw new Error('Pump transport outside representable numeric range');
+    }
+    substrate.transportIons({ Na: -sodiumDeltaMm, K: potassiumDeltaMm }, atpUnitsConsumed);
 
     return {
       requestedCycles,
@@ -202,6 +205,8 @@ export class NaKAtpase {
       potassiumImportedMolecules,
       sodiumIntracellularDeltaMm: -sodiumDeltaMm,
       potassiumIntracellularDeltaMm: potassiumDeltaMm,
+      outwardChargePicoCoulombs,
+      outwardCurrentNanoAmps,
     };
   }
 }

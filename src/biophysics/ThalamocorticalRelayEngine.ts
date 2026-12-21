@@ -5,6 +5,7 @@
  * tonic transmission and burst-prone gating as membrane polarization changes.
  * It does not duplicate the synaptic graph owned by NeuralCircuit.
  */
+import {checkpointTree, checkpointRange, checkpointChoice} from './checkpointValidation';
 export interface ThalamocorticalInput {
   dtMs: number;
   sensoryDrive: number;
@@ -58,6 +59,14 @@ export class ThalamocorticalRelayEngine {
   }
 
   public getState(): ThalamocorticalState { return { ...this.state }; }
+  public exportCheckpoint(){return {schema:'oi.thalamocortical-relay.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<ThalamocorticalRelayEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<ThalamocorticalRelayEngine['exportCheckpoint']>;
+    const template=this.exportCheckpoint();template.state.relayMode=checkpointChoice(raw?.state?.relayMode,['tonic','burst','gated']);
+    const cp=checkpointTree(input,template),{relayMode,corticothalamicGain,...fractions}=cp.state;
+    checkpointRange(Object.values(fractions),0,1);checkpointRange([corticothalamicGain],0,1.75);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void {
     this.state = { relayDrive: 0, burstProbability: 0, tonicTransmission: 0, sensoryGate: 0, corticothalamicGain: 0, relayMode: 'gated' };
   }

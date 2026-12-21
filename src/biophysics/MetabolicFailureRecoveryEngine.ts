@@ -23,6 +23,7 @@ export interface MetabolicFailureRecoveryState {
   metabolicReserve: number;
 }
 
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class MetabolicFailureRecoveryEngine {
   private state: MetabolicFailureRecoveryState = this.empty();
 
@@ -54,6 +55,12 @@ export class MetabolicFailureRecoveryEngine {
   }
 
   public getState(): MetabolicFailureRecoveryState { return { ...this.state }; }
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.metabolic-failure-recovery.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<MetabolicFailureRecoveryEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void { this.state=this.empty(); }
   private empty():MetabolicFailureRecoveryState{return{energyDeficit:0,hypoxicStress:0,calciumStress:0,ionHomeostasisFraction:1,failureFraction:0,recoveryFraction:0.25,metabolicReserve:1};}
   private clamp(value:number):number{return Math.max(0,Math.min(1,value));}

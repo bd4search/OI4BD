@@ -1,0 +1,26 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "scope": "calculation-preserving-hot-path-optimization-not-human-hearing",
+  "parityTests": {"tests": 7, "passed": 7, "failed": 0, "exactCheckpointEquality": true},
+  "selectedSuite": {
+    "files": ["controllerRecording.test.ts", "hotPathParity.test.ts", "cellularFoundation.test.ts", "membraneGeometry.test.ts", "membraneCheckpoint.test.ts", "energyOwnership.test.ts", "calciumSignalling.test.ts", "synapticRecovery.test.ts", "propagationRecovery.test.ts", "bodyLoopRecovery.test.ts", "oscillatorRecovery.test.ts"],
+    "runner": "node --import ./node_modules/tsx/dist/loader.mjs --test",
+    "exitCode": 0, "tests": 93, "passed": 93, "failed": 0, "skipped": 0, "durationMs": 39028.2631
+  },
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "clockAndRoutingRegression": {"files": ["controllerAudioExperiment.test.ts", "earDefaultClock.test.ts", "wholeBrainClock.test.ts", "regionalElapsedTime.test.ts"], "exitCode": 0, "tests": 33, "passed": 33, "failed": 0, "skipped": 0, "durationMs": 9228.1239},
+  "isolatedClientBuild": {"exitCode": 0, "workspaceRelativeOutput": "outputs/controller-performance-build-20261023-a", "browserRuntimeSmokeTested": false, "liveDistOverwritten": false, "warnings": ["large-client-chunk", "browser-externalized-node-fs-path", "future-config-loader-compatibility"]},
+  "profiled32MsController": {"beforeWallMs": 2879.8121, "afterWallMs": 1425.3336, "clockAligned": true, "samplesPerVariant": 1, "formalPerformanceBenchmark": false},
+  "recording": {"samples": 16017, "sampleRate": 16000, "audioSeconds": 1.0010625, "previousTestWallMs": 75271.8739, "currentTestWallMs": 31339.1571, "formalPerformanceBenchmark": false, "realTimeValidated": false},
+  "numericalTimestepChanged": false,
+  "full20SecondControllerRunValidated": false,
+  "userVoiceRecordingTested": false,
+  "allOwnerRestartValidated": false,
+  "generalLanguageUnderstandingValidated": false,
+  "independentTranscriptionValidated": false,
+  "liveChatPathChanged": false,
+  "serverRestarted": false,
+  "fullRepositorySuiteRun": false,
+  "humanEquivalenceValidated": false
+}

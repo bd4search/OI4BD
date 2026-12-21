@@ -48,6 +48,7 @@ import {
   type HomeostaticSynapticScalingResult,
 } from './HomeostaticSynapticScalingEngine';
 import { SynapticStateMemoryEngine, type SynapticStateMemoryState } from './SynapticStateMemoryEngine';
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 
 export type NeurotransmitterType = 'Glutamate' | 'GABA';
 
@@ -86,6 +87,46 @@ export interface SynapseState {
 }
 
 export class SynapticJunction {
+  public exportCheckpoint(){
+    return {schema:'oi.synaptic-junction.v1' as const,scope:'junction-owned-engines-and-spine-only' as const,
+      config:{...this.config},runtime:{presynapticVoltage:this.presynapticVoltage,calciumCurrentNa:this.calciumCurrentNa,
+        calciumConcUm:this.calciumConcUm,receptorFraction:this.receptorFraction,lastReleasedMolecules:this.lastReleasedMolecules},
+      spine:this.postsynapticSpine.exportCheckpoint(),owners:{
+        pool:this.vesiclePool.exportCheckpoint(),release:this.presynapticRelease.exportCheckpoint(),
+        recycling:this.vesicleRecycling.exportCheckpoint(),docking:this.vesicleDockingPriming.exportCheckpoint(),
+        machinery:this.releaseMachinery.exportCheckpoint(),receptor:this.postsynapticReceptor.exportCheckpoint(),
+        lifecycle:this.neurotransmitterLifecycle.exportCheckpoint(),retrograde:this.retrogradeSignaling.exportCheckpoint(),
+        plasticity:this.synapticPlasticity.exportCheckpoint(),scaling:this.homeostaticScaling.exportCheckpoint(),
+        memory:this.synapticStateMemory.exportCheckpoint()}};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<SynapticJunction['exportCheckpoint']>{
+    // Validate on a disposable same-config junction. A late corrupt spine/GPCR
+    // cannot partially replace live release/recycling/plasticity owners.
+    const staged=new SynapticJunction(this.config.type,this.config);
+    staged.restoreCheckpointOwners(input);return staged.exportCheckpoint();
+  }
+  public importCheckpoint(input:unknown):void{
+    this.restoreCheckpointOwners(this.validateCheckpoint(input));
+  }
+  private restoreCheckpointOwners(input:unknown):void{
+    const cp=input as ReturnType<SynapticJunction['exportCheckpoint']>,template=this.exportCheckpoint();
+    if(!cp||typeof cp!=='object'||Object.keys(cp).sort().join()!==Object.keys(template).sort().join()||
+      !cp.owners||Object.keys(cp.owners).sort().join()!==Object.keys(template.owners).sort().join())
+      throw new Error('Invalid synaptic checkpoint ownership');
+    const envelope=checkpointTree({schema:cp.schema,scope:cp.scope,config:cp.config,runtime:cp.runtime},
+      {schema:template.schema,scope:template.scope,config:template.config,runtime:template.runtime});
+    compatibleConfig(envelope.config,this.config);checkpointRange([envelope.runtime.calciumConcUm,envelope.runtime.lastReleasedMolecules]);
+    checkpointRange([envelope.runtime.receptorFraction],0,1);
+    this.vesiclePool.importCheckpoint(cp.owners.pool);this.presynapticRelease.importCheckpoint(cp.owners.release);
+    this.vesicleRecycling.importCheckpoint(cp.owners.recycling);this.vesicleDockingPriming.importCheckpoint(cp.owners.docking);
+    this.releaseMachinery.importCheckpoint(cp.owners.machinery);this.postsynapticReceptor.importCheckpoint(cp.owners.receptor);
+    this.neurotransmitterLifecycle.importCheckpoint(cp.owners.lifecycle);this.retrogradeSignaling.importCheckpoint(cp.owners.retrograde);
+    this.synapticPlasticity.importCheckpoint(cp.owners.plasticity);this.homeostaticScaling.importCheckpoint(cp.owners.scaling);
+    this.synapticStateMemory.importCheckpoint(cp.owners.memory);this.postsynapticSpine.importCheckpoint(cp.spine);
+    this.presynapticVoltage=envelope.runtime.presynapticVoltage;this.calciumCurrentNa=envelope.runtime.calciumCurrentNa;
+    this.calciumConcUm=envelope.runtime.calciumConcUm;this.receptorFraction=envelope.runtime.receptorFraction;
+    this.lastReleasedMolecules=envelope.runtime.lastReleasedMolecules;
+  }
   private readonly config: SynapseConfig;
   private readonly postsynapticSpine: CellMembrane;
   private readonly vesiclePool: NeurotransmitterPool;
@@ -148,6 +189,7 @@ export class SynapticJunction {
     atpMultiplier = 1,
     postsynapticFiringRateHz = 0,
     structuralStability = 0.1,
+    chlorideTarget?:{voltageMv:number;reversalMv:number},
   ): SynapseState {
     if (!Number.isFinite(presynapticVm)) {
       throw new Error('presynapticVm must be finite');
@@ -165,6 +207,7 @@ export class SynapticJunction {
       throw new Error('structuralStability must be between 0 and 1');
     }
 
+    if(dt===0)return this.getState();
     this.presynapticVoltage = presynapticVm;
 
     const presynapticRelease = this.presynapticRelease.step(
@@ -229,8 +272,9 @@ export class SynapticJunction {
     const vPost = this.postsynapticSpine.getState().membranePotentialMv;
     const postsynapticReceptor = this.postsynapticReceptor.step(
       neurotransmitterLifecycle.cleftConcentrationMm,
-      vPost,
+      (this.config.receptorType==='GABA-A'?chlorideTarget?.voltageMv:undefined)??vPost,
       dt,
+      chlorideTarget?.reversalMv,
     );
     this.receptorFraction = postsynapticReceptor.openingFraction;
 
@@ -279,9 +323,8 @@ export class SynapticJunction {
       synapticPlasticity.ampaGain * homeostaticScaling.weightScale;
     const weightedSynapticCurrent =
       postsynapticReceptor.synapticCurrentNa * effectiveSynapticGain;
-    if (weightedSynapticCurrent !== 0) {
-      this.postsynapticSpine.injectCurrent(-weightedSynapticCurrent);
-    }
+    // Clear a previous frame's drive when this frame's receptor current is zero.
+    this.postsynapticSpine.injectCurrent(-weightedSynapticCurrent);
     this.postsynapticSpine.step(dt);
 
     return {

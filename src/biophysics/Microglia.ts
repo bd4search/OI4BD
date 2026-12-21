@@ -12,6 +12,7 @@
  */
 
 export type MicroglialState = 'Resting_Ramified' | 'Active_Phagocytic';
+import {checkpointTree,checkpointRange,checkpointChoice,compatibleConfig} from './checkpointValidation';
 
 export interface SynapseTrackRecord {
   id: string;
@@ -148,6 +149,32 @@ export class Microglia {
       totalDebrisCleared: this.totalDebrisCleared,
       currentDebrisLevel: this.metabolicDebrisUnits,
     };
+  }
+
+  /** Includes the actual surveillance ledger, not only derived report counts. */
+  public exportCheckpoint(){return {schema:'oi.microglia.v1' as const,config:{...this.config},state:this.state,
+    metabolicDebrisUnits:this.metabolicDebrisUnits,totalDebrisCleared:this.totalDebrisCleared,
+    trackedSynapses:[...this.trackedSynapses.values()].map(row=>({...row}))};}
+  public validateCheckpoint(input:unknown):ReturnType<Microglia['exportCheckpoint']>{
+    const raw=input as ReturnType<Microglia['exportCheckpoint']>,template=this.exportCheckpoint();
+    if(!raw||!Array.isArray(raw.trackedSynapses))throw new Error('Invalid microglial checkpoint ledger');
+    template.state=checkpointChoice(raw.state,['Resting_Ramified','Active_Phagocytic']);
+    const ids=new Set<string>();
+    template.trackedSynapses=raw.trackedSynapses.map(row=>{
+      if(!row||typeof row.id!=='string'||!row.id||ids.has(row.id))throw new Error('Invalid microglial synapse identity');
+      ids.add(row.id);
+      const r=checkpointTree(row,{id:row.id,lastActiveTimeMs:0,totalTransmissions:0,isPruned:false,complementTagCount:0});
+      checkpointRange([r.lastActiveTimeMs,r.totalTransmissions,r.complementTagCount]);
+      if(!Number.isSafeInteger(r.totalTransmissions)||!Number.isSafeInteger(r.complementTagCount)||
+        r.isPruned!==(r.complementTagCount>=3))throw new Error('Inconsistent microglial pruning ledger');
+      return r;
+    });
+    const cp=checkpointTree(raw,template);compatibleConfig(cp.config,this.config);
+    checkpointRange(Object.values(cp.config));checkpointRange([cp.metabolicDebrisUnits,cp.totalDebrisCleared]);return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);this.state=cp.state;this.metabolicDebrisUnits=cp.metabolicDebrisUnits;
+    this.totalDebrisCleared=cp.totalDebrisCleared;this.trackedSynapses=new Map(cp.trackedSynapses.map(row=>[row.id,row]));
   }
 
   public reset(): void {

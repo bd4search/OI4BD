@@ -11,6 +11,17 @@
  *   - অতিরিক্ত স্পাইকিংয়ে মেটাবলিক ক্লান্তি (Metabolic Exhaustion) ও চ্যানেল কাইনেটিক্স মন্থরকরণ।
  */
 
+import { CellularSubstrate, validateEnergyLedger, type EnergyLedgerCheckpoint } from './CellularSubstrate';
+import { CellularRespiration, type CellularRespirationConfig, type MetabolicDelivery, type RespirationResult, type RespirationCheckpoint } from './CellularRespiration';
+
+export interface MitochondriaCheckpoint {
+  schema: 'oi.mitochondria.v1';
+  owner: 'substrate' | 'standalone';
+  config: MitochondriaConfig;
+  energy: EnergyLedgerCheckpoint;
+  respiration: RespirationCheckpoint;
+}
+
 export interface MitochondriaConfig {
   /** সর্বোচ্চ এটিপি ধারণক্ষমতা (ইউনিটস) - ডিফল্ট: 10,000 */
   maxAtpCapacity: number;
@@ -37,8 +48,14 @@ export class Mitochondria {
   private currentAtp: number;
   private totalAtpConsumed: number = 0;
   private totalAtpRegenerated: number = 0;
+  private readonly respiration: CellularRespiration;
 
-  constructor(customConfig?: Partial<MitochondriaConfig>) {
+  constructor(customConfig?: Partial<MitochondriaConfig>, private readonly substrate?: CellularSubstrate,
+    respirationConfig?: Partial<Omit<CellularRespirationConfig, 'atpMoleculesPerUnit'>>) {
+    if (respirationConfig && Object.hasOwn(respirationConfig, 'atpMoleculesPerUnit')) {
+      throw new Error('Respiration uses the shared ATP molecule conversion');
+    }
+    this.respiration = new CellularRespiration(respirationConfig);
     this.config = {
       maxAtpCapacity: 10000,
       regenerationRatePerSec: 20.0,
@@ -46,6 +63,12 @@ export class Mitochondria {
       exhaustionThresholdRatio: 0.20,
       ...customConfig,
     };
+    if (Object.values(this.config).some(v => !Number.isFinite(v)) ||
+        this.config.maxAtpCapacity <= 0 || this.config.regenerationRatePerSec < 0 ||
+        this.config.basalConsumptionPerSec < 0 || this.config.exhaustionThresholdRatio <= 0 ||
+        this.config.exhaustionThresholdRatio > 1) throw new Error('Invalid mitochondrial energy configuration');
+    if (substrate && customConfig?.maxAtpCapacity !== undefined &&
+        customConfig.maxAtpCapacity !== substrate.getState().atpCapacity) throw new Error('Attached ATP capacity belongs to substrate');
     this.currentAtp = this.config.maxAtpCapacity;
   }
 
@@ -62,19 +85,19 @@ export class Mitochondria {
     potassiumCurrentNa: number,
     dtMs: number
   ): number {
+    if (this.substrate) throw new Error('Attached membrane uses stoichiometric substrate pumps; legacy pump estimate is disabled');
+    if (![sodiumCurrentNa, potassiumCurrentNa, dtMs].every(Number.isFinite) || dtMs < 0)
+      throw new Error('Finite currents and non-negative dt required');
     // বেসাল খরচ
     const basalCost = (this.config.basalConsumptionPerSec / 1000.0) * dtMs;
 
     // আয়ন ফ্লাক্স অনুযায়ী পাম্পিং খরচ (nA × ms = picoCoulombs)
-    // প্রতি স্পাইকে মেমব্রেন রিচার্জ করতে আনুমানিক ২৫-৪৫ ইউনিট এটিপি খরচ হয়
+    // Standalone legacy normalized estimate only; not a physical ATP-molecule calibration.
     const activeFluxMagnitude = Math.abs(sodiumCurrentNa) + Math.abs(potassiumCurrentNa);
     const pumpCost = activeFluxMagnitude * 0.12 * dtMs;
 
     const totalCost = basalCost + pumpCost;
-    this.currentAtp = Math.max(0, this.currentAtp - totalCost);
-    this.totalAtpConsumed += totalCost;
-
-    return totalCost;
+    return this.consumeDirectAtp(totalCost);
   }
 
   /**
@@ -82,10 +105,54 @@ export class Mitochondria {
    * @param dtMs অতিবাহিত সময় (ms)
    */
   public regenerateEnergy(dtMs: number): void {
-    const regen = (this.config.regenerationRatePerSec / 1000.0) * dtMs;
+    // Compatibility fixture: explicitly assumes a perfused supply, not fuel-free ATP creation.
+    this.advanceMetabolism(dtMs, { oxygenFraction: 1, glucoseFraction: 1, oxidativeCapacity: 1 });
+  }
+
+  public receiveLactateMolecules(molecules: number): number { return this.respiration.receiveLactate(molecules); }
+  public getMetabolicState() { return this.respiration.getState(); }
+  public exportCheckpoint(): MitochondriaCheckpoint {
+    return { schema: 'oi.mitochondria.v1', owner: this.substrate ? 'substrate' : 'standalone',
+      config: { ...this.config }, respiration: this.respiration.exportCheckpoint(),
+      energy: this.substrate?.exportEnergyCheckpoint() ?? { atpUnits: this.currentAtp,
+        atpCapacity: this.config.maxAtpCapacity, totalAtpConsumed: this.totalAtpConsumed,
+        totalAtpRegenerated: this.totalAtpRegenerated, metabolicDemandRate: 0 } };
+  }
+  public validateCheckpoint(input: unknown): MitochondriaCheckpoint {
+    if (!input || typeof input !== 'object') throw new Error('Invalid mitochondrial checkpoint');
+    const cp = input as MitochondriaCheckpoint;
+    if (cp.schema !== 'oi.mitochondria.v1' || cp.owner !== (this.substrate ? 'substrate' : 'standalone') || !cp.config ||
+        (Object.keys(this.config) as Array<keyof MitochondriaConfig>).some(key => cp.config[key] !== this.config[key])) {
+      throw new Error('Incompatible mitochondrial checkpoint');
+    }
+    const energy = validateEnergyLedger(cp.energy, this.getState().maxCapacity);
+    if (!this.substrate && energy.metabolicDemandRate !== 0) throw new Error('Invalid standalone energy demand');
+    const staged = new CellularRespiration(this.respiration.getConfig());
+    staged.importCheckpoint(cp.respiration);
+    return { schema: cp.schema, owner: cp.owner, config: { ...this.config }, energy, respiration: staged.exportCheckpoint() };
+  }
+  public importCheckpoint(input: unknown): void {
+    const cp = this.validateCheckpoint(input);
+    // Both owners have been validated before either is changed. No energy-creation API is used.
+    this.respiration.importCheckpoint(cp.respiration);
+    if (this.substrate) this.substrate.importEnergyCheckpoint(cp.energy);
+    else {
+      this.currentAtp = cp.energy.atpUnits;
+      this.totalAtpConsumed = cp.energy.totalAtpConsumed;
+      this.totalAtpRegenerated = cp.energy.totalAtpRegenerated;
+    }
+  }
+  public advanceMetabolism(dtMs: number, delivery: MetabolicDelivery): RespirationResult {
+    if (!Number.isFinite(dtMs) || dtMs < 0) throw new Error('Finite non-negative regeneration dt required');
+    const energy = this.getState();
+    const budget = Math.min(energy.maxCapacity - energy.currentAtp, this.config.regenerationRatePerSec * (dtMs / 1000));
+    const result = this.respiration.step(dtMs, delivery, budget);
+    const regen = result.atpUnitsGenerated;
+    if (this.substrate) { this.substrate.regenerateAtp(regen); return result; }
     const previous = this.currentAtp;
     this.currentAtp = Math.min(this.config.maxAtpCapacity, this.currentAtp + regen);
     this.totalAtpRegenerated += (this.currentAtp - previous);
+    return result;
   }
 
   /**
@@ -101,7 +168,8 @@ export class Mitochondria {
    * পর্যাপ্ত এটিপি থাকলে ১.০ (পূর্ণ গতি), ক্লান্তি শুরু হলে চ্যানেল মন্থর হয়ে পড়ে।
    */
   public getKineticSpeedFactor(): number {
-    const ratio = this.currentAtp / this.config.maxAtpCapacity;
+    const energy = this.substrate?.getState();
+    const ratio = energy ? energy.atpUnits / energy.atpCapacity : this.currentAtp / this.config.maxAtpCapacity;
     const threshold = this.config.exhaustionThresholdRatio;
 
     if (ratio >= threshold) {
@@ -116,17 +184,20 @@ export class Mitochondria {
    * বর্তমান মাইটোকনড্রিয়াল বায়ো-এনার্জেটিক স্টেট
    */
   public getState(): MitochondriaState {
-    const atpPercentage = (this.currentAtp / this.config.maxAtpCapacity) * 100.0;
-    const isExhausted = (this.currentAtp / this.config.maxAtpCapacity) < this.config.exhaustionThresholdRatio;
+    const energy = this.substrate?.getState();
+    const currentAtp = energy?.atpUnits ?? this.currentAtp;
+    const maxCapacity = energy?.atpCapacity ?? this.config.maxAtpCapacity;
+    const atpPercentage = currentAtp / maxCapacity * 100;
+    const isExhausted = currentAtp / maxCapacity < this.config.exhaustionThresholdRatio;
 
     return {
-      currentAtp: this.currentAtp,
-      maxCapacity: this.config.maxAtpCapacity,
+      currentAtp,
+      maxCapacity,
       atpPercentage,
       isExhausted,
       kineticSpeedFactor: this.getKineticSpeedFactor(),
-      totalAtpConsumed: this.totalAtpConsumed,
-      totalAtpRegenerated: this.totalAtpRegenerated,
+      totalAtpConsumed: energy?.totalAtpConsumed ?? this.totalAtpConsumed,
+      totalAtpRegenerated: energy?.totalAtpRegenerated ?? this.totalAtpRegenerated,
     };
   }
 
@@ -134,10 +205,19 @@ export class Mitochondria {
    * সরাসরি নির্দিষ্ট পরিমাণ এটিপি ড্রেন বা যুক্ত করা (পরীক্ষণের জন্য)
    */
   public setAtpLevel(units: number): void {
+    if (!Number.isFinite(units)) throw new Error('Finite ATP level required');
+    if (this.substrate) {
+      const current = this.substrate.getState(), target = Math.max(0, Math.min(current.atpCapacity, units));
+      if (target < current.atpUnits) this.substrate.consumeAtp(current.atpUnits - target);
+      else this.substrate.regenerateAtp(target - current.atpUnits);
+      return;
+    }
     this.currentAtp = Math.max(0, Math.min(this.config.maxAtpCapacity, units));
   }
 
   public consumeDirectAtp(units: number): number {
+    if (!Number.isFinite(units) || units < 0) throw new Error('Finite non-negative ATP consumption required');
+    if (this.substrate) return this.substrate.consumeAtp(units);
     const actualConsumed = Math.min(this.currentAtp, units);
     this.currentAtp -= actualConsumed;
     this.totalAtpConsumed += actualConsumed;
@@ -145,6 +225,8 @@ export class Mitochondria {
   }
 
   public reset(): void {
+    this.respiration.reset();
+    if (this.substrate) { this.substrate.resetEnergyState(); return; }
     this.currentAtp = this.config.maxAtpCapacity;
     this.totalAtpConsumed = 0;
     this.totalAtpRegenerated = 0;

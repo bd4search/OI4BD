@@ -8,6 +8,7 @@ export interface EpisodicMemoryInput {
 }
 const c=(x:number)=>Math.max(0,Math.min(1,x));
 const s=(x:number,t:number,dt:number,tau=100)=>x+(t-x)*(1-Math.exp(-dt/tau));
+import {checkpointTree,checkpointRange} from './checkpointValidation';
 export class EpisodicMemoryDynamicsEngine {
   private state:EpisodicMemoryState={encodingDrive:0,patternSeparation:0,contextBinding:0,sequenceBinding:0,retrievalCompetition:0,reinstatement:0,episodicStrength:0,noveltySignal:0};
   public step(i:EpisodicMemoryInput):EpisodicMemoryState{
@@ -23,5 +24,10 @@ export class EpisodicMemoryDynamicsEngine {
     return this.getState();
   }
   public getState():EpisodicMemoryState{return {...this.state};}
+  public exportCheckpoint(){return {schema:'oi.episodic-memory-dynamics.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<EpisodicMemoryDynamicsEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={encodingDrive:0,patternSeparation:0,contextBinding:0,sequenceBinding:0,retrievalCompetition:0,reinstatement:0,episodicStrength:0,noveltySignal:0};}
 }

@@ -1,0 +1,22 @@
+name: Phase 4 Whole-Brain Integration Verification
+
+on:
+  push:
+    branches:
+      - phase4-whole-brain-integration
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify-phase4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --no-save
+      - run: bun run lint
+      - run: bunx tsx src/biophysics/tests/phase4WholeBrainIntegrationVerification.ts

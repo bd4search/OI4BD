@@ -54,7 +54,23 @@ const DEFAULT_CONFIG: PresynapticCalciumReleaseConfig = {
   minimumFusionProbability: 0.05,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class PresynapticCalciumReleaseEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.PresynapticCalciumReleaseEngine.v1' as const,config:{...this.config},runtime:structuredClone({calciumChannelOpenFraction:this.calciumChannelOpenFraction,calciumNanodomainMicroMolar:this.calciumNanodomainMicroMolar,snareReadyFraction:this.snareReadyFraction,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<PresynapticCalciumReleaseEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.calciumChannelOpenFraction,cp.runtime.snareReadyFraction],0,1);checkpointRange([cp.runtime.calciumNanodomainMicroMolar],this.config.baselineCalciumMicroMolar);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.calciumChannelOpenFraction=cp.runtime.calciumChannelOpenFraction;this.calciumNanodomainMicroMolar=cp.runtime.calciumNanodomainMicroMolar;this.snareReadyFraction=cp.runtime.snareReadyFraction;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: PresynapticCalciumReleaseConfig;
   private calciumChannelOpenFraction = 0;
   private calciumNanodomainMicroMolar: number;

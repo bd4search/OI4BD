@@ -125,6 +125,38 @@ export class CorticalLaminarArchitecture {
     };
   }
 
+  /** Restore the complete internal laminar state without advancing dynamics. */
+  public importState(state: CorticalLaminarState): void {
+    if (!state || !Number.isFinite(state.timeMs) || state.timeMs < 0) {
+      throw new Error('Invalid cortical laminar timeMs.');
+    }
+
+    const layerIds: CorticalLayerId[] = ['L1', 'L2_3', 'L4', 'L5', 'L6'];
+    for (const id of layerIds) {
+      const layer = state.layers?.[id];
+      if (!layer || layer.id !== id) {
+        throw new Error(`Invalid cortical laminar layer: ${id}.`);
+      }
+      for (const value of [
+        layer.activity,
+        layer.feedforwardDrive,
+        layer.feedbackDrive,
+        layer.recurrentDrive,
+        layer.inhibition,
+        layer.apicalContext,
+      ]) {
+        if (!Number.isFinite(value)) {
+          throw new Error(`Invalid cortical laminar value in ${id}.`);
+        }
+      }
+    }
+
+    this.timeMs = state.timeMs;
+    for (const id of layerIds) {
+      this.layers[id] = { ...state.layers[id] };
+    }
+  }
+
   public reset(): void {
     this.timeMs = 0;
     for (const layer of Object.values(this.layers)) {

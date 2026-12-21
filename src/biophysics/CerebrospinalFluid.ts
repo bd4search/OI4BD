@@ -11,6 +11,8 @@
  *      রাসায়নিক আয়ন সমতা (Electrolyte Sink) বজায় রাখা।
  */
 
+import {checkpointTree, checkpointRange} from './checkpointValidation';
+
 export interface CSFState {
   ventricularPressureMmhg: number; // প্রমিত: ১০ - ১৫ mmHg
   csfFlowRateMlPerMin: number;      // প্রমিত: ০.৩৫ থেকে ০.৫০ ml/min
@@ -60,6 +62,19 @@ export class CerebrospinalFluid {
       ciliaryBeatingFrequencyHz: this.ciliaryBeatingHz,
       electrolyteSinkCapacity: this.electrolyteSinkUnits,
     };
+  }
+
+  public exportCheckpoint(){return {schema:'oi.csf.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<CerebrospinalFluid['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint()),s=cp.state;
+    checkpointRange([s.ventricularPressureMmhg],10,22);checkpointRange([s.electrolyteSinkCapacity],20,100);
+    if(s.ciliaryBeatingFrequencyHz!==16||Math.abs(s.csfFlowRateMlPerMin-.38*s.ventricularPressureMmhg/12)>1e-12)
+      throw new Error('Invalid CSF flow/frequency');return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const s=this.validateCheckpoint(input).state;
+    this.pressureMmhg=s.ventricularPressureMmhg;this.flowRateMlPerMin=s.csfFlowRateMlPerMin;
+    this.ciliaryBeatingHz=s.ciliaryBeatingFrequencyHz;this.electrolyteSinkUnits=s.electrolyteSinkCapacity;
   }
 
   public reset(): void {

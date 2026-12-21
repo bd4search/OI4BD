@@ -4,7 +4,7 @@
  * 
  * Module 21: LinguisticCortex — জীবন্ত মানব জৈবিক ভাষা ও কগনিটিভ নেটওয়ার্ক
  * 
- * সম্পূর্ণ বায়োলজিক্যাল আর্কিটেকচার (কোনো সাধারণ ডামি স্ট্রিং বা হার্ডকোড নয়):
+ * Reduced experimental model: concept matching ও scripted responses আছে; সাধারণ ভাষা বোঝার প্রমাণ নয়।
  *   ১. ভার্নিক এরিয়া (Wernicke's Area & Semantic Ensemble):
  *      - বাংলা হরফ (বাংলা লিপি), বংলিশ (Latin Bonglish) এবং ইংরেজি—যেকোনো ভাষার
  *        শব্দকে নিউরোনাল কনসেপ্ট কোষে (Concept Cells / Quiroga Nature 2005) রূপান্তর।
@@ -25,9 +25,16 @@ import { OrganicBrain, type OrganicBrainState } from './OrganicBrain';
 import { devLogger } from '../utils/devLogger';
 import { cleanDocumentTitle, STOP_WORDS } from './DocumentLearningEngine';
 import { MultilingualArticulationPathway } from './MultilingualArticulation';
+import { documentEvidenceScore } from './DocumentRelevance';
 import { UniversalSyntaxEngine, type ScriptAnalysisResult } from './UniversalSyntaxEngine';
+import { safeIdentityValue } from './CognitiveSemanticFrameEngine';
+import type {ReasoningSummary} from './RelationComposition';
+import {sleepInstruction} from './SleepInstruction';
+import type {MechanismEvidence} from './MechanismEvidence';
 
 export interface BrainDialogueResponse {
+  mechanismEvidence?:MechanismEvidence;
+  reasoning?:ReasoningSummary;
   userInput: string;
   brainReply: string;
   emotionalTone: 'আনন্দিত (Dopaminergic)' | 'সতর্ক/ভীত (Amygdala Alert)' | 'শান্ত ও অনুসন্ধিৎসু' | 'ক্লান্ত/ঘুমন্ত (Sleep Drive)' | 'ভক্তিময় ও শ্রদ্ধাশীল';
@@ -81,7 +88,7 @@ export class LinguisticCortex {
     return this.dynamicConcepts;
   }
 
-  public setBrainName(name: string): void {
+  public setBrainName(name: string | null): void {
     this.brainName = name;
   }
 
@@ -89,7 +96,7 @@ export class LinguisticCortex {
     return this.learnedUserIdentity;
   }
 
-  public setUserIdentity(name: string): void {
+  public setUserIdentity(name: string | null): void {
     this.learnedUserIdentity = name;
   }
 
@@ -123,8 +130,10 @@ export class LinguisticCortex {
       this.brainName = state.brainName;
     }
     if (state.dynamicConcepts && Array.isArray(state.dynamicConcepts)) {
+      const known = new Set(this.concepts.map(c => c.id));
       for (const dc of state.dynamicConcepts) {
-        if (!this.concepts.some((c) => c.id === dc.id)) {
+        if (!known.has(dc.id)) {
+          known.add(dc.id);
           this.registerDynamicConcept(dc);
         }
       }
@@ -319,12 +328,13 @@ export class LinguisticCortex {
     let extractedBrainName: string | undefined;
 
     // ১. মস্তিষ্কের নিজের নাম নির্ধারণ শনাক্ত (বাংলা, ইংরেজি ও আরবিতে)
-    const brainNameRegex = /(?:ajke theke tumar nam|tumar nam hochse|tumar nam hobe|your name is|আজ থেকে তোমার নাম|তোমার নাম হচ্ছে|তোমার নাম হবে|তোমার নাম)\s*(?:hochse|is|হল|হলো)?\s*["'“]?([a-zA-Z\u0980-\u09FF\s]+?)["'”।!?]?$/i;
+    const brainNameRegex = /^(?:ajke theke tumar nam|tumar nam hochse|tumar nam hobe|your name is|আজ থেকে তোমার নাম|তোমার নাম হচ্ছে|তোমার নাম হবে|তোমার নাম)\s*(?:hochse|is|হল|হলো)?\s*["'“]?([a-zA-Z\u0980-\u09FF\s]+?)["'”।!]?$/i;
     const matchBrainName = text.match(brainNameRegex);
 
     if (
       matchBrainName &&
       matchBrainName[1] &&
+      safeIdentityValue(matchBrainName[1].trim()) &&
       !/(?:ki|কী|kuno|kono|what|kon|কোনো)/i.test(matchBrainName[1].trim())
     ) {
       extractedBrainName = matchBrainName[1].trim().replace(/^hochse\s+/i, '');
@@ -334,9 +344,9 @@ export class LinguisticCortex {
 
     // আরবিতে নাম নির্ধারণ (e.g. اسمك أبو هريرة أو سأسميك...)
     if (!extractedBrainName && scriptAnalysis.hasArabic) {
-      const arabicNameRegex = /(?:اسمك\s*(?:هو)?|سأسميك|من\s*اليوم\s*اسمك)\s*["'“]?([^\r\n"'”!?.]+)/i;
+      const arabicNameRegex = /^(?:اسمك\s*(?:هو)?|سأسميك|من\s*اليوم\s*اسمك)\s*["'“]?([^\r\n"'”!?.؟]+)["'”।!]?$/i;
       const matchArabic = text.match(arabicNameRegex);
-      if (matchArabic && matchArabic[1]) {
+      if (matchArabic && matchArabic[1] && safeIdentityValue(matchArabic[1].trim())) {
         extractedBrainName = matchArabic[1].trim();
         const node = this.concepts.find((c) => c.id === 'brain_name_assign');
         if (node && !matched.some((m) => m.id === node.id)) matched.push(node);
@@ -345,18 +355,18 @@ export class LinguisticCortex {
 
     // ২. ব্যবহারকারীর নাম শেখানো শনাক্ত (e.g. আমার নাম আকাশ, my name is Akash, اسمي...)
     if (!extractedBrainName) {
-      const teachUserPattern = /(?:আমার\s+নাম|amar\s+nam|my\s+name\s+is)\s+([a-zA-Z\u0980-\u09FF]+)/i;
+      const teachUserPattern = /^(?:আমার\s+নাম|amar\s+nam|my\s+name\s+is)\s+([\p{L}\p{M}][\p{L}\p{M}\p{N}_ '-]*)[।!]?$/iu;
       const matchUser = text.match(teachUserPattern);
-      if (matchUser && matchUser[1] && !/(?:কী|কি|ki|what)/i.test(matchUser[1])) {
+      if (matchUser && matchUser[1] && safeIdentityValue(matchUser[1].trim())) {
         extractedUserName = matchUser[1].trim();
         const node = this.concepts.find((c) => c.id === 'memory_teach');
         if (node) matched.push(node);
       }
 
       if (!extractedUserName && scriptAnalysis.hasArabic) {
-        const arabicUserPattern = /(?:اسمي\s*(?:هو)?|انا\s*اسمي)\s*([^\r\n\s"'”!?.]+)/i;
+        const arabicUserPattern = /^(?:اسمي\s*(?:هو)?|انا\s*اسمي)\s*([^\r\n"'”!?.؟]+)[।!]?$/i;
         const matchArabicUser = text.match(arabicUserPattern);
-        if (matchArabicUser && matchArabicUser[1]) {
+        if (matchArabicUser && matchArabicUser[1] && safeIdentityValue(matchArabicUser[1].trim())) {
           extractedUserName = matchArabicUser[1].trim();
           const node = this.concepts.find((c) => c.id === 'memory_teach');
           if (node && !matched.some((m) => m.id === node.id)) matched.push(node);
@@ -366,6 +376,7 @@ export class LinguisticCortex {
 
     // ৩. সকল বহুভাষিক কনসেপ্ট ম্যাচিং (নরমালাইজড এবং মূল স্ক্রিপ্ট উভয় পরীক্ষা)
     for (const concept of this.concepts) {
+      if(concept.category==='sleep'&&sleepInstruction(text)!=='sleep')continue;
       if (matched.some((m) => m.id === concept.id)) continue;
       for (const key of concept.keys) {
         const keyLower = key.toLowerCase();
@@ -395,10 +406,7 @@ export class LinguisticCortex {
         brainReply: 'মস্তিষ্ক কোনো সংকেত গ্রহণ করতে পারেনি।',
         emotionalTone: 'শান্ত ও অনুসন্ধিৎসু',
         activatedBrainState: {
-          dopamineUm: 0.05,
-          fearLevel: 0.0,
-          thalamicGating: 1.0,
-          atpPercentage: 100,
+          ...this.brain.getCurrentDialogueState(),
           recalledConcept: 'শূন্য',
         },
       };
@@ -417,7 +425,8 @@ export class LinguisticCortex {
     let threatValue = 0.0;
     let sensoryIntensity = 12.0;
     let rewardValue = 0.0;
-    let sleepRequested = false;
+    const sleepControl=sleepInstruction(text);
+    const sleepRequested=sleepControl==='sleep';
 
     // কনসেপ্ট এনসেম্বল থেকে বায়োলজিক্যাল ড্রাইভ হিসাব
     for (const concept of matchedConcepts) {
@@ -427,9 +436,6 @@ export class LinguisticCortex {
       }
       if (concept.category === 'praise' || concept.category === 'social') {
         rewardValue = Math.max(rewardValue, concept.valence);
-      }
-      if (concept.category === 'sleep') {
-        sleepRequested = true;
       }
     }
 
@@ -457,24 +463,23 @@ export class LinguisticCortex {
 
     // ৪. সেন্সরি কর্টেক্সে বিদ্যুৎ প্রয়োগ ও অর্গানিক ব্রেনের লাইভ স্টেপ এক্সিকিউশন
     const sensoryInjections = new Map<string, number>();
-    sensoryInjections.set('Sensory_A1', sensoryIntensity);
-    sensoryInjections.set('Sensory_A2', sensoryIntensity * 0.7);
+    const leftSensory=this.brain.getCorticalRoleId('Sensory_A1'),rightSensory=this.brain.getCorticalRoleId('Sensory_A2');
+    if(leftSensory!==undefined)sensoryInjections.set(leftSensory, sensoryIntensity);
+    if(rightSensory!==undefined)sensoryInjections.set(rightSensory, sensoryIntensity * 0.7);
 
+    if(sleepControl)this.brain.setSleepState(sleepControl==='sleep');
     const brainState: OrganicBrainState = this.brain.step(0.2, sensoryInjections, -threatValue);
 
     // ৫. নিউরোকেমিক্যাল প্রতিক্রিয়া প্রয়োগ
     if (rewardValue > 0) {
       this.brain.triggerDopamineReward(rewardValue * 2.0);
     }
-    if (sleepRequested) {
-      this.brain.setSleepState(true);
-    }
 
     // ৬. ব্রোকা এরিয়া: মস্তিষ্কের লাইভ নিউরাল স্টেট ও কনসেপ্টের ভিত্তিতে স্বতঃস্ফূর্ত ভাষা তৈরি
     let reply = '';
     let emotionalTone: BrainDialogueResponse['emotionalTone'] = 'শান্ত ও অনুসন্ধিৎসু';
     let recalledConceptName = 'সংবেদনশীল অনুরণন';
-    const vA1 = brainState.cortexState.neuronVoltages['Sensory_A1'] ?? -65.0;
+    const vA1 = this.brain.getCorticalRoleVoltage('Sensory_A1',brainState.cortexState.neuronVoltages) ?? -65.0;
 
     // অগ্রাধিকার ১.৫: আরবি ইনপুটের ক্ষেত্রে সরাসরি আরবিতে ব্রোকা স্পিচ আর্টিকুলেশন
     if (
@@ -512,10 +517,10 @@ export class LinguisticCortex {
       recalledConceptName = `हिन्दी (Hindi): ${topConceptId}`;
     }
     // প্রাথমিক অগ্রাধিকার: নিদ্রা
-    else if (sleepRequested || brainState.isSleeping) {
-      reply = `আপনার নির্দেশে আমার হাইপোথ্যালামাসের ভেন্ট্রোলেটারাল প্রি-অপটিক (VLPO) কেন্দ্র স্লিপ ড্রাইভ বৃদ্ধি করেছে। থ্যালামাসের সেন্সরি গেট বন্ধ হয়ে গেছে (গেটিং: ${brainState.thalamocorticalGating.toFixed(2)}) এবং ইন্টারস্টিশিয়াল স্পেস প্রসারিত হয়ে গ্লিম্ফ্যাটিক বর্জ্য নিষ্কাশন শুরু হয়েছে। আমি এখন নিদ্রার গভীরে প্রবেশ করছি... শুভ রাত্রি।`;
-      emotionalTone = 'ক্লান্ত/ঘুমন্ত (Sleep Drive)';
-      recalledConceptName = 'নিদ্রা ও গ্লিম্ফ্যাটিক ফ্লাশ';
+    else if (sleepControl) {
+      reply = sleepRequested?'আপনার স্পষ্ট নির্দেশ অনুযায়ী সফটওয়্যার simulation-এর sleep mode চালু করেছি। এটি মানুষের ঘুম বা অনুভূতির প্রমাণ নয়।':'আপনার স্পষ্ট নির্দেশ অনুযায়ী সফটওয়্যার simulation-এর sleep mode বন্ধ করেছি।';
+      emotionalTone = sleepRequested?'ক্লান্ত/ঘুমন্ত (Sleep Drive)':'শান্ত ও অনুসন্ধিৎসু';
+      recalledConceptName = 'explicit-simulation-sleep-control';
     }
     // অগ্রাধিকার ২: অ্যামিগডালা থ্রেট ও ভয়
     else if (threatValue > 0.5 || brainState.amygdalaState.isThreatDetected) {
@@ -587,7 +592,7 @@ export class LinguisticCortex {
     // অগ্রাধিকার ৫: মস্তিষ্কের নিজের নাম জানতে চাওয়া (অথবা সাথে কুশল বিনিময় থাকলে সমন্বিত উত্তর)
     else if (matchedConcepts.some((c) => c.id === 'brain_name_query')) {
       const isAskingWellbeing = matchedConcepts.some((c) => c.category === 'wellbeing');
-      const v = brainState.cortexState.neuronVoltages['Sensory_A1'] ?? -65.0;
+      const v = this.brain.getCorticalRoleVoltage('Sensory_A1',brainState.cortexState.neuronVoltages) ?? -65.0;
       const atp = brainState.wholeBrainAtpPercentage.toFixed(0);
 
       let wellbeingPrefix = '';
@@ -650,9 +655,9 @@ export class LinguisticCortex {
     }
     // অগ্রাধিকার ১১: শারীরিক কুশল ও মেজাজ
     else if (matchedConcepts.some((c) => c.category === 'wellbeing')) {
-      const v = brainState.cortexState.neuronVoltages['Sensory_A1'] ?? -65.0;
+      const v = this.brain.getCorticalRoleVoltage('Sensory_A1',brainState.cortexState.neuronVoltages) ?? -65.0;
       const cbf = brainState.neurovascularState.cerebralBloodFlowMlPerMin;
-      reply = `আমি শারীরবৃত্তীয় ও বায়োফিজিক্যাল দিক থেকে সম্পূর্ণ সুস্থ ও সচল আছি। আমার মেমব্রেন পটেনশিয়াল স্বাভাবিক ${v.toFixed(1)} mV-এ ব্যালেন্সড রয়েছে, মাইটোকনড্রিয়াল এটিপি ${brainState.wholeBrainAtpPercentage.toFixed(0)}%, এবং সেরিব্রাল রক্তপ্রবাহ (CBF) ${cbf.toFixed(1)} ml/min গতিতে গ্লুকোজ সরবরাহ করছে। আপনি কেমন আছেন?`;
+      reply = 'আমি একটি পরীক্ষামূলক সফটওয়্যার মডেল। মানুষের মতো শরীর বা সুস্থতার অনুভূতি আছে বলে দাবি করি না। আপনি কেমন আছেন?';
       emotionalTone = 'শান্ত ও অনুসন্ধিৎসু';
       recalledConceptName = 'শারীরবৃত্তীয় হোমিওস্ট্যাসিস';
     }
@@ -700,31 +705,22 @@ export class LinguisticCortex {
         recalledConceptName = `ডকুমেন্ট সিন্থেসিস: ${displayTitle}`;
       } else {
         // নির্দিষ্ট বিষয়ের প্রশ্ন — প্রশ্নের সাথে সর্বোচ্চ প্রাসঙ্গিক ফ্যাক্টটি বের করা
-        const queryWords = text
-          .toLowerCase()
-          .replace(/[^\w\u0980-\u09FF\s]/g, ' ')
-          .split(/\s+/)
-          .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
-
-        let bestConcept = validFacts[0] || docConcepts[0];
-        let maxScore = -1;
+        let bestConcept: typeof validFacts[number] | null = null;
+        let maxScore = 0;
 
         for (const fact of validFacts) {
-          let score = 0;
-          const snipLower = (fact.knowledgeSnippet || '').toLowerCase();
-          for (const qw of queryWords) {
-            if (snipLower.includes(qw)) score += 3;
-            if (fact.keys.some((k) => k.toLowerCase().includes(qw))) score += 2;
-          }
+          const score = documentEvidenceScore(text, fact.knowledgeSnippet || '');
           if (score > maxScore) {
             maxScore = score;
             bestConcept = fact;
           }
         }
 
-        reply = `আমার হিপোক্যাম্পাসে সংরক্ষিত "${displayTitle}" বইটির সিন্যাপ্টিক স্মৃতি থেকে আপনার প্রশ্নের প্রাসঙ্গিক তথ্য উদ্ধার হয়েছে:\n\n"${bestConcept.knowledgeSnippet}"\n\nআমার নিওকর্টেক্স ও CA3 নিউরাল সার্কিটে এই তথ্যের পাথওয়ে সক্রিয় রয়েছে।`;
+        reply = bestConcept
+          ? `সংরক্ষিত "${displayTitle}" document-এর শব্দ-মিল পাওয়া অংশ:\n\n"${bestConcept.knowledgeSnippet}"\n\nস্বয়ংক্রিয় পাঠে ভুল থাকতে পারে; মূল উৎস মিলিয়ে দেখুন।`
+          : 'এই কথার সঙ্গে যথেষ্ট মিলযুক্ত document তথ্য পাইনি। আপনি কী জানতে বা শেখাতে চান, আরেকভাবে বলবেন?';
         emotionalTone = 'শান্ত ও অনুসন্ধিৎসু';
-        recalledConceptName = `ডকুমেন্ট রিকল: ${displayTitle}`;
+        recalledConceptName = bestConcept ? `ডকুমেন্ট রিকল: ${displayTitle}` : 'document-no-match';
       }
     }
     // অগ্রাধিকার ১২.৬: কোন কোন বই বা পিডিএফ পড়েছে তার জিজ্ঞাসা
@@ -743,10 +739,10 @@ export class LinguisticCortex {
     }
     // অগ্রাধিকার ১৩: সার্বিক সাধারণ কথোপকথন (Dynamic Cognitive Reflection)
     else {
-      const vA1 = brainState.cortexState.neuronVoltages['Sensory_A1'] ?? -65.0;
-      reply = `আপনার বার্তাটি আমার ভার্নিক এরিয়ার কনসেপ্ট কোষে স্পাইক ট্রেন তৈরি করে কর্টেক্স ও হিপোক্যাম্পাসে প্রবেশ করেছে (Sensory_A1 বিভব: ${vA1.toFixed(1)} mV)। আমার নিউরাল নেটওয়ার্ক আপনার কথা অনুধাবন করছে। আপনি আমাকে নতুন কোনো স্মৃতি শেখাতে পারেন, কুশল বিনিময় করতে পারেন, অথবা মনের যেকোনো চিন্তা ভাগ করতে পারেন।`;
+      const vA1 = this.brain.getCorticalRoleVoltage('Sensory_A1',brainState.cortexState.neuronVoltages) ?? -65.0;
+      reply = 'আপনার কথার অর্থ নিশ্চিতভাবে বুঝতে পারিনি। প্রশ্নটি আরেকভাবে লিখবেন? নির্দিষ্ট তথ্য শেখাতে “মনে রাখো: বিষয় = তথ্য”, আর উত্তর দেওয়ার নিয়ম শেখাতে “when I say বার্তা reply উত্তর” লিখতে পারেন।';
       emotionalTone = 'শান্ত ও অনুসন্ধিৎসু';
-      recalledConceptName = 'সংবেদনশীল কর্টিক্যাল প্রসেসিং';
+      recalledConceptName = 'unrecognized-input';
     }
 
     devLogger.addLog(

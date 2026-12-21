@@ -2,6 +2,7 @@ import { NeuronPopulationState } from './NeuronPopulationEngine';
 import { AstrocytePopulationState } from './AstrocytePopulationEngine';
 import { GlialMyelinPopulationState } from './GlialMyelinPopulationEngine';
 import { MicrogliaPopulationState } from './MicrogliaPopulationEngine';
+import {checkpointTree,checkpointRange} from './checkpointValidation';
 
 export interface CellularPopulationIntegrationInput {
   dtMs:number;
@@ -44,6 +45,15 @@ export class CellularPopulationIntegrationEngine {
     this.state={timeMs:this.timeMs,neuronDrive,glialSupport:glial,myelinSupport:myelin,immuneSurveillance:immune,
       extracellularHomeostasis:kHome,cellularPopulationCoherence:coherence,populationHealth:health};
     return {...this.state};
+  }
+  public exportCheckpoint(){return {schema:'oi.cellular-population-integration.v1' as const,timeMs:this.timeMs,state:{...this.state}};}
+  public validateCheckpoint(input:unknown):ReturnType<CellularPopulationIntegrationEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint()),{timeMs,...fractions}=cp.state;
+    checkpointRange([cp.timeMs]);checkpointRange(Object.values(fractions),0,1);
+    if(timeMs!==cp.timeMs)throw new Error('Inconsistent population integration clock');return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);this.timeMs=cp.timeMs;this.state=cp.state;
   }
   public reset():void{this.timeMs=0;this.state={timeMs:0,neuronDrive:0,glialSupport:0,myelinSupport:0,immuneSurveillance:0,extracellularHomeostasis:1,cellularPopulationCoherence:0,populationHealth:1};}
 }

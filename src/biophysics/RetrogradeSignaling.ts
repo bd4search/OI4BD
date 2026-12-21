@@ -20,7 +20,14 @@ export interface RetrogradeState {
   presynapticReleaseModulation: number; // ভেসিকল নিঃসরণ সম্ভাব্যতা গুণক (০.২ থেকে ২.০)
 }
 
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+
 export class RetrogradeSignaling {
+  public exportCheckpoint(){return {schema:'oi.edge-retrograde.v1' as const,eCbLevelMm:this.eCbLevelMm,noGasLevelNm:this.noGasLevelNm};}
+  public validateCheckpoint(input:unknown):ReturnType<RetrogradeSignaling['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange([cp.eCbLevelMm,cp.noGasLevelNm]);return cp;
+  }
+  public importCheckpoint(input:unknown):void{const cp=this.validateCheckpoint(input);this.eCbLevelMm=cp.eCbLevelMm;this.noGasLevelNm=cp.noGasLevelNm;}
   private eCbLevelMm: number = 0;
   private noGasLevelNm: number = 0;
 

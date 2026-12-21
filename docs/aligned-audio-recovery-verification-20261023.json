@@ -1,0 +1,22 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "scope": "aligned-worker-boundary-and-selected-audio-owner-restart-not-whole-brain",
+  "finalSuite": {
+    "runner": "node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1",
+    "files": ["alignedEarBoundary.test.ts", "alignedEarLongRecording.test.ts", "audioWorkerRestart.test.ts", "timedAudioLanguage.test.tsx", "audioPipelineFailure.test.ts", "chatAudioClean.test.tsx"],
+    "passed": 29, "failed": 0, "skipped": 0, "durationMs": 34576.82
+  },
+  "maximumSelectedOwnerUpload": {"audioSeconds": 20, "samples": 320000, "frames": 625, "latestWallMs": 13489.5468, "earAndSelectedMembranesValidated": true, "wholeControllerAdvanced": false, "formalPerformanceBenchmark": false},
+  "accountAudioContinuation": {"diskBackedRegistry": true, "freshNodeProcess": true, "savedAudioSeconds": 1, "nextAudioSeconds": 1, "selectedEarAndMembraneOutputsExact": true, "allOwnerBrainContinuationValidated": false, "observationUuidTimestampContinuationClaimed": false},
+  "httpAttempt": {"test": "manualDiagnosticsHttp.test.ts", "passed": false, "failure": "Isolated server did not become ready", "followupProbe": {"serverListeningLogObserved": true, "requestTarget": "127.0.0.1:39871/api/auth/me", "requestErrorCode": "EACCES", "temporaryServerStopped": true}, "authenticatedEndToEndVerified": false},
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "isolatedClientBuild": {"exitCode": 0, "outputWorkspaceRelative": "outputs/aligned-audio-recovery-build-20261023-a", "browserRuntimeSmokeTested": false, "liveDistOverwritten": false},
+  "liveDeploymentPerformed": false,
+  "liveServerRestarted": false,
+  "accountDataMigrated": false,
+  "fullRepositorySuiteRun": false,
+  "generalLanguageUnderstandingValidated": false,
+  "independentTranscriptionValidated": false,
+  "humanEquivalenceValidated": false
+}

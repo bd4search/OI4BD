@@ -21,14 +21,17 @@ export function calculateNernstPotential(
   ion: IonConcentration,
   temperatureKelvin: number = DEFAULT_TEMPERATURE_KELVIN
 ): number {
-  if (ion.intracellular <= 0 || ion.extracellular <= 0) {
+  if (![ion.intracellular, ion.extracellular, temperatureKelvin].every(x => Number.isFinite(x) && x > 0) ||
+      !Number.isFinite(ion.valence) || ion.valence === 0) {
     throw new Error(`আয়ন ঘনত্ব শূন্য বা ঋণাত্মক হতে পারে না। [in]: ${ion.intracellular}, [out]: ${ion.extracellular}`);
   }
 
   const factor = (GAS_CONSTANT_R * temperatureKelvin) / (ion.valence * FARADAY_CONSTANT_F);
-  const ratio = ion.extracellular / ion.intracellular;
+  const logRatio = Math.log(ion.extracellular) - Math.log(ion.intracellular);
   // ভোল্ট থেকে মিলিভোল্ট (mV) রূপান্তর
-  return factor * Math.log(ratio) * 1000.0;
+  const result = factor * logRatio * 1000.0;
+  if (!Number.isFinite(result)) throw new Error('Nernst potential outside representable numeric range');
+  return result;
 }
 
 export interface MembranePermeabilities {
@@ -65,22 +68,25 @@ export function calculateGHKRestingPotential(
   const { K, Na, Cl, temperatureKelvin } = env;
   const { pK, pNa, pCl } = permeabilities;
 
-  const numerator =
-    pK * K.extracellular +
-    pNa * Na.extracellular +
-    pCl * Cl.intracellular;
-
-  const denominator =
-    pK * K.intracellular +
-    pNa * Na.intracellular +
-    pCl * Cl.extracellular;
-
-  if (denominator <= 0 || numerator <= 0) {
-    throw new Error('GHK সমীকরণের লব বা হর অকার্যকর।');
+  if (![temperatureKelvin, K.intracellular, K.extracellular, Na.intracellular,
+        Na.extracellular, Cl.intracellular, Cl.extracellular].every(x => Number.isFinite(x) && x > 0) ||
+      ![pK, pNa, pCl].every(x => Number.isFinite(x) && x >= 0) ||
+      ![pK, pNa, pCl].some(x => x > 0) || K.valence !== 1 || Na.valence !== 1 || Cl.valence !== -1) {
+    throw new Error('GHK requires positive finite concentrations/temperature and non-negative monovalent permeabilities');
   }
+  // Log-sum-exp avoids overflowing P * concentration or the final ratio.
+  const logSum = (concentrations: number[]) => {
+    const terms = [pK, pNa, pCl].map((p, i) => p === 0 ? -Infinity : Math.log(p) + Math.log(concentrations[i]));
+    const largest = Math.max(...terms);
+    return largest + Math.log(terms.reduce((sum, term) => sum + Math.exp(term - largest), 0));
+  };
+  const logRatio = logSum([K.extracellular, Na.extracellular, Cl.intracellular]) -
+    logSum([K.intracellular, Na.intracellular, Cl.extracellular]);
 
   const factor = (GAS_CONSTANT_R * temperatureKelvin) / FARADAY_CONSTANT_F;
-  return factor * Math.log(numerator / denominator) * 1000.0;
+  const result = factor * logRatio * 1000.0;
+  if (!Number.isFinite(result)) throw new Error('GHK potential outside representable numeric range');
+  return result;
 }
 
 /**
@@ -89,5 +95,7 @@ export function calculateGHKRestingPotential(
  * ধনাত্মক মান মানে আয়ন বাইরে বের হবার প্রবণতা (ধনাত্মক চার্জ হলে), ঋণাত্মক মানে ভেতরে ঢোকার প্রবণতা।
  */
 export function calculateDrivingForce(membranePotentialMv: number, nernstPotentialMv: number): number {
-  return membranePotentialMv - nernstPotentialMv;
+  const result = membranePotentialMv - nernstPotentialMv;
+  if (![membranePotentialMv, nernstPotentialMv, result].every(Number.isFinite)) throw new Error('Finite driving force required');
+  return result;
 }

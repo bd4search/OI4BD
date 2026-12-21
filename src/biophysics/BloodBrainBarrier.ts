@@ -2,6 +2,7 @@
  * Phase 27: blood-brain barrier reduced-order transport.
  */
 export interface BBBState{tightJunctionIntegrity:number;permeability:number;astrocyteEndfootSupport:number;selectiveTransport:number;inflammatoryLeak:number;}
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class BloodBrainBarrier{
  private state:BBBState={tightJunctionIntegrity:1,permeability:0.02,astrocyteEndfootSupport:1,selectiveTransport:1,inflammatoryLeak:0};
  public step(dtMs:number,inflammation=0,astrocyteSupport=1):BBBState{
@@ -12,5 +13,11 @@ export class BloodBrainBarrier{
   this.state.selectiveTransport=Math.max(0.1,this.state.tightJunctionIntegrity*0.9+0.1*ast); return {...this.state};
  }
  public getState():BBBState{return {...this.state};}
+ public exportCheckpoint(){return {schema:'oi.bbb.v1' as const,state:this.getState()};}
+ public validateCheckpoint(input:unknown):ReturnType<BloodBrainBarrier['exportCheckpoint']>{
+   const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);
+   return cp;
+ }
+ public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
  public reset():void{this.state={tightJunctionIntegrity:1,permeability:0.02,astrocyteEndfootSupport:1,selectiveTransport:1,inflammatoryLeak:0};}
 }

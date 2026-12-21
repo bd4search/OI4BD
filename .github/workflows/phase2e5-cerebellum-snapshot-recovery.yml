@@ -1,0 +1,26 @@
+name: Phase 2E-5 Cerebellum Snapshot Recovery
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/phase2e5-cerebellum-state-hydration]
+
+concurrency:
+  group: phase2e5-cerebellum-snapshot-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --no-save
+      - run: bun run lint
+      - run: bunx tsx src/biophysics/tests/phase2e5CerebellumSnapshotRecoveryVerification.ts

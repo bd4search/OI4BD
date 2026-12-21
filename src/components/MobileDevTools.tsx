@@ -23,8 +23,12 @@ import {
   ShieldCheck,
   Brain,
   Sparkles,
+  Download,
 } from 'lucide-react';
 import { devLogger, type LogEntry, type LogLevel } from '../utils/devLogger';
+import {AudioInputPanel} from './AudioInputPanel';
+import {LanguageLearningReview} from './LanguageLearningReview';
+import {AudioLanguageReview} from './AudioLanguageReview';
 
 interface DiagnosticCheck {
   name: string;
@@ -74,6 +78,7 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
   const [filter, setFilter] = useState<'all' | 'error' | 'bio-process' | 'network' | 'warn' | 'oi-brain'>('all');
   const [isOpen, setIsOpen] = useState<boolean>(isEmbeddedTab);
   const [copied, setCopied] = useState<boolean>(false);
+  const [manualReport, setManualReport] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
@@ -126,21 +131,25 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
   };
 
   const buildExportReport = () => {
-    const diagnostic = diagnosticData
-      ? `\n\n=== OI RUNTIME DIAGNOSTIC REPORT ===\n${JSON.stringify(diagnosticData, null, 2)}\n=== END OI RUNTIME DIAGNOSTIC REPORT ===`
-      : '\n\n=== OI RUNTIME DIAGNOSTIC REPORT ===\nNo scan has been completed yet.';
-    return devLogger.exportLogsAsText() + diagnostic;
+    return devLogger.exportShareReport(diagnosticData);
+  };
+
+  const handleDownloadReport = () => {
+    const url = URL.createObjectURL(new Blob([buildExportReport()], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url;
+    link.download = 'organic-brain-test-report.json'; document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleRunFullDiagnostics = async () => {
     setIsScanning(true);
-    setScanMessage('রানটাইম, Cloudflare backend, authentication এবং OI core state পরীক্ষা হচ্ছে...');
+    setScanMessage('নিজস্ব server, login, person snapshot ও browser workbench পরীক্ষা হচ্ছে...');
 
     try {
       const [hostHealth, hostWake, authStatus, localSnapshotResult] = await Promise.all([
-        fetchJson('/__host/health'),
-        fetchJson('/__host/wake'),
-        fetchJson('/__host/auth-status'),
+        fetchJson('/api/brain/runtime-contract'),
+        fetchJson('/api/brain/test-diagnostics'),
+        fetchJson('/api/auth/me'),
         diagnosticProvider
           ? diagnosticProvider().catch((error): DiagnosticSnapshot => ({
               checks: [{
@@ -160,29 +169,33 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
             }),
       ]);
       const localSnapshot: DiagnosticSnapshot = localSnapshotResult;
+      devLogger.recordTestEvent({ kind: 'runtime-snapshot', httpStatus: hostWake.status,
+        snapshot: (hostWake.data as any)?.snapshot });
+      devLogger.recordTestEvent({ kind: 'workbench-snapshot',
+        workbench: localSnapshot.generatedLogs?.find(entry => entry.source === 'CellMembrane')?.details });
 
       const checks: DiagnosticCheck[] = [
         {
-          name: 'Cloudflare Worker health',
+          name: 'নিজস্ব backend contract',
           status: hostHealth.ok ? 'pass' : 'fail',
           detail: hostHealth.ok
-            ? 'Worker health endpoint সফলভাবে উত্তর দিয়েছে।'
-            : `Worker health ব্যর্থ: ${hostHealth.error || 'অজানা ত্রুটি'}`,
+            ? 'নিজস্ব server runtime contract পাওয়া গেছে।'
+            : `Backend contract ব্যর্থ: ${hostHealth.error || 'অজানা ত্রুটি'}`,
           details: hostHealth.data,
         },
         {
-          name: 'Kosh cellular runtime wake',
-          status: hostWake.ok ? 'pass' : 'fail',
+          name: 'Person-scoped read-only snapshot',
+          status: hostWake.ok ? ((hostWake.data as any)?.snapshot?.available ? 'pass' : 'warn') : 'fail',
           detail: hostWake.ok
-            ? 'Kosh cellular runtime wake/heartbeat সফল।'
-            : `Kosh wake ব্যর্থ: ${hostWake.error || 'অজানা ত্রুটি'}`,
+            ? 'Snapshot endpoint সফল; unavailable হলে chat-এর পরে আবার দেখুন। এটি simulation চালায় না।'
+            : `Snapshot ব্যর্থ: ${hostWake.error || 'অজানা ত্রুটি'}`,
           details: hostWake.data,
         },
         {
           name: 'Authentication runtime',
-          status: authStatus.ok ? 'pass' : 'fail',
+          status: authStatus.ok && (authStatus.data as any)?.authenticated ? 'pass' : 'warn',
           detail: authStatus.ok
-            ? 'Authentication Durable Object উত্তর দিচ্ছে।'
+            ? 'নিজস্ব server-এর login অবস্থা পাওয়া গেছে।'
             : `Authentication health ব্যর্থ: ${authStatus.error || 'অজানা ত্রুটি'}`,
           details: authStatus.data,
         },
@@ -242,14 +255,14 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
           'OrganicBrain',
           '✓ সব সংযুক্ত OI runtime diagnostic check পাস করেছে।'
         );
-        setScanMessage('✓ সব সংযুক্ত OI runtime check পাস করেছে। এখন “১-ক্লিকে সব কপি” চাপুন এবং রিপোর্টটি আমাকে দিন।');
+        setScanMessage('✓ সংযুক্ত runtime check পাস। এখন “নিরাপদ report কপি” চাপুন এবং রিপোর্টটি দিন।');
       } else {
         devLogger.addLog(
           'warn',
           'OrganicBrain',
           `⚠️ Diagnostic সম্পন্ন: ${anomalies.length}টি check pass করেনি।`
         );
-        setScanMessage(`⚠️ Diagnostic সম্পন্ন: ${anomalies.length}টি check-এ সমস্যা/সতর্কতা আছে। “১-ক্লিকে সব কপি” চাপুন।`);
+        setScanMessage(`⚠️ Diagnostic সম্পন্ন: ${anomalies.length}টি check-এ সমস্যা/সতর্কতা আছে। “নিরাপদ report কপি” চাপুন।`);
       }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -267,19 +280,21 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
   };
 
   const handleCopyAll = async () => {
+    const fullText = buildExportReport();
     try {
-      const fullText = buildExportReport();
       await navigator.clipboard.writeText(fullText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
       const textarea = document.createElement('textarea');
-      textarea.value = buildExportReport();
+      textarea.value = fullText;
       document.body.appendChild(textarea);
       textarea.select();
-      document.execCommand('copy');
+      let successful = false;
+      try { successful = document.execCommand('copy'); } catch { /* Manual fallback below. */ }
       document.body.removeChild(textarea);
-      setCopied(true);
+      setCopied(successful);
+      if (!successful) setManualReport(fullText);
       setTimeout(() => setCopied(false), 2500);
     }
   };
@@ -287,6 +302,7 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
   const handleClear = () => {
     devLogger.clearLogs();
     setDiagnosticData(null);
+    setManualReport(null);
   };
 
   const filteredLogs = logs.filter((log) => {
@@ -433,8 +449,12 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
             }`}
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'সব কপি সম্পন্ন!' : '১-ক্লিকে সব কপি'}</span>
+            <span>{copied ? 'Report কপি হয়েছে!' : 'নিরাপদ report কপি'}</span>
           </button>
+          <button onClick={handleDownloadReport} className="px-2 py-1.5 rounded-xl bg-slate-800 text-white flex items-center gap-1" title="JSON test report download">
+            <Download className="w-3.5 h-3.5" /> JSON
+          </button>
+          <button onClick={() => setManualReport(buildExportReport())} className="px-2 py-1.5 rounded-xl bg-slate-800 text-white">Report দেখুন</button>
 
           <button
             onClick={handleClear}
@@ -457,6 +477,15 @@ export const MobileDevTools: React.FC<MobileDevToolsProps> = ({ isEmbeddedTab = 
       </div>
 
       {/* ১-ক্লিকে সম্পূর্ণ OI ব্রেন কনসোল ও হেলথ ডায়াগনস্টিক বাটন সেকশন */}
+      <p className="px-3 py-2 text-[10px] text-slate-400">Report-এ সর্বশেষ ১০০ test event থাকে; chat/PDF-এর লেখা ও পুরোনো free-text log বাদ। Refresh-এর আগে কপি করুন। Browser demo ও server snapshot এক নয়; এটি মানব মস্তিষ্ক হওয়ার প্রমাণ নয়।</p>
+      {manualReport !== null && <textarea aria-label="নিরাপদ test report, long-press করে কপি করুন" readOnly value={manualReport} onFocus={event => event.currentTarget.select()} rows={8} className="m-3 p-2 bg-slate-900 text-slate-200 font-mono text-[10px]" />}
+      <details className="p-3 text-xs"><summary>অডিও debugging — সর্বশেষ ১০টি ফল</summary>
+        <p>কোষ, timing ও capability-এর সীমিত model রিপোর্ট। পরিচয়, transcript, filename ও acoustic vector বাদ। Refresh-এর আগে নিরাপদ report কপি করুন।</p>
+        <textarea aria-label="অডিও DevConsole রিপোর্ট" readOnly rows={8} className="w-full bg-slate-950 font-mono" value={JSON.stringify(devLogger.getAudioDiagnostics(),null,2)} onFocus={e=>e.currentTarget.select()}/>
+      </details>
+      <details className="p-3 text-xs"><summary>অডিও নমুনা শেখানো / পরীক্ষাগার</summary><AudioInputPanel/></details>
+      <details className="p-3 text-xs"><summary>ভাষার learning debugging</summary><LanguageLearningReview/></details>
+      <details className="p-3 text-xs"><summary>শোনা অডিওর নিশ্চিত পাঠ শেখানো</summary><AudioLanguageReview/></details>
       <div className="p-3 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-slate-800 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button

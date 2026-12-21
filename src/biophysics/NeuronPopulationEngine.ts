@@ -1,4 +1,5 @@
 import { CellMembrane, type MembraneState } from './CellMembrane';
+import {checkpointTree, checkpointRange, compatibleConfig} from './checkpointValidation';
 
 export interface NeuronPopulationCellState {
   id:string;
@@ -53,6 +54,16 @@ class NeuronPopulationCell {
     return {id:this.id,membrane:this.membrane.getState(),spike,excitatory:this.excitatory,activity:this.activity};
   }
 
+  exportCheckpoint(){return {identity:{id:this.id,excitatory:this.excitatory},activity:this.activity,
+    membrane:this.membrane.exportCheckpoint()};}
+  validateCheckpoint(input:unknown):ReturnType<NeuronPopulationCell['exportCheckpoint']>{
+    const raw=input as ReturnType<NeuronPopulationCell['exportCheckpoint']>;
+    const cp=checkpointTree(raw,{...this.exportCheckpoint(),membrane:this.membrane.validateCheckpoint(raw?.membrane)});
+    compatibleConfig(cp.identity,{id:this.id,excitatory:this.excitatory});checkpointRange([cp.activity],0,1);return cp;
+  }
+  importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);this.membrane.importCheckpoint(cp.membrane);this.activity=cp.activity;
+  }
   reset():void{this.membrane.reset();this.activity=0;}
 }
 
@@ -92,5 +103,24 @@ export class NeuronPopulationEngine {
   }
 
   public reset():void{this.timeMs=0;this.cells.forEach(c=>c.reset());}
+  public exportCheckpoint(){return {schema:'oi.neuron-population.v1' as const,timeMs:this.timeMs,
+    cells:[...this.cells].map(([id,cell])=>({id,checkpoint:cell.exportCheckpoint()}))};}
+  public validateCheckpoint(input:unknown):ReturnType<NeuronPopulationEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<NeuronPopulationEngine['exportCheckpoint']>;
+    if(!raw||!Number.isFinite(raw.timeMs)||raw.timeMs<0||!Array.isArray(raw.cells)||raw.cells.length!==this.cells.size)
+      throw new Error('Invalid neuron population clock/cell count');
+    const cells=[...this.cells].map(([id,cell],i)=>{
+      if(raw.cells[i]?.id!==id)throw new Error('Neuron population cell identity/order mismatch');
+      const checkpoint=cell.validateCheckpoint(raw.cells[i].checkpoint);
+      if(Math.abs(checkpoint.membrane.runtime.timeMs-raw.timeMs)>1e-6)throw new Error('Neuron population membrane clock mismatch');
+      return {id,checkpoint};
+    });
+    return checkpointTree(raw,{...this.exportCheckpoint(),cells});
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    for(const row of cp.cells)this.cells.get(row.id)!.importCheckpoint(row.checkpoint);
+    this.timeMs=cp.timeMs;
+  }
   public getCellCount():number{return this.cells.size;}
 }

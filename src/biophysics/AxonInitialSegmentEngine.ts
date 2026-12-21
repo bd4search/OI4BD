@@ -5,6 +5,7 @@ export interface AxonInitialSegmentResult {
   membranePotentialMv:number; thresholdMv:number; sodiumActivation:number; potassiumActivation:number;
   actionPotential:boolean; refractory:boolean; afterHyperpolarizationMv:number; thresholdShiftMv:number;
 }
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const sigmoid=(v:number)=>1/(1+Math.exp(-v));
 export class AxonInitialSegmentEngine {
@@ -28,6 +29,24 @@ export class AxonInitialSegmentEngine {
     return {membranePotentialMv:vm,thresholdMv:threshold,sodiumActivation:na,potassiumActivation:k,actionPotential:this.lastSpike,refractory:this.refractoryRemainingMs>0,afterHyperpolarizationMv:this.afterHyperpolarizationMv,thresholdShiftMv:this.thresholdShiftMv};
   }
   public wasSpikeInitiated():boolean{return this.lastSpike;}
+  public exportCheckpoint(){return {schema:'oi.axon-initial-segment.v1' as const,
+    config:{baseThresholdMv:this.baseThresholdMv,refractoryMs:this.refractoryMs,
+      adaptationPerSpikeMv:this.adaptationPerSpikeMv,recoveryTauMs:this.recoveryTauMs},
+    runtime:{thresholdShiftMv:this.thresholdShiftMv,refractoryRemainingMs:this.refractoryRemainingMs,
+      afterHyperpolarizationMv:this.afterHyperpolarizationMv,lastSpike:this.lastSpike}};}
+  public validateCheckpoint(input:unknown):ReturnType<AxonInitialSegmentEngine['exportCheckpoint']>{
+    const template=this.exportCheckpoint(),cp=checkpointTree(input,template);compatibleConfig(cp.config,template.config);
+    if(cp.config.refractoryMs<0||cp.config.adaptationPerSpikeMv<0||cp.config.recoveryTauMs<=0)
+      throw new Error('Unsupported AIS checkpoint configuration');
+    checkpointRange([cp.runtime.thresholdShiftMv]);checkpointRange([cp.runtime.refractoryRemainingMs],0,this.refractoryMs);
+    checkpointRange([cp.runtime.afterHyperpolarizationMv],-6,0);
+    if(cp.runtime.lastSpike&&cp.runtime.refractoryRemainingMs!==this.refractoryMs)throw new Error('Inconsistent AIS refractory checkpoint');
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const s=this.validateCheckpoint(input).runtime;this.thresholdShiftMv=s.thresholdShiftMv;
+    this.refractoryRemainingMs=s.refractoryRemainingMs;this.afterHyperpolarizationMv=s.afterHyperpolarizationMv;this.lastSpike=s.lastSpike;
+  }
   public getState(vm=-65):AxonInitialSegmentResult{return {membranePotentialMv:vm,thresholdMv:this.baseThresholdMv+this.thresholdShiftMv,sodiumActivation:0,potassiumActivation:0,actionPotential:this.lastSpike,refractory:this.refractoryRemainingMs>0,afterHyperpolarizationMv:this.afterHyperpolarizationMv,thresholdShiftMv:this.thresholdShiftMv};}
   public reset():void{this.thresholdShiftMv=0;this.refractoryRemainingMs=0;this.afterHyperpolarizationMv=0;this.lastSpike=false;}
 }

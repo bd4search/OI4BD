@@ -22,6 +22,7 @@ export interface MitochondrialQualityControlState {
   functionalCapacity: number;
 }
 
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class MitochondrialQualityControlEngine {
   private state: MitochondrialQualityControlState = this.empty();
 
@@ -53,6 +54,12 @@ export class MitochondrialQualityControlEngine {
   }
 
   public getState(): MitochondrialQualityControlState { return { ...this.state }; }
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.mitochondrial-quality-control.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<MitochondrialQualityControlEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void { this.state = this.empty(); }
 
   private empty(): MitochondrialQualityControlState {

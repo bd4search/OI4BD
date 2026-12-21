@@ -1,0 +1,32 @@
+name: Phase 2 Distributed Memory
+
+on:
+  push:
+    branches:
+      - feat/organic-distributed-memory-v2
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: phase2-distributed-memory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies from lockfile
+        run: bun install --no-save
+      - name: Type-check
+        run: bun run lint
+      - name: Phase 2 distributed memory verification
+        run: bunx tsx src/biophysics/tests/phase2DistributedMemoryVerification.ts

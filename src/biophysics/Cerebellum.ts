@@ -85,6 +85,20 @@ export class Cerebellum {
     };
   }
 
+  /** Restore cerebellar outputs and learned parallel-fiber weights without stepping. */
+  public importState(state: CerebellumState): void {
+    if (!state ||
+        !Number.isFinite(state.purkinjeOutput) || state.purkinjeOutput < 0 || state.purkinjeOutput > 1 ||
+        !Number.isFinite(state.deepCerebellarOutput) || state.deepCerebellarOutput < 0 || state.deepCerebellarOutput > 1 ||
+        !Number.isFinite(state.errorSignal) || state.errorSignal < -1 || state.errorSignal > 1 ||
+        !Number.isFinite(state.predictionAccuracy) || state.predictionAccuracy < 0 || state.predictionAccuracy > 100 ||
+        !Array.isArray(state.parallelFiberWeights) || state.parallelFiberWeights.length !== this.numInputs ||
+        state.parallelFiberWeights.some((weight) => !Number.isFinite(weight) || weight < 0.05 || weight > 1)) {
+      throw new Error('Invalid cerebellum state.');
+    }
+    this.parallelFiberWeights = [...state.parallelFiberWeights];
+  }
+
   public reset(): void {
     this.parallelFiberWeights = this.parallelFiberWeights.map(() => 0.5);
   }

@@ -7,6 +7,8 @@ export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
+      // Preserve Bun package paths so Rolldown resolves dependencies consistently.
+      preserveSymlinks: true,
       alias: {
         '@': path.resolve(__dirname, '.'),
       },

@@ -14,7 +14,18 @@ export interface CalciumChlorideChannelState {
   calciumReversalPotentialMv: number;
   chlorideReversalPotentialMv: number;
 }
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class CalciumChlorideChannels {
+  public exportCheckpoint() { return { config: { ...this.config }, calciumActivation: this.calciumActivation, calciumReversalPotentialMv: this.calciumReversalPotentialMv, chlorideReversalPotentialMv: this.chlorideReversalPotentialMv }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config);
+    checkpointRange([cp.calciumActivation], 0, 1);
+    this.calciumActivation = cp.calciumActivation;
+    this.calciumReversalPotentialMv = cp.calciumReversalPotentialMv;
+    this.chlorideReversalPotentialMv = cp.chlorideReversalPotentialMv;
+  }
   private readonly config: CalciumChlorideChannelConfig;
   private calciumActivation = 0;
   private calciumReversalPotentialMv = 132;
@@ -56,4 +67,8 @@ export class CalciumChlorideChannels {
     return { calciumActivation: this.calciumActivation, calciumCurrentNa: this.calculateCalciumCurrent(membranePotentialMv), chlorideCurrentNa: this.calculateChlorideCurrent(membranePotentialMv), calciumReversalPotentialMv: this.calciumReversalPotentialMv, chlorideReversalPotentialMv: this.chlorideReversalPotentialMv };
   }
   public reset(): void { this.calciumActivation = 0; }
+  public setMaxConductances(calciumUs: number, chlorideUs: number): void {
+    if (![calciumUs, chlorideUs].every(v => Number.isFinite(v) && v >= 0)) throw new Error('Finite non-negative channel conductances required');
+    this.config.calciumMaxConductanceUS = calciumUs; this.config.chlorideConductanceUS = chlorideUs;
+  }
 }

@@ -13,6 +13,7 @@
  */
 
 import { CellMembrane } from './CellMembrane';
+import { finiteStimulus, simulationIntervals } from './SimulationProtocol';
 
 export interface ActionPotentialRecord {
   timeMs: number;
@@ -37,6 +38,7 @@ export interface ActionPotentialReport {
   atpDuringSpike: number;
   atpAfterSpike: number;
   totalAtpConsumed: number;
+  totalCellularAtpConsumed: number;
   passedSpikeThreshold: boolean;
   passedRepolarization: boolean;
   passedHyperpolarization: boolean;
@@ -49,6 +51,7 @@ export function run150msActionPotentialSimulation(
   pulseDurationMs: number = 2.0,
   dt: number = 0.05
 ): ActionPotentialReport {
+  finiteStimulus(pulseAmplitudeNa, pulseDurationMs, 140);
   const membrane = new CellMembrane();
   const records: ActionPotentialRecord[] = [];
   const logLines: string[] = [];
@@ -63,21 +66,22 @@ export function run150msActionPotentialSimulation(
   logLines.push('----------------------------------------------------------------------------------------');
 
   const totalDuration = 150.0;
-  const numSteps = Math.round(totalDuration / dt);
 
   let atpBefore = 10000;
+  const cellularAtpBefore = membrane.getCellularSubstrateState().atpUnits;
   let atpDuring = 10000;
   let peakVoltage = -100;
   let undershootVoltage = 100;
 
-  for (let step = 0; step < numSteps; step++) {
-    const currentTime = Number(((step + 1) * dt).toFixed(3));
+  for (const interval of simulationIntervals(totalDuration, dt, [10, 10 + pulseDurationMs, 15])) {
+    const currentTime = interval.end;
+    if (interval.start === 10) atpBefore = membrane.getCellularSubstrateState().atpUnits;
 
     // স্টিমুলাস প্রয়োগ
     let currentInjection = 0.0;
     let phase = 'বিশ্রাম (Resting)';
 
-    if (currentTime >= 10.0 && currentTime <= 10.0 + pulseDurationMs) {
+    if (interval.start >= 10.0 && interval.start < 10.0 + pulseDurationMs) {
       currentInjection = pulseAmplitudeNa;
       phase = 'স্টিমুলাস প্রয়োগ (Pulse)';
     } else if (currentTime > 10.0 + pulseDurationMs && currentTime < 14.5) {
@@ -91,9 +95,10 @@ export function run150msActionPotentialSimulation(
     }
 
     membrane.injectCurrent(currentInjection);
-    membrane.step(dt);
+    membrane.step(interval.dt);
 
     const state = membrane.getState();
+    const energy = membrane.getCellularSubstrateState();
 
     if (state.membranePotentialMv > peakVoltage) {
       peakVoltage = state.membranePotentialMv;
@@ -102,11 +107,8 @@ export function run150msActionPotentialSimulation(
       undershootVoltage = state.membranePotentialMv;
     }
 
-    if (Math.abs(currentTime - 10.0) < dt) {
-      atpBefore = state.mitochondria.currentAtp;
-    }
-    if (Math.abs(currentTime - 15.0) < dt) {
-      atpDuring = state.mitochondria.currentAtp;
+    if (currentTime === 15.0) {
+      atpDuring = energy.atpUnits;
     }
 
     records.push({
@@ -118,8 +120,8 @@ export function run150msActionPotentialSimulation(
       gateM: state.gates.m,
       gateH: state.gates.h,
       gateN: state.gates.n,
-      atpUnits: state.mitochondria.currentAtp,
-      atpConsumed: state.mitochondria.totalAtpConsumed,
+      atpUnits: energy.atpUnits,
+      atpConsumed: energy.totalAtpConsumed,
       phase,
     });
 
@@ -150,20 +152,23 @@ export function run150msActionPotentialSimulation(
       const m = state.gates.m.toFixed(2).padStart(4, ' ');
       const h = state.gates.h.toFixed(2).padStart(4, ' ');
       const n = state.gates.n.toFixed(2).padStart(4, ' ');
-      const atp = Math.round(state.mitochondria.currentAtp).toString().padStart(7, ' ');
+      const atp = Math.round(energy.atpUnits).toString().padStart(7, ' ');
       logLines.push(`${t} | ${inj} | ${v} | ${ina} | ${ik} | ${m} | ${h} | ${n} | ${atp} | ${phase}`);
     }
   }
 
-  const finalState = membrane.getState();
-  const atpAfter = finalState.mitochondria.currentAtp;
-  const totalConsumed = finalState.mitochondria.totalAtpConsumed;
+  const finalEnergy = membrane.getCellularSubstrateState();
+  const atpAfter = finalEnergy.atpUnits;
+  const totalConsumed = finalEnergy.totalAtpConsumed;
+  const cellularAtpAfter = membrane.getCellularSubstrateState().atpUnits;
+  const totalCellularAtpConsumed = totalConsumed;
 
   // পরীক্ষণ ক্রাইটেরিয়া মূল্যায়ন
   const passedSpikeThreshold = peakVoltage >= 20.0;
   const passedRepolarization = undershootVoltage < -65.0;
   const passedHyperpolarization = undershootVoltage <= -70.0;
-  const passedEnergyDrain = totalConsumed > 10.0;
+  const passedEnergyDrain = Number.isFinite(totalConsumed) && totalConsumed > 0 &&
+    Math.abs(cellularAtpBefore + finalEnergy.totalAtpRegenerated - totalConsumed - cellularAtpAfter) < 1e-6;
 
   logLines.push('----------------------------------------------------------------------------------------');
   logLines.push('                           বায়োফিজিক্যাল বিশ্লেষণ ও মূল্যায়ন                           ');
@@ -171,7 +176,7 @@ export function run150msActionPotentialSimulation(
   logLines.push(`১. অ্যাকশন পটেনশিয়াল পিক: V_max = ${peakVoltage.toFixed(2)} mV (প্রত্যাশিত > +২০ mV) -> [${passedSpikeThreshold ? 'উত্তীর্ণ (PASSED)' : 'ব্যর্থ'}]`);
   logLines.push(`২. সোডিয়াম গেট এক্টিভেশন: m গেট সর্বোচ্চ ${Math.max(...records.map((r) => r.gateM)).toFixed(3)} এ উন্নীত হয় এবং h ইনএক্টিভ হয়।`);
   logLines.push(`৩. রিপোলারাইজেশন ও আন্ডারশুট: সর্বনিম্ন V_min = ${undershootVoltage.toFixed(2)} mV (K+ চালিত হাইপারপোলারাইজেশন) -> [${passedHyperpolarization ? 'উত্তীর্ণ (PASSED)' : 'ব্যর্থ'}]`);
-  logLines.push(`৪. মাইটোকনড্রিয়াল এটিপি ডায়নামিক্স: স্পাইকের পূর্বে ${atpBefore.toFixed(1)} -> স্পাইক চলাকালীন ${atpDuring.toFixed(1)} -> মোট খরচ: ${totalConsumed.toFixed(2)} Units -> [${passedEnergyDrain ? 'উত্তীর্ণ (PASSED)' : 'ব্যর্থ'}]`);
+  logLines.push(`৪. সেলুলার এটিপি ডায়নামিক্স: স্পাইকের পূর্বে ${atpBefore.toFixed(1)} -> স্পাইক চলাকালীন ${atpDuring.toFixed(1)} -> মোট খরচ: ${totalConsumed.toFixed(2)} Units -> [${passedEnergyDrain ? 'উত্তীর্ণ (PASSED)' : 'ব্যর্থ'}]`);
   logLines.push('========================================================================================');
 
   return {
@@ -183,6 +188,7 @@ export function run150msActionPotentialSimulation(
     atpDuringSpike: atpDuring,
     atpAfterSpike: atpAfter,
     totalAtpConsumed: totalConsumed,
+    totalCellularAtpConsumed,
     passedSpikeThreshold,
     passedRepolarization,
     passedHyperpolarization,
