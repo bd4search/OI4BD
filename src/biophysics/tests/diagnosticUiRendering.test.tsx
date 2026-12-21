@@ -17,12 +17,12 @@ test('visual evidence UI exposes source inspection rather than claiming human vi
   assert.ok(!html.includes('সব ভাষা শতভাগ সঠিক'));
 });
 
-test('chat exposes explicit learning/recall and replay controls with truthful scope', () => {
+test('chat exposes current message and attachment controls without stale demo prompts', () => {
   const html = renderToStaticMarkup(<BrainDialogue />);
-  assert.ok(html.includes('মনে রাখো: আমার নাম = আকাশ'));
-  assert.ok(html.includes('মনে করো: আমার নাম'));
-  assert.ok(html.includes('স্মৃতি replay / অবস্থা দেখুন'));
-  assert.ok(html.includes('পূর্ণ মানব মস্তিষ্কের সমতুল্য হওয়ার প্রমাণ নয়'));
+  assert.ok(html.includes('বার্তা লিখুন অথবা 📎 দিয়ে অডিও পাঠান'));
+  assert.ok(html.includes('আমার নাম কী বলো তো?'));
+  assert.ok(!html.includes('মনে রাখো: আমার নাম = আকাশ'));
+  assert.ok(!html.includes('স্মৃতি replay / অবস্থা দেখুন'));
 });
 
 test('axon UI renders measured conduction, without inventing missing results or biological validation', () => {
