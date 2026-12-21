@@ -5,6 +5,8 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { DATA_DIRECTORY } from '../utils/dataDirectory';
+import { atomicWriteFileSync } from '../utils/atomicWriteFile';
 
 export type SecurityRole = 'founder' | 'user';
 export interface AccountRecord { id:string; username:string; displayName:string; role:SecurityRole; salt:string; passwordHash:string; createdAt:string; disabled:boolean; }
@@ -14,13 +16,54 @@ const normalize=(s:string)=>s.trim().toLowerCase();
 const hash=(password:string,salt:string)=>crypto.scryptSync(password,salt,32).toString('hex');
 
 export class SecurityIdentityEngine {
- private static readonly file=path.resolve(process.cwd(),'data','security_identity_registry.json');
+ private static readonly file=path.join(DATA_DIRECTORY,'security_identity_registry.json');
  private accounts=new Map<string,AccountRecord>();
  private sessions=new Map<string,{accountId:string;expiresAt:number}>();
  private failures=new Map<string,{count:number;until:number}>();
  constructor(){this.load();this.bootstrapFounder();}
- private load(){try{const x=JSON.parse(fs.readFileSync(SecurityIdentityEngine.file,'utf8')) as Registry;for(const a of x.accounts||[])this.accounts.set(a.id,a);}catch{}}
- private persist(){fs.mkdirSync(path.dirname(SecurityIdentityEngine.file),{recursive:true});fs.writeFileSync(SecurityIdentityEngine.file,JSON.stringify({version:1,accounts:[...this.accounts.values()]},null,2),'utf8');}
+ private load(){
+  let raw:string;
+  try {
+   raw=fs.readFileSync(SecurityIdentityEngine.file,'utf8');
+  } catch(error) {
+   if((error as NodeJS.ErrnoException).code==='ENOENT')return;
+   throw new Error('Security identity registry is unreadable; refusing startup');
+  }
+
+  let value:unknown;
+  try {
+   value=JSON.parse(raw);
+  } catch {
+   throw new Error('Security identity registry contains invalid JSON; refusing startup');
+  }
+
+  if(!value||typeof value!=='object'||Array.isArray(value))
+   throw new Error('Security identity registry has an invalid structure');
+  const registry=value as Partial<Registry>;
+  if(registry.version!==1||!Array.isArray(registry.accounts))
+   throw new Error('Security identity registry has an unsupported schema');
+
+  const loaded=new Map<string,AccountRecord>();
+  for(const item of registry.accounts){
+   if(!item||typeof item!=='object')
+    throw new Error('Security identity registry contains an invalid account record');
+   const a=item as AccountRecord;
+   if(typeof a.id!=='string'||!a.id||
+      typeof a.username!=='string'||!a.username||
+      typeof a.displayName!=='string'||
+      (a.role!=='founder'&&a.role!=='user')||
+      typeof a.salt!=='string'||!a.salt||
+      typeof a.passwordHash!=='string'||!a.passwordHash||
+      typeof a.createdAt!=='string'||!a.createdAt||
+      typeof a.disabled!=='boolean')
+    throw new Error('Security identity registry contains an invalid account record');
+   if(loaded.has(a.id))
+    throw new Error('Security identity registry contains duplicate account IDs');
+   loaded.set(a.id,a);
+  }
+  this.accounts=loaded;
+ }
+ private persist(){fs.mkdirSync(path.dirname(SecurityIdentityEngine.file),{recursive:true});atomicWriteFileSync(SecurityIdentityEngine.file,JSON.stringify({version:1,accounts:[...this.accounts.values()]},null,2));}
  private bootstrapFounder(){
   const username=normalize(process.env.OI_FOUNDER_USERNAME||'DevObaydulbc');
   const password=process.env.OI_FOUNDER_PASSWORD;

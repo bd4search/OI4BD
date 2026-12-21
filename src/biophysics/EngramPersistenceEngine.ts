@@ -17,6 +17,8 @@
 
 import fs from 'fs';
 import path from 'path';
+import { DATA_DIRECTORY } from '../utils/dataDirectory';
+import { atomicWriteFileSync } from '../utils/atomicWriteFile';
 import { OrganicBrain } from './OrganicBrain';
 import { LinguisticCortex } from './LinguisticCortex';
 import { DocumentLearningEngine, type DocumentDetail } from './DocumentLearningEngine';
@@ -46,8 +48,8 @@ export interface EngramSnapshotData {
 }
 
 export class EngramPersistenceEngine {
-  private static readonly DATA_DIR = path.resolve(process.cwd(), 'data');
-  private static readonly ENGRAM_FILE = path.resolve(process.cwd(), 'data', 'organic_engram_snapshot.json');
+  private static readonly DATA_DIR = DATA_DIRECTORY;
+  private static readonly ENGRAM_FILE = path.join(DATA_DIRECTORY, 'organic_engram_snapshot.json');
   private static isInitialized = false;
 
   /**
@@ -103,7 +105,7 @@ export class EngramPersistenceEngine {
       };
 
       const jsonStr = JSON.stringify(snapshot, null, 2);
-      fs.writeFileSync(this.ENGRAM_FILE, jsonStr, 'utf-8');
+      atomicWriteFileSync(this.ENGRAM_FILE, jsonStr);
 
       devLogger.addLog(
         'success',
@@ -138,7 +140,7 @@ export class EngramPersistenceEngine {
 
       const fileContent = fs.readFileSync(this.ENGRAM_FILE, 'utf-8');
       if (!fileContent || fileContent.trim().length === 0) {
-        return false;
+        throw new Error('Engram snapshot exists but is empty; refusing fresh initialization.');
       }
 
       const snapshot: EngramSnapshotData = JSON.parse(fileContent);
@@ -188,7 +190,10 @@ export class EngramPersistenceEngine {
         'EngramPersistenceEngine',
         `এংগ্রাম লোড করতে ত্রুটি: ${err.message}`
       );
-      return false;
+      throw new Error(
+        `Engram snapshot recovery failed; refusing fresh initialization: ${err.message}`,
+        { cause: err },
+      );
     }
   }
 

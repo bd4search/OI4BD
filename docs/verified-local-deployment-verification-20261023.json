@@ -1,0 +1,16 @@
+{
+  "schema": "oi.deployment-preparation-verification.v1",
+  "date": "2026-10-23",
+  "userTerminalHttpProof": {"receiptWorkspaceRelative": "outputs/recovery-http-check-uY9lXQ/receipt.json", "exitCode": 0, "authenticatedHttpVerified": true, "testsPassed": 7, "testsFailed": 0, "testsSkipped": 0, "durationMs": 18723.8177},
+  "deploymentFileSafetyTests": {"command": "node --test scripts/local-release-files.test.mjs", "exitCode": 0, "passed": 5, "failed": 0, "durationMs": 201.4948},
+  "readOnlyPreflight": {"recordedRunning": true, "controllerVisible": false, "serverVisible": false, "cleanStopRecorded": false, "mutationsPerformed": false, "backupEstimateBytes": 23487113642, "requiredFreeBytes": 25902933871, "observedAvailableBytes": 113511817216},
+  "typecheckExitCode": 0,
+  "nodeSyntaxCheckExitCode": 0,
+  "isolatedClientBuild": {"exitCode": 0, "outputWorkspaceRelative": "outputs/deployment-ready-build-20261023-a", "entry": "index-CIr2tlMW.js", "browserRuntimeSmokeTested": false},
+  "sixStageDeploymentOrchestrationEndToEndTested": false,
+  "liveDistPromoted": false,
+  "liveServerRestarted": false,
+  "liveDeploymentPerformed": false,
+  "accountDataModified": false,
+  "wholeBrainRecoveryClaimed": false
+}

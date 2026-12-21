@@ -28,13 +28,15 @@ export const VerificationConsole: React.FC = () => {
       setIsRunning(false);
 
       const passed = updated.filter((r) => r.passed).length;
-      setActionToast(`✓ সমস্ত বায়োফিজিক্স টেস্ট সম্পন্ন! ${passed}/${updated.length} টেস্ট সফলভাবে উত্তীর্ণ।`);
+      setActionToast(`${passed === updated.length ? '✓' : '⚠'} পরীক্ষা সম্পন্ন: ${passed}/${updated.length} পাস, ${updated.length - passed} ব্যর্থ। এটি পূর্ণ biological validation নয়।`);
 
       devLogger.addLog(
         'cellular',
         'VerificationSuite',
-        `বায়োফিজিক্স ভ্যালিডেশন স্যুট সম্পন্ন: ${passed}/${updated.length} টেস্ট উত্তীর্ণ। সমস্ত সেলুলার সমীকরণ ও বায়োফিজিক্যাল থ্রেশহোল্ড যাচাইকৃত।`,
+        `বায়োফিজিক্স স্যুট: ${passed}/${updated.length} পাস, ${updated.length - passed} ব্যর্থ। ফল শুধু চালানো checks-এর জন্য; সম্পূর্ণ মস্তিষ্ক যাচাই নয়।`,
         {
+          axonProfile: 'cortical-geometry-hh-hybrid-v1',
+          biologicalValidationPassed: false,
           total: updated.length,
           passed,
           failed: updated.length - passed,
@@ -60,10 +62,10 @@ export const VerificationConsole: React.FC = () => {
           </div>
           <div>
             <h3 className="text-sm font-bold text-white">
-              সম্পূর্ণ বায়োফিজিক্স অটোমেটেড ভ্যালিডেশন স্যুট (Modules 1 - 12 Live Tests)
+              সীমিত বায়োফিজিক্স মডেল পরীক্ষাস্যুট (Modules 1 - 12)
             </h3>
             <p className="text-[11px] text-slate-400">
-              মানব মস্তিষ্কের সমস্ত সেলুলার, আণবিক ও সার্কিট মেকানিজমের লাইভ বৈজ্ঞানিক প্রমাণ
+              সীমিত software/model checks; পূর্ণ biological validation বা মানব মস্তিষ্কের প্রমাণ নয়
             </p>
           </div>
         </div>

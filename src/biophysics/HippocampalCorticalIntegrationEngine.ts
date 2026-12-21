@@ -23,6 +23,7 @@ export interface HippocampalCorticalState {
   patternCompletionSupport: number;
 }
 
+import {checkpointTree,checkpointRange} from './checkpointValidation';
 export class HippocampalCorticalIntegrationEngine {
   private state: HippocampalCorticalState = {
     hippocampalOutput: 0, corticalEngagement: 0, replayCoupling: 0,
@@ -57,6 +58,11 @@ export class HippocampalCorticalIntegrationEngine {
   }
 
   public getState(): HippocampalCorticalState { return { ...this.state }; }
+  public exportCheckpoint(){return {schema:'oi.hippocampal-cortical-integration.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<HippocampalCorticalIntegrationEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void {
     this.state = { hippocampalOutput: 0, corticalEngagement: 0, replayCoupling: 0, encodingDrive: 0, consolidationCoupling: 0, patternCompletionSupport: 0 };
   }

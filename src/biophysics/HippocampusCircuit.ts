@@ -20,8 +20,14 @@
 import { NeuralOscillator, type OscillatorState } from './NeuralOscillator';
 import { BiologicalMemorySubstrateEngine, type MemorySubstrateState } from './BiologicalMemorySubstrateEngine';
 import { HippocampalCorticalIntegrationEngine, type HippocampalCorticalState } from './HippocampalCorticalIntegrationEngine';
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+import {GrowingAssociativeMemory,type GrowingMemoryConfig} from './GrowingAssociativeMemory';
+import {AdaptiveAssemblyMemory} from './AdaptiveAssemblyMemory';
+import {AnatomicalLearningBridge,type AnatomicalLearningConfig} from './AnatomicalLearningBridge';
 
 export interface HippocampusState {
+  experienceMemory:ReturnType<GrowingAssociativeMemory['getState']>;
+  assemblies:ReturnType<AdaptiveAssemblyMemory['getState']>;
   timeMs: number;
   ecActivity: number[];
   dgActivity: number[];
@@ -34,6 +40,8 @@ export interface HippocampusState {
   oscillatorState: OscillatorState;
   memorySubstrate: MemorySubstrateState;
   hippocampalCorticalIntegration: HippocampalCorticalState;
+  ca3RecurrentWeights: number[][];
+  memoryLibrary: number[][];
 }
 
 export class HippocampusCircuit {
@@ -59,8 +67,14 @@ export class HippocampusCircuit {
   private oscillator: NeuralOscillator;
   private memorySubstrate: BiologicalMemorySubstrateEngine;
   private hippocampalCorticalIntegration: HippocampalCorticalIntegrationEngine;
+  private experienceMemory:GrowingAssociativeMemory;
+  private assemblies:AdaptiveAssemblyMemory;
+  private anatomy?:AnatomicalLearningBridge;
 
-  constructor() {
+  constructor(experienceCapacity:Partial<GrowingMemoryConfig>={},anatomy?:AnatomicalLearningConfig) {
+    this.experienceMemory=new GrowingAssociativeMemory(experienceCapacity);
+    this.assemblies=new AdaptiveAssemblyMemory(experienceCapacity);
+    if(anatomy)this.anatomy=new AnatomicalLearningBridge(anatomy);
     this.ecActivity = new Array(this.vectorSize).fill(0);
     this.dgActivity = new Array(this.vectorSize).fill(0);
     this.ca3Activity = new Array(this.vectorSize).fill(0);
@@ -97,6 +111,7 @@ export class HippocampusCircuit {
    * কোনো নতুন প্যাটার্ন হিপোক্যাম্পাসে সংরক্ষণ করা
    */
   public encodeMemory(pattern: number[]): { ec: number[]; dg: number[]; ca3: number[] } {
+    this.validatePattern(pattern);
     this.ecActivity = [...pattern];
 
     // ক) DG-তে প্যাটার্ন সেপারেশন
@@ -127,9 +142,9 @@ export class HippocampusCircuit {
     this.mismatchScore = 0.0;
 
     return {
-      ec: this.ecActivity,
-      dg: this.dgActivity,
-      ca3: this.ca3Activity,
+      ec: [...this.ecActivity],
+      dg: [...this.dgActivity],
+      ca3: [...this.ca3Activity],
     };
   }
 
@@ -137,11 +152,13 @@ export class HippocampusCircuit {
    * ৩. অটো-অ্যাসোসিয়েটিভ প্যাটার্ন কমপ্লিশন (CA3 Pattern Completion):
    * আংশিক বা নয়েজযুক্ত সংকেত (Partial Cue) থেকে রিকারেন্ট আকর্ষণ বলয়ের মাধ্যমে পূর্ণ স্মৃতি পুনর্গঠন
    */
-  public recallMemory(partialCue: number[]): {
+  public recallMemory(partialCue: number[], targetPattern?: number[]): {
     recalledPattern: number[];
     completionAccuracy: number;
     mismatchScore: number;
   } {
+    this.validatePattern(partialCue);
+    if(targetPattern!==undefined)this.validatePattern(targetPattern);
     this.ecActivity = [...partialCue];
     let state = [...partialCue];
 
@@ -181,13 +198,16 @@ export class HippocampusCircuit {
       if (acc > bestMatchAccuracy) bestMatchAccuracy = acc;
     }
 
-    this.lastAccuracy = this.memoryLibrary.length > 0 ? bestMatchAccuracy : 75.0;
+    const targetAccuracy = Array.isArray(targetPattern) && targetPattern.length === this.vectorSize
+      ? (targetPattern.reduce((matched, value, index) => matched + (value === this.ca3Activity[index] ? 1 : 0), 0) / this.vectorSize) * 100.0
+      : undefined;
+    this.lastAccuracy = targetAccuracy ?? (this.memoryLibrary.length > 0 ? bestMatchAccuracy : 75.0);
     if (this.memoryLibrary.length > 0) this.memorySubstrate.retrieve(`pattern-${Math.max(1, Math.min(this.memoryLibrary.length, 1))}`);
     this.ca1Activity = [...this.ca3Activity];
     this.subiculumOutput = [...this.ca1Activity];
 
     return {
-      recalledPattern: this.ca3Activity,
+      recalledPattern: [...this.ca3Activity],
       completionAccuracy: this.lastAccuracy,
       mismatchScore: this.mismatchScore,
     };
@@ -196,14 +216,23 @@ export class HippocampusCircuit {
   /**
    * ক্রমাগত সময় অতিবাহিত ও অসিলেশন সিমুলেশন
    */
-  public step(dt: number): HippocampusState {
+  public prepareAnatomicalFrame(dt:number){return dt===0?undefined:this.anatomy?.prepare(dt,this.assemblies);}
+  public step(dt: number,anatomicalFrame=this.prepareAnatomicalFrame(dt)): HippocampusState {
+    if(!Number.isFinite(dt)||dt<0||!Number.isFinite(this.timeMs+dt))throw new Error('Invalid hippocampal frame');
+    if(anatomicalFrame){
+      if(!this.anatomy||Math.abs(anatomicalFrame.cable.timeMs-(this.timeMs+dt))>1e-6||Math.abs(anatomicalFrame.assemblies.learner.timeMs-this.timeMs)>1e-6)throw new Error('Anatomical frame clock mismatch');
+      this.assemblies.validateCheckpoint(anatomicalFrame.assemblies);
+      this.anatomy.commit(anatomicalFrame);this.assemblies.importCheckpoint(anatomicalFrame.assemblies);
+    }
     this.timeMs += dt;
+    this.experienceMemory.step(dt);
+    this.assemblies.step(dt);
     const oscState = this.oscillator.step(dt, 1.2);
     const sleeping = oscState.currentBand === 'Delta (2Hz)' || oscState.currentBand === 'SWR (200Hz)';
     const memorySubstrate = this.memorySubstrate.step(dt, sleeping, 0.65);
     const hippocampalCorticalIntegration = this.hippocampalCorticalIntegration.step({
       dtMs: dt,
-      hippocampalActivity: Math.min(1, this.ca3Activity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize)),
+      hippocampalActivity: Math.max(this.experienceMemory.getState().recallDrive,this.assemblies.getState().recallDrive,Math.min(1, this.ca3Activity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize))),
       corticalActivity: Math.min(1, this.ca1Activity.reduce((a,b)=>a+b,0) / Math.max(1,this.vectorSize)),
       replayDrive: sleeping ? oscState.thetaPower : 0.15 * oscState.gammaPower,
       attentionGate: sleeping ? 0.2 : 0.7,
@@ -212,18 +241,22 @@ export class HippocampusCircuit {
     });
 
     return {
+      experienceMemory:this.experienceMemory.getState(),
+      assemblies:this.assemblies.getState(),
       timeMs: this.timeMs,
-      ecActivity: this.ecActivity,
-      dgActivity: this.dgActivity,
-      ca3Activity: this.ca3Activity,
-      ca1Activity: this.ca1Activity,
-      subiculumOutput: this.subiculumOutput,
+      ecActivity: [...this.ecActivity],
+      dgActivity: [...this.dgActivity],
+      ca3Activity: [...this.ca3Activity],
+      ca1Activity: [...this.ca1Activity],
+      subiculumOutput: [...this.subiculumOutput],
       lastRecallAccuracy: this.lastAccuracy,
       mismatchScore: this.mismatchScore,
       storedMemoriesCount: this.memoryLibrary.length,
       oscillatorState: oscState,
       memorySubstrate,
       hippocampalCorticalIntegration,
+      ca3RecurrentWeights: this.ca3RecurrentWeights.map((row) => [...row]),
+      memoryLibrary: this.memoryLibrary.map((v) => [...v]),
     };
   }
 
@@ -233,18 +266,22 @@ export class HippocampusCircuit {
 
   public getState(): HippocampusState {
     return {
+      experienceMemory:this.experienceMemory.getState(),
+      assemblies:this.assemblies.getState(),
       timeMs: this.timeMs,
-      ecActivity: this.ecActivity,
-      dgActivity: this.dgActivity,
-      ca3Activity: this.ca3Activity,
-      ca1Activity: this.ca1Activity,
-      subiculumOutput: this.subiculumOutput,
+      ecActivity: [...this.ecActivity],
+      dgActivity: [...this.dgActivity],
+      ca3Activity: [...this.ca3Activity],
+      ca1Activity: [...this.ca1Activity],
+      subiculumOutput: [...this.subiculumOutput],
       lastRecallAccuracy: this.lastAccuracy,
       mismatchScore: this.mismatchScore,
       storedMemoriesCount: this.memoryLibrary.length,
-      oscillatorState: this.oscillator.step(0),
+      oscillatorState: this.oscillator.getState(),
       memorySubstrate: this.memorySubstrate.getState(),
       hippocampalCorticalIntegration: this.hippocampalCorticalIntegration.getState(),
+      ca3RecurrentWeights: this.ca3RecurrentWeights.map((row) => [...row]),
+      memoryLibrary: this.memoryLibrary.map((v) => [...v]),
     };
   }
 
@@ -263,6 +300,14 @@ export class HippocampusCircuit {
    * বায়োলজিক্যাল এংগ্রাম স্ন্যাপশট থেকে স্মৃতি পুনরুদ্ধার (Rehydration)
    */
   public importEngramState(state: { ca3Weights?: number[][]; memoryLibrary?: number[][]; lastAccuracy?: number }): void {
+    // Validate the entire legacy partial payload before changing any field.
+    if(!state||typeof state!=='object')throw new Error('Invalid legacy engram payload');
+    if(state.ca3Weights!==undefined)this.validateWeights(state.ca3Weights);
+    if(state.memoryLibrary!==undefined){
+      if(!Array.isArray(state.memoryLibrary))throw new Error('Invalid memory library');
+      for(const pattern of state.memoryLibrary)this.validatePattern(pattern);
+    }
+    if(state.lastAccuracy!==undefined)checkpointRange([state.lastAccuracy],0,100);
     if (state.ca3Weights && Array.isArray(state.ca3Weights)) {
       this.ca3RecurrentWeights = state.ca3Weights.map((row) => [...row]);
     }
@@ -274,7 +319,76 @@ export class HippocampusCircuit {
     }
   }
 
+  /** Complete state for this reduced eight-feature owner, not human memory. */
+  public learnExperience(input:unknown){return this.experienceMemory.learn(input);}
+  public recallExperience(input:unknown,topK?:number){return this.experienceMemory.recall(input,topK);}
+  public getExperienceMemory():GrowingAssociativeMemory{return this.experienceMemory;}
+  public observeExperience(input:unknown){return this.assemblies.observe(input);}
+  public recallAssembly(input:unknown){return this.assemblies.recall(input);}
+  public getAssemblies(){return this.assemblies;}
+  public exportLearningContent(){return {schema:'oi.hippocampal-learning-content.v1' as const,
+    guided:this.experienceMemory.exportLearnedContent(),assemblies:this.assemblies.exportLearnedContent()};}
+  public validateLearningContent(input:unknown):ReturnType<HippocampusCircuit['exportLearningContent']>{
+    const raw=input as ReturnType<HippocampusCircuit['exportLearningContent']>;
+    if(!raw)throw new Error('Missing hippocampal learning content');
+    return checkpointTree(raw,{schema:'oi.hippocampal-learning-content.v1' as const,
+      guided:this.experienceMemory.validateLearnedContent(raw.guided),assemblies:this.assemblies.validateLearnedContent(raw.assemblies)});
+  }
+  public importLearningContent(input:unknown){
+    const cp=this.validateLearningContent(input);this.experienceMemory.importLearnedContent(cp.guided);this.assemblies.importLearnedContent(cp.assemblies);
+  }
+  public queueAnatomicalInput(input:ReadonlyMap<string,number>,learn:boolean){if(!this.anatomy)throw new Error('Anatomical circuit not configured');this.anatomy.queue(input,learn);}
+  public getAnatomicalState(){return this.anatomy?.getState();}
+  public exportCheckpoint(){return {schema:'oi.hippocampus-circuit.v3' as const,vectorSize:this.vectorSize,timeMs:this.timeMs,
+    activity:{ec:[...this.ecActivity],dg:[...this.dgActivity],ca3:[...this.ca3Activity],ca1:[...this.ca1Activity],subiculum:[...this.subiculumOutput]},
+    weights:this.ca3RecurrentWeights.map(row=>[...row]),memoryLibrary:this.memoryLibrary.map(row=>[...row]),
+    lastAccuracy:this.lastAccuracy,mismatchScore:this.mismatchScore,
+    children:{anatomy:this.anatomy?{enabled:true as const,state:this.anatomy.exportCheckpoint()}:{enabled:false as const},assemblies:this.assemblies.exportCheckpoint(),experience:this.experienceMemory.exportCheckpoint(),oscillator:this.oscillator.exportCheckpoint(),memory:this.memorySubstrate.exportCheckpoint(),
+      corticalIntegration:this.hippocampalCorticalIntegration.exportCheckpoint()}};}
+  public validateCheckpoint(input:unknown):ReturnType<HippocampusCircuit['exportCheckpoint']>{
+    const raw=input as ReturnType<HippocampusCircuit['exportCheckpoint']>;
+    if(!raw||raw.vectorSize!==this.vectorSize||!Number.isFinite(raw.timeMs)||raw.timeMs<0||!raw.activity||
+      !Array.isArray(raw.memoryLibrary))throw new Error('Invalid hippocampal checkpoint dimension/clock');
+    for(const [key,vector] of Object.entries(raw.activity)){
+      this.validatePattern(vector);
+      if(key!=='ec')checkpointRange(vector,0,1);
+    }
+    this.validateWeights(raw.weights);
+    const memoryLibrary=Array.from(raw.memoryLibrary,vector=>{this.validatePattern(vector);return [...vector];});
+    if(raw.children?.anatomy?.enabled!==!!this.anatomy)throw new Error('Anatomical owner configuration mismatch');
+    const anatomy=this.anatomy?{enabled:true as const,state:this.anatomy.validateCheckpoint((raw.children.anatomy as {state:unknown}).state)}:{enabled:false as const};
+    const cp=checkpointTree(raw,{...this.exportCheckpoint(),memoryLibrary,
+      children:{anatomy,assemblies:this.assemblies.validateCheckpoint(raw.children?.assemblies),experience:this.experienceMemory.validateCheckpoint(raw.children?.experience),oscillator:this.oscillator.validateCheckpoint(raw.children?.oscillator),
+        memory:this.memorySubstrate.validateCheckpoint(raw.children?.memory),
+        corticalIntegration:this.hippocampalCorticalIntegration.validateCheckpoint(raw.children?.corticalIntegration)}});
+    checkpointRange([cp.lastAccuracy,cp.mismatchScore],0,100);
+    if([...(cp.children.anatomy.enabled?[cp.children.anatomy.state.cable.timeMs]:[]),cp.children.assemblies.learner.timeMs,cp.children.experience.timeMs,cp.children.oscillator.timeMs,cp.children.memory.timeMs].some(t=>Math.abs(t-cp.timeMs)>1e-6))
+      throw new Error('Hippocampal child clock mismatch');return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    if(cp.children.anatomy.enabled)this.anatomy!.importCheckpoint(cp.children.anatomy.state);
+    this.assemblies.importCheckpoint(cp.children.assemblies);
+    this.experienceMemory.importCheckpoint(cp.children.experience);
+    this.oscillator.importCheckpoint(cp.children.oscillator);this.memorySubstrate.importCheckpoint(cp.children.memory);
+    this.hippocampalCorticalIntegration.importCheckpoint(cp.children.corticalIntegration);
+    this.timeMs=cp.timeMs;this.ecActivity=cp.activity.ec;this.dgActivity=cp.activity.dg;this.ca3Activity=cp.activity.ca3;
+    this.ca1Activity=cp.activity.ca1;this.subiculumOutput=cp.activity.subiculum;
+    this.ca3RecurrentWeights=cp.weights;this.memoryLibrary=cp.memoryLibrary;this.lastAccuracy=cp.lastAccuracy;this.mismatchScore=cp.mismatchScore;
+  }
+  private validatePattern(pattern:unknown):asserts pattern is number[]{
+    if(!Array.isArray(pattern)||pattern.length!==this.vectorSize)throw new Error('Expected eight-feature memory vector');
+    // DocumentLearningEngine emits signed, normalized eight-feature vectors.
+    checkpointTree(pattern,new Array(this.vectorSize).fill(0));checkpointRange(pattern,-1,1);
+  }
+  private validateWeights(weights:unknown):asserts weights is number[][]{
+    if(!Array.isArray(weights)||weights.length!==this.vectorSize)throw new Error('Expected eight-by-eight CA3 matrix');
+    const matrix=checkpointTree(weights,Array.from({length:this.vectorSize},()=>new Array(this.vectorSize).fill(0)));
+    for(const row of matrix)checkpointRange(row,0,2.5);
+  }
   public reset(): void {
+    this.anatomy?.reset();this.assemblies.reset();
+    this.experienceMemory.reset();
     this.timeMs = 0;
     this.ecActivity.fill(0);
     this.dgActivity.fill(0);

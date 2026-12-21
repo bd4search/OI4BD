@@ -23,7 +23,14 @@ export interface SynapticStateMemoryState {
   memoryPersistence: number;
 }
 
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+
 export class SynapticStateMemoryEngine {
+  public exportCheckpoint(){return {schema:'oi.synaptic-state-memory.v1' as const,state:{...this.state}};}
+  public validateCheckpoint(input:unknown):ReturnType<SynapticStateMemoryEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   private state: SynapticStateMemoryState = this.empty();
 
   public step(input: SynapticStateMemoryInput): SynapticStateMemoryState {

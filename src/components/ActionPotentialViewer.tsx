@@ -64,7 +64,7 @@ export const ActionPotentialViewer: React.FC = () => {
         setActionToast(
           res.passedSpikeThreshold
             ? `⚡ স্পাইক সফল! পিক: ${res.peakVoltageMv.toFixed(2)} mV (এটিপি খরচ: -${res.totalAtpConsumed.toFixed(1)} u)`
-            : `⚠️ সাব-থ্রেশহোল্ড! ভোল্টেজ -৫৫ mV থ্রেশহোল্ড অতিক্রম করেনি (${res.peakVoltageMv.toFixed(2)} mV)`
+            : `⚠️ নির্ধারিত +২০ mV spike criterion পূরণ হয়নি (${res.peakVoltageMv.toFixed(2)} mV)`
         );
         setTimeout(() => setActionToast(null), 3500);
       }

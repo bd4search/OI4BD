@@ -140,6 +140,36 @@ export class Thalamus {
   }
 
   public getState(): ThalamusState { return this.step({ dtMs: 0 }); }
+
+  /** Restore the complete thalamic relay state without advancing dynamics. */
+  public importState(state: ThalamusState): void {
+    if (!state || !Number.isFinite(state.timeMs) || state.timeMs < 0) {
+      throw new Error('Invalid thalamic timeMs.');
+    }
+    const ids = [...this.nuclei.keys()];
+    if (!state.nuclei || typeof state.nuclei !== 'object' ||
+        Object.keys(state.nuclei).length !== ids.length ||
+        ids.some((id) => !Object.prototype.hasOwnProperty.call(state.nuclei, id))) {
+      throw new Error('Invalid thalamic nuclei set.');
+    }
+    const scalars = [state.reticularInhibition, state.sensoryRelay, state.higherOrderRelay,
+      state.motorRelay, state.cognitiveRelay, state.arousalRelay, state.thalamocorticalGate,
+      state.corticothalamicFeedback, state.thalamicIntegration];
+    if (scalars.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) {
+      throw new Error('Invalid thalamic relay scalar.');
+    }
+    if (!['tonic', 'burst', 'gated'].includes(state.relayMode)) throw new Error('Invalid relay mode.');
+    for (const id of ids) {
+      const n = state.nuclei[id];
+      const current = this.nuclei.get(id)!;
+      if (!n || n.id !== id || n.kind !== current.kind) throw new Error(`Invalid thalamic nucleus: ${id}.`);
+      const values = [n.activity, n.relayDrive, n.corticothalamicDrive, n.inhibitoryDrive, n.burstProbability, n.tonicTransmission];
+      if (values.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) throw new Error(`Invalid thalamic value: ${id}.`);
+    }
+    this.timeMs = state.timeMs;
+    for (const id of ids) this.nuclei.set(id, { ...state.nuclei[id] });
+  }
+
   public reset(): void {
     this.timeMs = 0;
     for (const n of this.nuclei.values()) {

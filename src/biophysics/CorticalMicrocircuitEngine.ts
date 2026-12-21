@@ -4,6 +4,7 @@
  * Reduced-order population dynamics for excitatory pyramidal neurons and
  * PV/SST/VIP inhibitory classes. Connectivity remains owned by NeuralCircuit.
  */
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export interface MicrocircuitInput {
   dtMs: number;
   pyramidalActivity: number;
@@ -52,5 +53,11 @@ export class CorticalMicrocircuitEngine {
     return { ...this.state };
   }
   public getState(): CorticalMicrocircuitState { return { ...this.state }; }
+  public exportCheckpoint(){return {schema:'oi.cortical-microcircuit.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<CorticalMicrocircuitEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint()),{gainControl,...fractions}=cp.state;
+    checkpointRange(Object.values(fractions),0,1);checkpointRange([gainControl],.25,2);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void { this.state = { excitatoryDrive: 0,pvInhibition: 0,sstInhibition: 0,vipDisinhibition: 0,netDrive: 0,eiBalance: 0.5,gainControl: 1,recurrentAmplification: 0,synchronyIndex: 0 }; }
 }

@@ -10,6 +10,7 @@
  */
 
 import { GpcrReceptor } from './GpcrReceptor';
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 
 export type PostsynapticReceptorType = 'AMPA' | 'NMDA' | 'GABA-A' | 'GABA-B';
 
@@ -91,6 +92,25 @@ const DEFAULTS: Record<PostsynapticReceptorType, Omit<PostsynapticReceptorConfig
 };
 
 export class PostsynapticReceptorEngine {
+  public exportCheckpoint(){
+    return {schema:'oi.postsynaptic-receptor.v1' as const,config:{...this.config},
+      runtime:{ligandBoundFraction:this.ligandBoundFraction,openingFraction:this.openingFraction,
+        desensitizationFraction:this.desensitizationFraction,metabotropicInhibitionFraction:this.metabotropicInhibitionFraction},
+      gpcr:this.gpcr?[this.gpcr.exportCheckpoint()]:[],lastResult:{...this.lastResult}};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<PostsynapticReceptorEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());compatibleConfig(cp.config,this.config);
+    checkpointRange(Object.values(cp.runtime),0,1);
+    if(this.gpcr){const staged=new GpcrReceptor(this.gpcr.exportCheckpoint().config);staged.importCheckpoint(cp.gpcr[0]);}
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    if(this.gpcr)this.gpcr.importCheckpoint(cp.gpcr[0]);
+    this.ligandBoundFraction=cp.runtime.ligandBoundFraction;this.openingFraction=cp.runtime.openingFraction;
+    this.desensitizationFraction=cp.runtime.desensitizationFraction;
+    this.metabotropicInhibitionFraction=cp.runtime.metabotropicInhibitionFraction;this.lastResult=cp.lastResult;
+  }
   private readonly config: PostsynapticReceptorConfig;
   private ligandBoundFraction = 0;
   private openingFraction = 0;
@@ -129,10 +149,12 @@ export class PostsynapticReceptorEngine {
     ligandConcentrationMm: number,
     membraneVoltageMv: number,
     dtMs: number,
+    chlorideReversalMv?:number,
   ): PostsynapticReceptorResult {
     if (!Number.isFinite(ligandConcentrationMm) || ligandConcentrationMm < 0) {
       throw new Error('ligandConcentrationMm must be finite and non-negative');
     }
+    if (chlorideReversalMv!==undefined&&!Number.isFinite(chlorideReversalMv))throw Error('Finite chloride reversal required');
     if (!Number.isFinite(membraneVoltageMv)) {
       throw new Error('membraneVoltageMv must be finite');
     }
@@ -180,7 +202,7 @@ export class PostsynapticReceptorEngine {
     const synapticCurrentNa =
       this.config.maxConductanceUs *
       effectivePermeability *
-      (membraneVoltageMv - this.config.reversalPotentialMv);
+      (membraneVoltageMv - (this.config.type==='GABA-A'?chlorideReversalMv??this.config.reversalPotentialMv:this.config.reversalPotentialMv));
 
     const calciumCurrentNa = this.config.type === 'NMDA'
       ? synapticCurrentNa * 0.1

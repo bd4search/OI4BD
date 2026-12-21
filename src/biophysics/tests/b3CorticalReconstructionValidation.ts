@@ -33,6 +33,9 @@ assert((result?.activations||[]).every(x=>x.consolidationStrength>0),'B3: recons
 assert((result?.activations||[]).some(x=>x.corticalCoverage>0),'B3: cortical reconstruction has zero regional coverage');
 assert((result?.activations||[]).some(x=>Object.values(x.regionActivations).some(v=>v>0)),'B3: no association-cortex activation was reconstructed');
 
+const unrelated = engine.reconstructKnowledge('NewWorld integration connectivity check', 4);
+assert(unrelated === null, 'B3: unrelated query incorrectly recalled asthma facts');
+
 const exported=engine.exportCellularLearningState();
 const restoredBrain=new OrganicBrain();
 const restoredCortex=new LinguisticCortex(restoredBrain);

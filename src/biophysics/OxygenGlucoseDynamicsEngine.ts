@@ -1,3 +1,5 @@
+/** Legacy normalized regulatory indicators. Actual molecule pools/ATP production
+ * now live in CellularRespiration and CircuitState.neuronMetabolism. */
 export interface OxygenGlucoseDynamicsInput {
   dtMs:number;
   cerebralBloodFlow:number;
@@ -24,6 +26,7 @@ export interface OxygenGlucoseDynamicsState {
 }
 const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const s=(x:number,t:number,dt:number,tau=180)=>x+(t-x)*(1-Math.exp(-dt/tau));
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class OxygenGlucoseDynamicsEngine {
   private state:OxygenGlucoseDynamicsState={
     oxygenPool:1,glucosePool:1,oxygenConsumption:0,glucoseConsumption:0,
@@ -31,10 +34,13 @@ export class OxygenGlucoseDynamicsEngine {
     energeticSufficiency:1,oxygenExtraction:0,metabolicDebt:0
   };
   public step(i:OxygenGlucoseDynamicsInput):OxygenGlucoseDynamicsState {
-    const dt=Math.max(.1,i.dtMs), flow=c(i.cerebralBloodFlow);
+    if (!Object.values(i).every(Number.isFinite) || i.dtMs < 0) throw new Error('Finite metabolic signals and non-negative dt required');
+    if (i.dtMs === 0) return this.getState();
+    const dt=i.dtMs;
     const activity=c(i.neuronalActivity), syn=c(i.synapticDemand), ca=c(i.calciumDemand);
     const demand=c(.45*activity+.35*syn+.20*ca);
-    const o2=c(i.oxygenDelivery)*flow, glucose=c(i.glucoseDelivery)*flow;
+    // Delivered fractions already include flow in NeurovascularCouplingEngine.
+    const o2=c(i.oxygenDelivery), glucose=c(i.glucoseDelivery);
     const capacity=c(i.mitochondrialCapacity), reserve=c(i.metabolicReserve);
     const oxygenNeed=c(demand*(0.65+0.35*capacity));
     const glucoseNeed=c(demand*(0.70+0.30*capacity));
@@ -51,5 +57,11 @@ export class OxygenGlucoseDynamicsEngine {
     return this.getState();
   }
   public getState():OxygenGlucoseDynamicsState{return {...this.state};}
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.oxygen-glucose-regulation.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<OxygenGlucoseDynamicsEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={oxygenPool:1,glucosePool:1,oxygenConsumption:0,glucoseConsumption:0,oxidativeMetabolism:1,anaerobicSupport:0,substrateAvailability:1,energeticSufficiency:1,oxygenExtraction:0,metabolicDebt:0};}
 }

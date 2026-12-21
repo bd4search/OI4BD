@@ -69,6 +69,24 @@ export class Amygdala {
     };
   }
 
+  /** Restore emotional and conditioned-response state without advancing dynamics. */
+  public importState(state: AmygdalaState): void {
+    if (!state ||
+        !Number.isFinite(state.fearLevel) || state.fearLevel < 0 || state.fearLevel > 1 ||
+        !Number.isFinite(state.emotionalValence) || state.emotionalValence < -1 || state.emotionalValence > 1 ||
+        !Number.isFinite(state.salienceArousal) || state.salienceArousal < 0 || state.salienceArousal > 1 ||
+        !Number.isFinite(state.conditionedResponseStrength) ||
+        state.conditionedResponseStrength < 0 || state.conditionedResponseStrength > 1 ||
+        typeof state.isThreatDetected !== 'boolean' ||
+        state.isThreatDetected !== (state.fearLevel > 0.5)) {
+      throw new Error('Invalid amygdala state.');
+    }
+    this.fearLevel = state.fearLevel;
+    this.emotionalValence = state.emotionalValence;
+    this.salienceArousal = state.salienceArousal;
+    this.csUsAssociationWeight = state.conditionedResponseStrength;
+  }
+
   public getFearLevel(): number {
     return this.fearLevel;
   }

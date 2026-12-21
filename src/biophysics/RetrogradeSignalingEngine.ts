@@ -51,7 +51,23 @@ const DEFAULT_CONFIG: RetrogradeSignalingConfig = {
   noPresynapticModulationMax: 0.25,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class RetrogradeSignalingEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.RetrogradeSignalingEngine.v1' as const,config:{...this.config},runtime:structuredClone({twoAgFraction:this.twoAgFraction,noFraction:this.noFraction,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<RetrogradeSignalingEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.twoAgFraction,cp.runtime.noFraction,cp.runtime.lastResult.totalPresynapticReleaseSuppression],0,1);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.twoAgFraction=cp.runtime.twoAgFraction;this.noFraction=cp.runtime.noFraction;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: RetrogradeSignalingConfig;
   private twoAgFraction = 0;
   private noFraction = 0;

@@ -25,6 +25,7 @@ export interface NeurovascularCouplingState {
 }
 const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const s=(x:number,t:number,dt:number,tau=120)=>x+(t-x)*(1-Math.exp(-dt/tau));
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class NeurovascularCouplingEngine {
   private state:NeurovascularCouplingState={
     neuralActivity:0,metabolicDemand:0,vascularTone:.5,cerebralBloodFlow:.5,
@@ -32,7 +33,9 @@ export class NeurovascularCouplingEngine {
     astrocyteVascularSupport:0,flowMetabolismMismatch:0,vascularStress:0
   };
   public step(i:NeurovascularCouplingInput):NeurovascularCouplingState {
-    const dt=Math.max(.1,i.dtMs), activity=c(i.neuronalActivity), demand=c(i.metabolicDemand);
+    if (!Object.values(i).every(Number.isFinite) || i.dtMs < 0) throw new Error('Finite vascular signals and non-negative dt required');
+    if (i.dtMs === 0) return this.getState();
+    const dt=i.dtMs, activity=c(i.neuronalActivity), demand=c(i.metabolicDemand);
     const oxygen=c(i.oxygenAvailability), glucose=c(i.glucoseAvailability);
     const astro=c(i.astrocyteSupport), inflammation=c(i.inflammation), co2=c(i.carbonDioxideSignal);
     const attention=c(i.attentionGain,0,1.5);
@@ -51,5 +54,11 @@ export class NeurovascularCouplingEngine {
     return this.getState();
   }
   public getState():NeurovascularCouplingState{return {...this.state};}
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.neurovascular-coupling.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<NeurovascularCouplingEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={neuralActivity:0,metabolicDemand:0,vascularTone:.5,cerebralBloodFlow:.5,neurovascularResponse:0,oxygenDelivery:1,glucoseDelivery:1,astrocyteVascularSupport:0,flowMetabolismMismatch:0,vascularStress:0};}
 }

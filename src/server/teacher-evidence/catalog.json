@@ -1,0 +1,730 @@
+{
+  "version": 1,
+  "scope": "finite-curator-reviewed-reference-curriculum-not-an-encyclopedia",
+  "sources": [
+    {
+      "id": "nist-mean",
+      "url": "https://csrc.nist.gov/glossary/term/mean",
+      "title": "NIST mean definition",
+      "file": "nist-mean.txt",
+      "sha256": "847b39f7a303c61f92d682a2d64f7cf6a28e5cda0e338ef6598649ada9eddded",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "imo-malacca",
+      "url": "https://www.imo.org/en/mediacentre/hottopics/pages/faq-safety-of-straits-used-for-international-navigation-.aspx",
+      "title": "IMO navigation FAQ",
+      "file": "imo-malacca.txt",
+      "sha256": "2daef59666d0496b499060fd2e736d8dae38778a0a742ec97e1f2737a4ef7643",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "nist-bit",
+      "url": "https://csrc.nist.gov/glossary/term/bit",
+      "title": "NIST bit definition",
+      "file": "nist-bit.txt",
+      "sha256": "71f75bb82053982d3ab4717ca65683d74ca3d0a7f7e1dc8c7155c532a78e5370",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "nhlbi-heart",
+      "url": "https://www.nhlbi.nih.gov/health/heart",
+      "title": "NHLBI how the heart works",
+      "file": "nhlbi-heart.txt",
+      "sha256": "2c08aa25c72dfe88f4c53e7555abb6d06b0dfda1605c2db0d3da126d83141df4",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "usgs-condensation",
+      "url": "https://www.usgs.gov/water-science-school/science/condensation-and-water-cycle?page=1",
+      "title": "USGS condensation",
+      "file": "usgs-condensation.txt",
+      "sha256": "195dd498d31d28b854bb491d9d238de5fd0e78dacb37dc641bc26d91e6a49f54",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "nasa-orbits",
+      "url": "https://science.nasa.gov/learn/basics-of-space-flight/chapter3-3/",
+      "title": "NASA gravity and mechanics",
+      "file": "nasa-orbits.txt",
+      "sha256": "06f7ffb23bbdaa9ba531b0ae7febf95ff443a85f9a1b8205d9ae9dd2ccffe23b",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "archives-declaration",
+      "url": "https://www.archives.gov/historical-docs/declaration",
+      "title": "National Archives Declaration",
+      "file": "archives-declaration.txt",
+      "sha256": "9534ac192dcfb666238da1e61f8f10bd16e47c5825a24d328ad5d410bf78c002",
+      "snapshotKind": "curator-reviewed-excerpt",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-excerpt-not-a-publisher-signature"
+    },
+    {
+      "id": "nei-eye",
+      "url": "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work",
+      "title": "NEI How the Eyes Work",
+      "file": "nei-eye.txt",
+      "sha256": "b4442980aca83e1f40244a82838104de5aea5f2c280f20395585c2cf609f0f96",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "nidcd-hearing",
+      "url": "https://www.nidcd.nih.gov/health/how-do-we-hear",
+      "title": "NIDCD How Do We Hear?",
+      "file": "nidcd-hearing.txt",
+      "sha256": "9c6603cc64ee228cced073724e7c713ab5b2cbb84365fbce0bd8b09091c55bc0",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "nidcd-voice",
+      "url": "https://www.nidcd.nih.gov/health/taking-care-your-voice",
+      "title": "NIDCD Taking Care of Your Voice: What is voice?",
+      "file": "nidcd-voice.txt",
+      "sha256": "a2be046571509ad179ae7fe32ce350014c89ce01a5cb0dd22450faba5317495d",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "nasa-sun",
+      "url": "https://science.nasa.gov/sun/facts/",
+      "title": "NASA Sun Facts: Structure",
+      "file": "nasa-sun.txt",
+      "sha256": "f639d52be815427e9891093552b1e4a1018d288a19b0463e7ea99af509baf72c",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "nidcd-language",
+      "url": "https://www.nidcd.nih.gov/news/multimedia/voice-speech-language-what-are-they-text-version",
+      "title": "NIDCD Voice, Speech, and Language: Text Version",
+      "file": "nidcd-language.txt",
+      "sha256": "c122e3622de633565f92ca99639c889330b73f82e7c701c37f961cca4377f7fa",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "openstax-arguments",
+      "url": "https://openstax.org/books/introduction-philosophy/pages/5-3-arguments",
+      "title": "OpenStax Introduction to Philosophy 5.3 Arguments",
+      "file": "openstax-arguments.txt",
+      "sha256": "f583f7911f12bf0c66576df1dd98553a37d75ac8b38e82a7dd89249747b572e3",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    },
+    {
+      "id": "oak-gears",
+      "url": "https://www.thenational.academy/teachers/programmes/science-primary-ks2/units/forces-including-simple-machines/lessons/how-gears-can-help-us",
+      "title": "Oak National Academy How gears can help us",
+      "file": "oak-gears.txt",
+      "sha256": "4a8af9634be0fcd7982542614ab56442c862d483adc74cc8b99d24e647a974a4",
+      "snapshotKind": "curator-reviewed-paraphrase",
+      "reviewedAt": "2026-11-02",
+      "authority": "primary-publisher",
+      "authenticityScope": "manually-cross-checked-published-content-not-a-publisher-signature"
+    }
+  ],
+  "cards": [
+    {
+      "id": "mean-definition",
+      "source": "nist-mean",
+      "tags": [
+        "arithmetic",
+        "math",
+        "scientific",
+        "measurement",
+        "average",
+        "mean"
+      ],
+      "key": "How is an arithmetic mean calculated?",
+      "value": "For a non-empty data set, the arithmetic mean is the sum of its values divided by their count.",
+      "aliases": []
+    },
+    {
+      "id": "mean-singleton",
+      "source": "nist-mean",
+      "tags": [
+        "arithmetic",
+        "math",
+        "scientific",
+        "measurement",
+        "average",
+        "mean"
+      ],
+      "key": "What is the minimum number of values needed to calculate an arithmetic mean?",
+      "value": "One value is sufficient: the arithmetic mean of [5] is 5 divided by 1, which equals 5.",
+      "aliases": [
+        "What is the minimum number of measurements required to calculate the average of a set of data?",
+        "What is the minimum number of measurements required to determine the average of a set of data?"
+      ]
+    },
+    {
+      "id": "malacca-location",
+      "source": "imo-malacca",
+      "tags": [
+        "geography",
+        "strait",
+        "malacca",
+        "ocean"
+      ],
+      "key": "Where is the Strait of Malacca?",
+      "value": "The Strait of Malacca lies between the Malay Peninsula and the Indonesian island of Sumatra; it does not separate Asia from Africa.",
+      "aliases": [
+        "What is the name of the strait that connects the Pacific Ocean to the Indian Ocean and separates Asia from Africa?"
+      ]
+    },
+    {
+      "id": "bit-definition",
+      "source": "nist-bit",
+      "tags": [
+        "computing",
+        "computer",
+        "data",
+        "programming",
+        "binary"
+      ],
+      "key": "What is a bit?",
+      "value": "A bit is a binary digit that can have the value 0 or 1.",
+      "aliases": [
+        "How would you define a bit?"
+      ]
+    },
+    {
+      "id": "heart-function",
+      "source": "nhlbi-heart",
+      "tags": [
+        "human",
+        "anatomy",
+        "physiology",
+        "biology",
+        "heart"
+      ],
+      "key": "What does the human heart pump?",
+      "value": "The human heart pumps blood through the body.",
+      "aliases": [
+        "মানুষের হৃদপিণ্ড কী পাম্প করে?",
+        "manusher heart ki pump kore?"
+      ]
+    },
+    {
+      "id": "condensation-change",
+      "source": "usgs-condensation",
+      "tags": [
+        "earth",
+        "science",
+        "water",
+        "chemistry",
+        "weather",
+        "condensation"
+      ],
+      "key": "What happens to water vapor during condensation?",
+      "value": "During condensation, water vapor changes into liquid water.",
+      "aliases": [
+        "ঘনীভবনের ফলে জলীয় বাষ্প কী হয়?",
+        "ghonibhobone joliyo bashpo ki hoy?"
+      ]
+    },
+    {
+      "id": "condensation-opposite",
+      "source": "usgs-condensation",
+      "tags": [
+        "earth",
+        "water",
+        "chemistry",
+        "weather"
+      ],
+      "key": "Which water-cycle process is the opposite of evaporation?",
+      "value": "Condensation is the opposite of evaporation.",
+      "aliases": []
+    },
+    {
+      "id": "planet-orbit-shape",
+      "source": "nasa-orbits",
+      "tags": [
+        "astronomy",
+        "physics",
+        "planets",
+        "gravity",
+        "solar"
+      ],
+      "key": "What is the shape of a planet orbit in Kepler first law?",
+      "value": "In Kepler first law, a planet follows an elliptical orbit with the Sun at one focus.",
+      "aliases": []
+    },
+    {
+      "id": "declaration-adopted",
+      "source": "archives-declaration",
+      "tags": [
+        "history",
+        "historical",
+        "independence"
+      ],
+      "key": "When did the Continental Congress adopt the Declaration of Independence?",
+      "value": "The Continental Congress adopted the Declaration of Independence on July 4, 1776.",
+      "aliases": []
+    },
+    {
+      "id": "eye-cornea",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "What does the cornea do with incoming light?",
+      "value": "The cornea bends incoming light to help focus it.",
+      "aliases": []
+    },
+    {
+      "id": "eye-pupil",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "What is the pupil?",
+      "value": "The pupil is the opening through which light enters the eye.",
+      "aliases": []
+    },
+    {
+      "id": "eye-iris",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "What does the iris control?",
+      "value": "The iris controls how much light enters through the pupil.",
+      "aliases": []
+    },
+    {
+      "id": "eye-lens",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "Where do the lens and cornea focus light?",
+      "value": "The lens and cornea work together to focus light on the retina.",
+      "aliases": []
+    },
+    {
+      "id": "eye-photoreceptors",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "What do retinal photoreceptors convert light into?",
+      "value": "Retinal photoreceptors convert light into electrical signals.",
+      "aliases": []
+    },
+    {
+      "id": "eye-nerve",
+      "source": "nei-eye",
+      "tags": [
+        "eye",
+        "eyes",
+        "vision",
+        "biology",
+        "anatomy",
+        "চোখ",
+        "দৃষ্টি"
+      ],
+      "key": "Which nerve carries retinal signals to the brain?",
+      "value": "The optic nerve carries electrical signals from the retina to the brain.",
+      "aliases": []
+    },
+    {
+      "id": "ear-eardrum",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What makes the eardrum vibrate?",
+      "value": "Incoming sound waves make the eardrum vibrate.",
+      "aliases": []
+    },
+    {
+      "id": "ear-ossicles",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What are the three middle-ear bones called?",
+      "value": "The three middle-ear bones are the malleus, incus, and stapes.",
+      "aliases": []
+    },
+    {
+      "id": "ear-amplification",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What do the middle-ear bones do with sound vibrations?",
+      "value": "The middle-ear bones amplify vibrations and transmit them to the cochlea.",
+      "aliases": []
+    },
+    {
+      "id": "ear-cochlea",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What fills the cochlea?",
+      "value": "The cochlea is a fluid-filled structure in the inner ear.",
+      "aliases": []
+    },
+    {
+      "id": "ear-stereocilia",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What happens when hair-cell stereocilia bend?",
+      "value": "Bending stereocilia opens channels, allowing chemicals to enter the hair cell and create an electrical signal.",
+      "aliases": []
+    },
+    {
+      "id": "ear-nerve",
+      "source": "nidcd-hearing",
+      "tags": [
+        "ear",
+        "hearing",
+        "sound",
+        "anatomy",
+        "biology",
+        "কান",
+        "শ্রবণ"
+      ],
+      "key": "What carries electrical hearing signals to the brain?",
+      "value": "The auditory nerve carries electrical hearing signals to the brain.",
+      "aliases": [
+        "কান থেকে মস্তিষ্কে শ্রবণসংকেত কোন স্নায়ু বহন করে?",
+        "kaner hearing signal brain e kon snayu niye jay?"
+      ]
+    },
+    {
+      "id": "voice-vibration",
+      "source": "nidcd-voice",
+      "tags": [
+        "voice",
+        "speech",
+        "vocal",
+        "anatomy",
+        "music",
+        "sound",
+        "কণ্ঠ",
+        "কথা"
+      ],
+      "key": "What vibrates to produce the sound of a human voice?",
+      "value": "Vibration of the vocal folds produces the sound of a human voice.",
+      "aliases": []
+    },
+    {
+      "id": "voice-location",
+      "source": "nidcd-voice",
+      "tags": [
+        "voice",
+        "speech",
+        "vocal",
+        "anatomy",
+        "music",
+        "sound",
+        "কণ্ঠ",
+        "কথা"
+      ],
+      "key": "Where are the vocal folds located?",
+      "value": "The vocal folds are located in the larynx.",
+      "aliases": []
+    },
+    {
+      "id": "voice-air",
+      "source": "nidcd-voice",
+      "tags": [
+        "voice",
+        "speech",
+        "vocal",
+        "anatomy",
+        "music",
+        "sound",
+        "কণ্ঠ",
+        "কথা"
+      ],
+      "key": "Where does the airflow that drives vocal-fold vibration come from?",
+      "value": "Air from the lungs flows past the vocal folds and makes them vibrate during speech.",
+      "aliases": []
+    },
+    {
+      "id": "voice-resonance",
+      "source": "nidcd-voice",
+      "tags": [
+        "voice",
+        "speech",
+        "vocal",
+        "anatomy",
+        "music",
+        "sound",
+        "কণ্ঠ",
+        "কথা"
+      ],
+      "key": "Which cavities modify vocal sound after the vocal folds vibrate?",
+      "value": "The throat, nose, and mouth act as resonating cavities that modify vocal sound.",
+      "aliases": []
+    },
+    {
+      "id": "sun-star",
+      "source": "nasa-sun",
+      "tags": [
+        "astronomy",
+        "sun",
+        "stars",
+        "energy",
+        "physics",
+        "সূর্য"
+      ],
+      "key": "What kind of object is the Sun?",
+      "value": "The Sun is a star at the center of our solar system.",
+      "aliases": []
+    },
+    {
+      "id": "sun-fusion",
+      "source": "nasa-sun",
+      "tags": [
+        "astronomy",
+        "sun",
+        "stars",
+        "energy",
+        "physics",
+        "সূর্য"
+      ],
+      "key": "What process powers the heat and light of the Sun?",
+      "value": "Nuclear fusion in the core, where hydrogen forms helium, powers the heat and light of the Sun.",
+      "aliases": []
+    },
+    {
+      "id": "sun-surface",
+      "source": "nasa-sun",
+      "tags": [
+        "astronomy",
+        "sun",
+        "stars",
+        "energy",
+        "physics",
+        "সূর্য"
+      ],
+      "key": "What is the visible surface of the Sun called?",
+      "value": "The visible surface of the Sun is called the photosphere.",
+      "aliases": []
+    },
+    {
+      "id": "language-communication",
+      "source": "nidcd-language",
+      "tags": [
+        "language",
+        "words",
+        "vocabulary",
+        "communication",
+        "speech",
+        "ভাষা"
+      ],
+      "key": "What do humans use language to communicate?",
+      "value": "Humans use language to share and explain knowledge, beliefs, and behaviors.",
+      "aliases": []
+    },
+    {
+      "id": "language-modes",
+      "source": "nidcd-language",
+      "tags": [
+        "language",
+        "words",
+        "vocabulary",
+        "communication",
+        "speech",
+        "ভাষা"
+      ],
+      "key": "Must language always be spoken?",
+      "value": "Language can be spoken, written, signed, or expressed with other gestures.",
+      "aliases": []
+    },
+    {
+      "id": "speech-articulation",
+      "source": "nidcd-language",
+      "tags": [
+        "language",
+        "words",
+        "vocabulary",
+        "communication",
+        "speech",
+        "ভাষা"
+      ],
+      "key": "Which movements shape vocalization into recognizable speech sounds?",
+      "value": "Coordinated muscle movements, mainly of the tongue and lips, shape vocalization into recognizable speech sounds.",
+      "aliases": []
+    },
+    {
+      "id": "logic-argument",
+      "source": "openstax-arguments",
+      "tags": [
+        "logic",
+        "reasoning",
+        "premises",
+        "conclusions",
+        "evidence",
+        "যুক্তি"
+      ],
+      "key": "What is an argument in philosophy?",
+      "value": "An argument offers reasons intended to support a conclusion.",
+      "aliases": []
+    },
+    {
+      "id": "logic-premise",
+      "source": "openstax-arguments",
+      "tags": [
+        "logic",
+        "reasoning",
+        "premises",
+        "conclusions",
+        "evidence",
+        "যুক্তি"
+      ],
+      "key": "What are premises in an argument?",
+      "value": "Premises are the reasons offered in support of an argument conclusion.",
+      "aliases": []
+    },
+    {
+      "id": "logic-analysis",
+      "source": "openstax-arguments",
+      "tags": [
+        "logic",
+        "reasoning",
+        "premises",
+        "conclusions",
+        "evidence",
+        "যুক্তি"
+      ],
+      "key": "What does logical analysis of an argument examine?",
+      "value": "Logical analysis examines whether the premises support the conclusion; this differs from checking whether individual statements are true.",
+      "aliases": []
+    },
+    {
+      "id": "gear-definition",
+      "source": "oak-gears",
+      "tags": [
+        "technology",
+        "mechanical",
+        "tools",
+        "bicycles",
+        "gears",
+        "physics",
+        "motion"
+      ],
+      "key": "What is a gear wheel?",
+      "value": "A gear is a toothed wheel that can mesh with another gear to transmit turning motion.",
+      "aliases": []
+    },
+    {
+      "id": "gear-direction",
+      "source": "oak-gears",
+      "tags": [
+        "technology",
+        "mechanical",
+        "tools",
+        "bicycles",
+        "gears",
+        "physics",
+        "motion"
+      ],
+      "key": "How do two directly meshing external gears rotate relative to each other?",
+      "value": "Two directly meshing external gears rotate in opposite directions.",
+      "aliases": []
+    }
+  ]
+}

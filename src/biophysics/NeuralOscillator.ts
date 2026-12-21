@@ -16,6 +16,8 @@
  *      - ঘুমের সময় মেমরি কর্টেক্সে স্থায়ী কনসোলিডেশনের জন্য উচ্চ ফ্রিকোয়েন্সি রিপ্লে।
  */
 
+import {checkpointTree,checkpointRange,checkpointChoice} from './checkpointValidation';
+
 export interface OscillatorState {
   timeMs: number;
   localFieldPotentialMv: number; // LFP সংকেত
@@ -29,6 +31,11 @@ export interface OscillatorState {
 }
 
 export class NeuralOscillator {
+  // Engineering PRNG, not measured biological noise. The initial seed draw
+  // happens once; all subsequent ripple draws are owned and checkpointed.
+  private initialSeed:number;
+  private randomState:number;
+  private randomDraws=0;
   private timeMs: number = 0;
 
   // PING মডেল পপুলেশন ভেরিয়েবলস (Wilson-Cowan / PING dynamics)
@@ -41,11 +48,14 @@ export class NeuralOscillator {
   // মোড নির্বাচন: 'active' (জাগ্রত মনোযোগ = গামা), 'exploration' (অনুসন্ধান = থিটা), 'slowWaveSleep' (ঘুম = ডেল্টা)
   private mode: 'active' | 'exploration' | 'slowWaveSleep' = 'active';
 
-  constructor() {
+  constructor(seed:number=Math.floor(Math.random()*4294967296)) {
+    if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('Oscillator seed must be uint32');
+    this.initialSeed=seed;this.randomState=seed;
     this.reset();
   }
 
   public setMode(mode: 'active' | 'exploration' | 'slowWaveSleep'): void {
+    checkpointChoice(mode,['active','exploration','slowWaveSleep']);
     this.mode = mode;
   }
 
@@ -55,6 +65,10 @@ export class NeuralOscillator {
    * @param externalExcitatoryDrive বহিঃস্থ উদ্দীপনা ড্রাইভ (0 থেকে 2.0)
    */
   public step(dt: number, externalExcitatoryDrive: number = 1.0): OscillatorState {
+    if(!Number.isFinite(dt)||dt<0||!Number.isFinite(this.timeMs+dt)||!Number.isFinite(externalExcitatoryDrive))
+      throw new Error('Invalid oscillator frame');
+    if(dt===0)return this.getState();
+    if(this.mode==='slowWaveSleep'&&!Number.isSafeInteger(this.randomDraws+1))throw new Error('Oscillator random clock capacity');
     const tSec = this.timeMs / 1000.0;
 
     // ১. থিটা পেসমেকার ড্রাইভ (৬ Hz):
@@ -102,7 +116,7 @@ export class NeuralOscillator {
       this.lfpMv = (thetaOscillation - 0.5) * 1.8 + (this.ePop - this.iPop) * thetaOscillation * 1.2;
     } else {
       // গভীর ঘুম ডেল্টা ও শার্প-ওয়েভ রিপল (SWR)
-      const ripple = (Math.sin(2.0 * Math.PI * 180.0 * tSec) * (Math.random() > 0.85 ? 1.5 : 0.05));
+      const ripple = (Math.sin(2.0 * Math.PI * 180.0 * tSec) * (this.nextRandom() > 0.85 ? 1.5 : 0.05));
       this.lfpMv = deltaOscillation * 2.2 + ripple;
     }
 
@@ -129,10 +143,39 @@ export class NeuralOscillator {
     return this.timeMs;
   }
 
+  private nextRandom():number{
+    this.randomState=(Math.imul(1664525,this.randomState)+1013904223)>>>0;this.randomDraws++;
+    return this.randomState/4294967296;
+  }
+  /** Current-time readout, not the previous step's pre-update theta sample. */
+  public getState():OscillatorState{
+    const thetaPhase=(2*Math.PI*6*this.timeMs/1000)%(2*Math.PI);
+    return {timeMs:this.timeMs,localFieldPotentialMv:this.lfpMv,gammaPower:Math.min(1,this.ePop*1.4),
+      thetaPower:(Math.sin(thetaPhase)+1)*.5,thetaPhaseRad:thetaPhase,
+      isPingSynchronized:this.iPop>.3&&this.ePop>.3,pyramidalActivity:this.ePop,interneuronActivity:this.iPop,
+      currentBand:this.mode==='exploration'?'Theta (6Hz)':this.mode==='slowWaveSleep'?'Delta (2Hz)':'Gamma (40Hz)'};
+  }
+  public exportCheckpoint(){return {schema:'oi.reduced-oscillator.v1' as const,model:'ping-lcg32-v1' as const,
+    timeMs:this.timeMs,ePop:this.ePop,iPop:this.iPop,lfpMv:this.lfpMv,mode:this.mode,
+    rng:{initialSeed:this.initialSeed,state:this.randomState,draws:this.randomDraws}};}
+  public validateCheckpoint(input:unknown):ReturnType<NeuralOscillator['exportCheckpoint']>{
+    const mode=checkpointChoice((input as ReturnType<NeuralOscillator['exportCheckpoint']>)?.mode,['active','exploration','slowWaveSleep']);
+    const template=this.exportCheckpoint();template.mode=mode;const cp=checkpointTree(input,template);
+    checkpointRange([cp.timeMs]);checkpointRange([cp.ePop,cp.iPop],0,1);
+    if(![cp.rng.initialSeed,cp.rng.state].every(n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff)||
+      !Number.isSafeInteger(cp.rng.draws)||cp.rng.draws<0)throw new Error('Invalid oscillator RNG checkpoint');
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);this.timeMs=cp.timeMs;this.ePop=cp.ePop;this.iPop=cp.iPop;
+    this.lfpMv=cp.lfpMv;this.mode=cp.mode;this.initialSeed=cp.rng.initialSeed;this.randomState=cp.rng.state;this.randomDraws=cp.rng.draws;
+  }
+
   public reset(): void {
     this.timeMs = 0;
     this.ePop = 0.2;
     this.iPop = 0.1;
     this.lfpMv = 0;
+    this.randomState=this.initialSeed;this.randomDraws=0;
   }
 }

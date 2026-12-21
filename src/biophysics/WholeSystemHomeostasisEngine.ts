@@ -1,11 +1,12 @@
+import {validateElapsedMs} from './elapsedTime';
 export interface WholeSystemHomeostasisInput{dtMs:number;cellularEnergy:number;metabolicReserve:number;metabolicStress:number;homeostaticStability:number;allostaticLoad:number;brainBodyFeedback:number;endocrineBalance:number;autonomicBalance:number;networkIntegration:number;networkSegregation:number;globalStateGain:number;predictiveError:number;recoveryState:number;}
 export interface WholeSystemHomeostasisState{energyStability:number;metabolicStability:number;autonomicStability:number;endocrineStability:number;networkStability:number;cognitiveStability:number;integratedStability:number;wholeSystemError:number;allostaticLoad:number;recoveryCapacity:number;homeostaticReserve:number;}
 const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
-const s=(x:number,t:number,dt:number,tau=260)=>x+(t-x)*(1-Math.exp(-dt/tau));
+const s=(x:number,t:number,dt:number,tau=260)=>x+(t-x)*(-Math.expm1(-dt/tau));
 export class WholeSystemHomeostasisEngine{
  private state:WholeSystemHomeostasisState={energyStability:0,metabolicStability:0,autonomicStability:0,endocrineStability:0,networkStability:0,cognitiveStability:0,integratedStability:0,wholeSystemError:0,allostaticLoad:0,recoveryCapacity:0,homeostaticReserve:0};
  public step(i:WholeSystemHomeostasisInput):WholeSystemHomeostasisState{
-  const dt=Math.max(.1,i.dtMs);
+  const dt=validateElapsedMs(i.dtMs);if(dt===0)return this.getState();
   const energy=c(i.cellularEnergy),reserve=c(i.metabolicReserve),stress=c(i.metabolicStress),homeo=c(i.homeostaticStability),load=c(i.allostaticLoad),endo=c(i.endocrineBalance),auto=c(i.autonomicBalance),ni=c(i.networkIntegration),ns=c(i.networkSegregation),gain=c(i.globalStateGain),pe=c(i.predictiveError),recovery=c(i.recoveryState);
   const es=c(.50*energy+.30*reserve+.20*(1-stress));
   const ms=c(.50*(1-stress)+.30*reserve+.20*homeo);

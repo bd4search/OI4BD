@@ -31,7 +31,15 @@ const DEFAULT_CONFIG: ProteinPhosphataseConfig = {
   substrateSiteCapacity: 1000,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class ProteinPhosphatase {
+  public exportCheckpoint() { return { config: { ...this.config }, activitySignal: this.activitySignal, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); checkpointRange([cp.activitySignal], 0, 1);
+    this.activitySignal = cp.activitySignal; this.lastResult = cp.lastResult;
+  }
   private readonly config: ProteinPhosphataseConfig;
   private activitySignal = 1;
   private lastResult: ProteinPhosphataseResult;

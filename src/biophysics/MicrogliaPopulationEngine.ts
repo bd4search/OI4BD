@@ -19,6 +19,7 @@ export interface MicrogliaPopulationInput {
   inflammation:number;
 }
 
+import {checkpointTree, compatibleConfig} from './checkpointValidation';
 export class MicrogliaPopulationEngine {
   private readonly cells=new Map<string,Microglia>();
   private timeMs=0;
@@ -57,4 +58,29 @@ export class MicrogliaPopulationEngine {
   }
 
   public reset():void{this.timeMs=0;this.cells.forEach((cell,id)=>{cell.reset();for(const sid of this.synapseIds.get(id)??[])cell.registerSynapse(sid,0);});}
+  public exportCheckpoint(){return {schema:'oi.microglia-population.v1' as const,timeMs:this.timeMs,
+    cells:[...this.cells].map(([id,cell])=>({id,checkpoint:cell.exportCheckpoint()})),
+    registrations:[...this.synapseIds].map(([id,ids])=>({id,synapseIds:[...ids]}))};}
+  public validateCheckpoint(input:unknown):ReturnType<MicrogliaPopulationEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<MicrogliaPopulationEngine['exportCheckpoint']>;
+    if(!raw||!Number.isFinite(raw.timeMs)||raw.timeMs<0||!Array.isArray(raw.cells)||raw.cells.length!==this.cells.size)
+      throw new Error('Invalid population clock/cell count');
+    const cells=[...this.cells].map(([id,cell],i)=>{
+      if(raw.cells[i]?.id!==id)throw new Error('Population cell identity/order mismatch');
+      return {id,checkpoint:cell.validateCheckpoint(raw.cells[i].checkpoint)};
+    });
+    compatibleConfig(raw.registrations,this.exportCheckpoint().registrations);
+    for(const row of cells){
+      const expected=this.synapseIds.get(row.id)!;
+      if(row.checkpoint.trackedSynapses.length!==expected.length||
+        row.checkpoint.trackedSynapses.some((record,i)=>record.id!==expected[i]))
+        throw new Error('Microglial population ledger/registration mismatch');
+    }
+    return checkpointTree(raw,{...this.exportCheckpoint(),cells});
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    for(const row of cp.cells)this.cells.get(row.id)!.importCheckpoint(row.checkpoint);
+    this.timeMs=cp.timeMs;
+  }
 }

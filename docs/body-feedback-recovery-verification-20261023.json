@@ -1,0 +1,22 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "command": "node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 src/biophysics/tests/bodyLoopRecovery.test.ts src/biophysics/tests/oscillatorRecovery.test.ts src/biophysics/tests/synapticRecovery.test.ts src/biophysics/tests/propagationRecovery.test.ts src/biophysics/tests/wholeBrainClock.test.ts src/biophysics/tests/regionalElapsedTime.test.ts src/biophysics/tests/controllerAudioExperiment.test.ts src/biophysics/tests/corticalSubstrate.test.ts",
+  "exitCode": 0,
+  "tests": 68,
+  "passed": 68,
+  "failed": 0,
+  "skipped": 0,
+  "newTests": 11,
+  "durationMs": 24345.3463,
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "scope": "selected-five-owner-physiology-and-oscillator-RNG-not-whole-brain-continuation",
+  "liveAccountMigrated": false,
+  "wholeBrainContinuation": false,
+  "longRecordingValidated": false,
+  "speechMeaningValidated": false,
+  "fullSuiteRun": false,
+  "productionBuildRun": false,
+  "serverRestarted": false,
+  "humanEquivalenceValidated": false
+}

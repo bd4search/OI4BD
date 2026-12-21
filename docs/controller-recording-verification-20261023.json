@@ -1,0 +1,45 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "recordingTests": {
+    "command": "node --import ./node_modules/tsx/dist/loader.mjs --test src/biophysics/tests/controllerRecording.test.ts",
+    "exitCode": 0,
+    "tests": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 88707.7922,
+    "measuredRecordingSamples": 16017,
+    "sampleRate": 16000,
+    "measuredAudioSeconds": 1.0010625,
+    "successfulRecordingTestWallMs": 75271.8739,
+    "formalPerformanceBenchmark": false
+  },
+  "selectedRegressions": {
+    "command": "node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 src/biophysics/tests/controllerAudioExperiment.test.ts src/biophysics/tests/earDefaultClock.test.ts src/biophysics/tests/bodyLoopRecovery.test.ts src/biophysics/tests/oscillatorRecovery.test.ts src/biophysics/tests/wholeBrainClock.test.ts src/biophysics/tests/regionalElapsedTime.test.ts",
+    "exitCode": 0,
+    "tests": 44,
+    "passed": 44,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 28839.7467
+  },
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "isolatedClientBuild": {
+    "exitCode": 0,
+    "outputWorkspaceRelative": "outputs/controller-recording-build-20261023-c3",
+    "warnings": ["large-client-chunk", "browser-externalized-node-fs-path", "future-native-config-loader-compatibility"],
+    "browserRuntimeSmokeTested": false,
+    "liveDistOverwritten": false
+  },
+  "acceptedInputMaximumSeconds": 20,
+  "full20SecondControllerRunValidated": false,
+  "allOwnerRestartValidated": false,
+  "transcriptionValidated": false,
+  "meaningUnderstandingValidated": false,
+  "userVoiceRecordingTested": false,
+  "liveChatPathChanged": false,
+  "serverRestarted": false,
+  "fullRepositorySuiteRun": false,
+  "humanEquivalenceValidated": false
+}

@@ -51,7 +51,7 @@ export class PatternMemory {
     // ৪. ক্লাস্টার A এবং B এর মধ্যে দ্বিমুখী এক্সাইটেটরি সংযোগ (প্রাথমিক দুর্বল ওজন: ০.৪৫)
     this.clusterA.forEach((src) => {
       this.clusterB.forEach((tgt) => {
-        this.circuit.connect(src, tgt, 'Excitatory', 0.45);
+        this.circuit.connect(src, tgt, 'Excitatory', 0.45, 'basal', { gReceptor_uS: 1.0 });
         this.circuit.connect(tgt, src, 'Excitatory', 0.45);
       });
     });

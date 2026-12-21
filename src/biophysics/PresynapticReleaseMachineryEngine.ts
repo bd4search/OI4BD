@@ -67,7 +67,23 @@ const DEFAULT_CONFIG: PresynapticReleaseMachineryConfig = {
   atpSensitivity: 1,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class PresynapticReleaseMachineryEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.PresynapticReleaseMachineryEngine.v1' as const,config:{...this.config},runtime:structuredClone({rab3TargetingFraction:this.rab3TargetingFraction,rimOrganizationFraction:this.rimOrganizationFraction,snareReadinessFraction:this.snareReadinessFraction,complexinClampFraction:this.complexinClampFraction,asynchronousTraceFraction:this.asynchronousTraceFraction,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<PresynapticReleaseMachineryEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.rab3TargetingFraction,cp.runtime.rimOrganizationFraction,cp.runtime.snareReadinessFraction,cp.runtime.complexinClampFraction,cp.runtime.asynchronousTraceFraction],0,1);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.rab3TargetingFraction=cp.runtime.rab3TargetingFraction;this.rimOrganizationFraction=cp.runtime.rimOrganizationFraction;this.snareReadinessFraction=cp.runtime.snareReadinessFraction;this.complexinClampFraction=cp.runtime.complexinClampFraction;this.asynchronousTraceFraction=cp.runtime.asynchronousTraceFraction;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: PresynapticReleaseMachineryConfig;
   private rab3TargetingFraction = 0;
   private rimOrganizationFraction = 0;

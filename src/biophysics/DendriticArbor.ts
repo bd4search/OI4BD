@@ -17,6 +17,9 @@
  *   - ডেনড্রাইটিক ক্যালসিয়াম স্পাইক (Dendritic Ca²⁺ Plateau Potentials)।
  */
 
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+import {PhysicalSignalDelay} from './PhysicalSignalDelay';
+
 export interface DendriticCompartmentState {
   name: 'soma' | 'basal' | 'trunk' | 'tuft';
   voltageMv: number;
@@ -33,6 +36,7 @@ export interface ArborState {
   trunkVoltageMv: number;
   tuftVoltageMv: number;
   bapIntensity: number; // 0 to 1
+  delayedBapIntensity:number;
   tuftCalciumUm: number;
   dendriticSpikeTriggered: boolean;
   compartments: DendriticCompartmentState[];
@@ -65,11 +69,16 @@ export class DendriticArbor {
 
   // bAP স্টেট
   private bapIntensity: number = 0; // 0 থেকে 1
-  private bapDelayBuffer: number[] = [0, 0, 0]; // ট্রান্সমিশন পাইপলাইন (ms)
+  private readonly bapDelay:PhysicalSignalDelay;
+  private delayedBapIntensity=0;
   private dendriticSpike: boolean = false;
   private timeMs: number = 0;
 
-  constructor() {
+  constructor(options:{bapDelayMs?:number}={}) {
+    // Explicit legacy reference: 3 slots * 0.1ms. Not measured human latency.
+    const delay=options.bapDelayMs??.3;
+    if(!Number.isFinite(delay)||delay<.02||delay>1000)throw new Error('bAP delay must be in [0.02, 1000] ms');
+    this.bapDelay=new PhysicalSignalDelay(delay);
     this.reset();
   }
 
@@ -87,6 +96,20 @@ export class DendriticArbor {
     synBasalPa: number = 0,
     synTuftPa: number = 0
   ): ArborState {
+    if(!Number.isFinite(dt)||dt<0||!Number.isFinite(this.timeMs+dt)||
+      (somaDirectDriveMv!==undefined&&!Number.isFinite(somaDirectDriveMv))||
+      !Number.isFinite(synBasalPa)||!Number.isFinite(synTuftPa))throw new Error('Invalid dendritic frame');
+    if(dt>100)throw new Error('Bounded dendritic frame must be <=100ms');
+    if(dt===0)return this.getState();
+    if(this.timeMs+dt===this.timeMs)throw new Error('Unrepresentable dendritic interval');
+    const count=Math.ceil(dt/.02),h=dt/count;
+    if(this.timeMs+h===this.timeMs)throw new Error('Unrepresentable dendritic integration interval');
+    this.bapDelay.assertCapacity(count);
+    for(let i=0;i<count;i++)this.advanceInterval(h,somaDirectDriveMv,synBasalPa,synTuftPa);
+    return this.getState();
+  }
+
+  private advanceInterval(dt:number,somaDirectDriveMv:number|undefined,synBasalPa:number,synTuftPa:number):void {
     // যদি সোমা ভোল্টেজ বাইরে থেকে দেওয়া হয় (যেমন CellMembrane HH solver থেকে)
     if (somaDirectDriveMv !== undefined) {
       this.vSoma = somaDirectDriveMv;
@@ -94,15 +117,12 @@ export class DendriticArbor {
 
     // ১. ব্যাক-প্রোপাগেটিং অ্যাকশন পটেনশিয়াল (bAP) ট্রিগার:
     // সোমাতে অ্যাকশন পটেনশিয়াল ফায়ার করলে (V_soma > 0 mV) bAP পালস উৎপন্ন হয়
-    if (this.vSoma > 0.0) {
-      this.bapIntensity = 1.0;
-    } else {
-      this.bapIntensity = Math.max(0, this.bapIntensity - (dt / 2.5)); // 2.5 ms decay
-    }
-
-    // bAP ট্রাঙ্ক হয়ে টাফটে পৌঁছানোর ডায়নামিক্স
-    this.bapDelayBuffer.push(this.bapIntensity);
-    const delayedBap = this.bapDelayBuffer.shift() ?? 0;
+    const startBap=this.vSoma>0?1:this.bapIntensity;
+    this.bapIntensity=this.vSoma>0?1:Math.max(0,startBap-dt/2.5);
+    // Read at the interval's LEFT edge: never integrate a future arrival early.
+    const delayedBap=this.bapDelay.sampleAt(this.timeMs);
+    this.delayedBapIntensity=delayedBap;
+    this.bapDelay.append(dt,startBap,this.bapIntensity);
 
     // ২. অক্ষীয় ওমিক কারেন্ট আদান-প্রদান (Axial Currents in pA):
     // I_axial = (V_a - V_b) / R_axial [mV / MΩ = nA = 1000 pA]
@@ -152,7 +172,6 @@ export class DendriticArbor {
 
     this.timeMs += dt;
 
-    return this.getState();
   }
 
   /**
@@ -188,6 +207,7 @@ export class DendriticArbor {
       trunkVoltageMv: this.vTrunk,
       tuftVoltageMv: this.vTuft,
       bapIntensity: this.bapIntensity,
+      delayedBapIntensity:this.delayedBapIntensity,
       tuftCalciumUm: this.tuftCaUm,
       dendriticSpikeTriggered: this.dendriticSpike,
       compartments: [
@@ -227,6 +247,30 @@ export class DendriticArbor {
     };
   }
 
+  public exportCheckpoint() {
+    return {schema:'oi.dendritic-arbor.v2' as const,model:'four-compartment-physical-bap-v2' as const,
+      timeMs:this.timeMs,vSoma:this.vSoma,vBasal:this.vBasal,vTrunk:this.vTrunk,vTuft:this.vTuft,
+      tuftCaUm:this.tuftCaUm,bapIntensity:this.bapIntensity,delayedBapIntensity:this.delayedBapIntensity,bapDelay:this.bapDelay.exportCheckpoint(),
+      dendriticSpike:this.dendriticSpike};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<DendriticArbor['exportCheckpoint']> {
+    const candidate=input as ReturnType<DendriticArbor['exportCheckpoint']>;
+    if((input as {schema?:string})?.schema==='oi.dendritic-arbor.v1')throw new Error('Legacy call-indexed bAP queue requires explicit migration; physical timestamps cannot be inferred');
+    const delay=this.bapDelay.validateCheckpoint(candidate?.bapDelay);
+    const template=this.exportCheckpoint();template.bapDelay=delay;
+    const cp=checkpointTree(input,template);
+    checkpointRange([cp.timeMs]);checkpointRange([cp.tuftCaUm],.1,15);
+    checkpointRange([cp.bapIntensity,cp.delayedBapIntensity],0,1);
+    if(cp.bapDelay.timeMs!==cp.timeMs||cp.bapDelay.segments.length&&cp.bapDelay.segments.at(-1)!.endValue!==cp.bapIntensity)throw new Error('Dendritic delay clock/envelope mismatch');
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.timeMs=cp.timeMs;this.vSoma=cp.vSoma;this.vBasal=cp.vBasal;this.vTrunk=cp.vTrunk;this.vTuft=cp.vTuft;
+    this.tuftCaUm=cp.tuftCaUm;this.bapIntensity=cp.bapIntensity;this.delayedBapIntensity=cp.delayedBapIntensity;this.bapDelay.importCheckpoint(cp.bapDelay);
+    this.dendriticSpike=cp.dendriticSpike;
+  }
+
   public reset(): void {
     this.vSoma = -65.0;
     this.vBasal = -65.0;
@@ -234,7 +278,7 @@ export class DendriticArbor {
     this.vTuft = -65.0;
     this.tuftCaUm = 0.1;
     this.bapIntensity = 0;
-    this.bapDelayBuffer = [0, 0, 0];
+    this.bapDelay.reset();this.delayedBapIntensity=0;
     this.dendriticSpike = false;
     this.timeMs = 0;
   }

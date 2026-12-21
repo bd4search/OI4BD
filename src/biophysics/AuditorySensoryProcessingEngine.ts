@@ -2,6 +2,7 @@
  * Phase 41: cochlea -> cochlear nuclei/brainstem -> MGB -> auditory cortex.
  * Reduced-order tonotopic/spectral-temporal population model.
  */
+import {checkpointTree,checkpointRange} from './checkpointValidation';
 export interface AuditorySensoryInput {
   dtMs:number;
   soundIntensity:number;
@@ -47,5 +48,14 @@ export class AuditorySensoryProcessingEngine {
     return this.getState();
   }
   public getState():AuditorySensoryState{return {...this.state};}
+  public exportCheckpoint(){return {schema:'oi.auditory-population.v1' as const,
+    model:'target-euler20ms-v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<AuditorySensoryProcessingEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
+  public importState(input:unknown):void{
+    const cp=this.exportCheckpoint();this.importCheckpoint({...cp,state:input});
+  }
   public reset():void{this.state={cochlearDrive:0,auditoryNerveDrive:0,lowFrequencyChannel:0,midFrequencyChannel:0,highFrequencyChannel:0,cochlearNucleusDrive:0,superiorOliveSpatialDrive:0,inferiorColliculusIntegration:0,medialGeniculateRelay:0,auditoryCortexDrive:0,temporalFeatureDrive:0};}
 }

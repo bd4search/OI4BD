@@ -1,0 +1,21 @@
+{
+  "schema": "oi.bounded-code-verification.v1",
+  "date": "2026-10-23",
+  "command": "node --import ./node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 src/biophysics/tests/synapticRecovery.test.ts src/biophysics/tests/propagationRecovery.test.ts src/biophysics/tests/axonPropagation.test.ts src/biophysics/tests/corticalCableAcceptance.test.ts src/biophysics/tests/corticalSubstrate.test.ts src/biophysics/tests/electricalCoupling.test.ts src/biophysics/tests/wholeBrainClock.test.ts src/biophysics/tests/regionalElapsedTime.test.ts src/biophysics/tests/controllerAudioExperiment.test.ts src/biophysics/tests/phase12To14Verification.ts src/biophysics/tests/phase15To17Verification.ts",
+  "exitCode": 0,
+  "tests": 84,
+  "passed": 84,
+  "failed": 0,
+  "skipped": 0,
+  "newTests": 11,
+  "durationMs": 38051.9518,
+  "countingNote": "Two direct verification scripts count as two Node test-file entries, not individual assertions.",
+  "typecheck": {"command": "node ./node_modules/typescript/bin/tsc --noEmit", "exitCode": 0},
+  "scope": "chemical-junction-and-outer-edge-owner-continuation-not-whole-brain-recovery",
+  "liveAccountMigrated": false,
+  "wholeBrainContinuation": false,
+  "fullSuiteRun": false,
+  "productionBuildRun": false,
+  "serverRestarted": false,
+  "humanEquivalenceValidated": false
+}

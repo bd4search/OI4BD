@@ -44,7 +44,23 @@ const DEFAULT_CONFIG: SynapticVesicleRecyclingConfig = {
   energySensitivity: 1,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class SynapticVesicleRecyclingEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.SynapticVesicleRecyclingEngine.v1' as const,config:{...this.config},runtime:structuredClone({fusedVesiclesPending:this.fusedVesiclesPending,clathrinCoatedVesicles:this.clathrinCoatedVesicles,uncoatingVesicles:this.uncoatingVesicles,refillingVesicles:this.refillingVesicles,recycledVesiclesReady:this.recycledVesiclesReady,completedRecyclingVesicles:this.completedRecyclingVesicles,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<SynapticVesicleRecyclingEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.fusedVesiclesPending,cp.runtime.clathrinCoatedVesicles,cp.runtime.uncoatingVesicles,cp.runtime.refillingVesicles,cp.runtime.recycledVesiclesReady,cp.runtime.completedRecyclingVesicles]);checkpointRange([cp.runtime.lastResult.energyFactor],0,1);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.fusedVesiclesPending=cp.runtime.fusedVesiclesPending;this.clathrinCoatedVesicles=cp.runtime.clathrinCoatedVesicles;this.uncoatingVesicles=cp.runtime.uncoatingVesicles;this.refillingVesicles=cp.runtime.refillingVesicles;this.recycledVesiclesReady=cp.runtime.recycledVesiclesReady;this.completedRecyclingVesicles=cp.runtime.completedRecyclingVesicles;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: SynapticVesicleRecyclingConfig;
   private fusedVesiclesPending = 0;
   private clathrinCoatedVesicles = 0;

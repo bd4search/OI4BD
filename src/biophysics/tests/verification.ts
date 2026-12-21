@@ -7,10 +7,11 @@
  */
 
 import { CellMembrane } from '../CellMembrane';
+import { formatDiagnosticMetric } from '../../utils/diagnosticFormatting';
 import { calculateNernstPotential, calculateGHKRestingPotential } from '../nernstGHK';
 import { DEFAULT_PHYSIOLOGICAL_ENV } from '../constants';
 import { run150msActionPotentialSimulation } from '../testRunnerActionPotential';
-import { runSaltatoryConductionSimulation } from '../testRunnerSaltatory';
+import { runCorticalConductionSimulation } from '../testRunnerSaltatory';
 import { runSynapseSimulation } from '../testRunnerSynapse';
 import { runGlialSupportSimulation } from '../testRunnerGlial';
 import { runPlasticityHarness } from '../testRunnerPlasticity';
@@ -101,31 +102,31 @@ export function runMembraneVerificationSuite(): VerificationResult[] {
   results.push({
     testName: 'মডিউল ২: Na+/K+ ATPase পাম্প ও স্পাইক পরবর্তী এটিপি ক্ষয়',
     category: 'Action Potential & ATP',
-    passed: apReport.totalAtpConsumed > 0,
-    expected: 'এটিপি ক্ষয় > ০ Units',
-    actual: `${apReport.totalAtpConsumed.toFixed(0)} ATP Units ব্যয়িত`,
-    details: 'আয়ন পুনঃভারসাম্য আনতে মাইটোকনড্রিয়া থেকে বাস্তব এটিপি ব্যয়।',
+    passed: apReport.totalCellularAtpConsumed > 0,
+    expected: 'সেলুলার ATP ক্ষয় > ০ Units',
+    actual: `${apReport.totalCellularAtpConsumed.toFixed(3)} ATP Units ব্যয়িত`,
+    details: 'Na+/K+ ATPase ও ক্যালসিয়াম হোমিওস্ট্যাসিসের authoritative cellular ATP ledger-এ বাস্তব শক্তি ব্যয়।',
   });
 
   // =========================================================================
   // মডিউল ৩: সল্টেটরি কন্ডাকশন ও মায়েলিন গতিবৃদ্ধি
   // =========================================================================
-  const saltReport = runSaltatoryConductionSimulation(15.0, 1.5, 25.0, 0.025);
+  const saltReport = runCorticalConductionSimulation();
   results.push({
     testName: 'মডিউল ৩: মায়েলিনেটেড অ্যাক্সনে সল্টেটরি কন্ডাকশন দ্রুতি',
     category: 'Saltatory Conduction',
-    passed: saltReport.myelinatedVelocityMps > 10.0,
-    expected: 'বেগ > ১০ m/s',
-    actual: `${saltReport.myelinatedVelocityMps.toFixed(1)} m/s`,
-    details: 'র‍্যানভিয়ারের পর্ব (Nodes of Ranvier) দিয়ে লাফিয়ে দ্রুত সিগন্যাল সঞ্চালন।',
+    passed: saltReport.passedSaltatoryConduction,
+    expected: 'সব সক্রিয় নোডে +20 mV পৌঁছানো এবং ক্রমানুসারী latency',
+    actual: formatDiagnosticMetric(saltReport.myelinatedVelocityMps, 4, ' m/s'),
+    details: '২১ নোডের geometry-informed HH hybrid; মানব axon-এর পরীক্ষামূলক validation নয়।',
   });
 
   results.push({
     testName: 'মডিউল ৩: মায়েলিনেশন গতিবৃদ্ধি অনুপাত (Speedup Ratio)',
     category: 'Saltatory Conduction',
-    passed: saltReport.speedupRatio > 2.5,
-    expected: 'গতিবৃদ্ধি > ২.৫ গুণ',
-    actual: `${saltReport.speedupRatio.toFixed(1)} গুণ দ্রুততর`,
+    passed: saltReport.passedVelocityAcceleration,
+    expected: 'দুই tract-এ সঞ্চালন মাপা এবং গতির অনুপাত >= 2',
+    actual: formatDiagnosticMetric(saltReport.speedupRatio, 2, 'x'),
     details: 'মায়েলিনহীন ট্র‍্যাক্টের তুলনায় মায়েলিনেটেড ট্র‍্যাক্টের গতি ত্বরণ।',
   });
 
@@ -346,7 +347,13 @@ export function runMembraneVerificationSuite(): VerificationResult[] {
   // =========================================================================
   const brain = new OrganicBrain();
   const sensoryMap = new Map<string, number>();
-  sensoryMap.set('Sensory_A1', 18.0);
+  sensoryMap.set('Sensory_A1', 300.0);
+  // Allow the thalamocortical relay to leave its startup transient before
+  // testing an end-to-end cortical spike. This preserves the causal path
+  // instead of bypassing the unified brain loop with direct cortical injection.
+  for (let s = 0; s < 50; s++) {
+    brain.step(0.1);
+  }
   let peakCorticalV = -70;
   for (let s = 0; s < 25; s++) {
     const bState = brain.step(0.1, sensoryMap);

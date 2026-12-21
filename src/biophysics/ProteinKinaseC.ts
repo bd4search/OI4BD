@@ -9,6 +9,8 @@
  * human PKC kinetics or a particular neuronal substrate.
  */
 
+import { hillOccupancy } from './kinetics';
+
 export interface ProteinKinaseCConfig {
   calciumHalfActivationMm: number;
   dagHalfActivationUm: number;
@@ -41,7 +43,14 @@ const DEFAULT_CONFIG: ProteinKinaseCConfig = {
   atpMoleculesPerUnit: 10000,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class ProteinKinaseC {
+  public exportCheckpoint() { return { config: { ...this.config }, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); this.lastResult = cp.lastResult;
+  }
   private readonly config: ProteinKinaseCConfig;
   private lastResult: ProteinKinaseCResult;
 
@@ -163,12 +172,7 @@ export class ProteinKinaseC {
   }
 
   private hillOccupancy(value: number, halfActivation: number): number {
-    const power = Math.pow(value, this.config.activationHillCoefficient);
-    const halfPower = Math.pow(
-      halfActivation,
-      this.config.activationHillCoefficient,
-    );
-    return power / (halfPower + power);
+    return hillOccupancy(value, halfActivation, this.config.activationHillCoefficient);
   }
 
   private validateSignal(calciumMm: number, dagUm: number): void {

@@ -37,7 +37,25 @@ const DEFAULT_CONFIG: HomeostaticSynapticScalingConfig = {
   maxScale: 2,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig,checkpointChoice} from './checkpointValidation';
+
 export class HomeostaticSynapticScalingEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.HomeostaticSynapticScalingEngine.v1' as const,config:{...this.config},runtime:structuredClone({estimatedFiringRateHz:this.estimatedFiringRateHz,scaleFactor:this.scaleFactor,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<HomeostaticSynapticScalingEngine['exportCheckpoint']> {
+    const direction=checkpointChoice((input as ReturnType<HomeostaticSynapticScalingEngine['exportCheckpoint']>)?.runtime?.lastResult?.direction,['upscale','downscale','stable']);
+    const template=this.exportCheckpoint();template.runtime.lastResult.direction=direction;
+    const cp=checkpointTree(input,template);
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.estimatedFiringRateHz]);checkpointRange([cp.runtime.scaleFactor],Math.min(1,this.config.minScale),Math.max(1,this.config.maxScale));
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.estimatedFiringRateHz=cp.runtime.estimatedFiringRateHz;this.scaleFactor=cp.runtime.scaleFactor;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: HomeostaticSynapticScalingConfig;
   private estimatedFiringRateHz = 0;
   private scaleFactor = 1;

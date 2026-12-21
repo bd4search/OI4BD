@@ -18,6 +18,7 @@ export interface GlialMyelinPopulationInput {
   repairSignal:number;
 }
 
+import {checkpointTree} from './checkpointValidation';
 export class GlialMyelinPopulationEngine {
   private readonly cells=new Map<string,Oligodendrocyte>();
   private timeMs=0;
@@ -45,4 +46,21 @@ export class GlialMyelinPopulationEngine {
   }
 
   public reset():void{this.timeMs=0;this.cells.forEach(c=>c.reset());}
+  public exportCheckpoint(){return {schema:'oi.glial-myelin-population.v1' as const,timeMs:this.timeMs,
+    cells:[...this.cells].map(([id,cell])=>({id,checkpoint:cell.exportCheckpoint()}))};}
+  public validateCheckpoint(input:unknown):ReturnType<GlialMyelinPopulationEngine['exportCheckpoint']>{
+    const raw=input as ReturnType<GlialMyelinPopulationEngine['exportCheckpoint']>;
+    if(!raw||!Number.isFinite(raw.timeMs)||raw.timeMs<0||!Array.isArray(raw.cells)||raw.cells.length!==this.cells.size)
+      throw new Error('Invalid population clock/cell count');
+    const cells=[...this.cells].map(([id,cell],i)=>{
+      if(raw.cells[i]?.id!==id)throw new Error('Population cell identity/order mismatch');
+      return {id,checkpoint:cell.validateCheckpoint(raw.cells[i].checkpoint)};
+    });
+    return checkpointTree(raw,{...this.exportCheckpoint(),cells});
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    for(const row of cp.cells)this.cells.get(row.id)!.importCheckpoint(row.checkpoint);
+    this.timeMs=cp.timeMs;
+  }
 }

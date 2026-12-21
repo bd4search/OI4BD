@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import {fork,execFileSync} from 'node:child_process';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {waitForLocalHttp} from '../../utils/waitForLocalHttp';
+import {postArchiveChat} from '../../utils/archiveChatRetry';
+const project=fileURLToPath(new URL('../../../',import.meta.url));
+const mode=process.argv[2];
+if(mode==='preview-seed'){
+  const {SecurityIdentityEngine}=await import('../../security/SecurityIdentityEngine');
+  const {PersonBrainSessionEngine}=await import('../PersonBrainSessionEngine');
+  const {EpisodicSemanticMemoryEngine}=await import('../EpisodicSemanticMemoryEngine');
+  const security=new SecurityIdentityEngine(),founder=security.listAccounts().find(a=>a.role==='founder')!;
+  const bob=security.createUser('preview_guest',process.env.OI_FIXTURE_GUEST_PASSWORD!,'Guest');
+  const sessions=new PersonBrainSessionEngine(),main=sessions.get(founder.id);sessions.get(bob.id);
+  main.cognitive.processIncomingMessage('amar nam akash');main.cognitive.processIncomingMessage('amar priyo khabar holo biryani');sessions.save();
+  const legacy=new EpisodicSemanticMemoryEngine(path.join(process.env.NW_DATA_DIR!,'episodic_semantic_memory.json'));
+  legacy.encode({signalType:'fixture',payload:{accountId:founder.id,message:'remember: legacy pending = original source'},goal:'learn',lesson:'unverified fixture',outcome:'recorded'});
+  fs.writeFileSync(path.join(process.env.NW_DATA_DIR!,'fixture-ids.json'),JSON.stringify({founder:founder.id,bob:bob.id}));
+}else{
+test('real shared preview HTTP isolates speakers, commits joint state, denies legacy fallback and survives restart',async()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'oi-shared-http-')),password=crypto.randomBytes(24).toString('hex'),guestPassword=crypto.randomBytes(24).toString('hex');
+  const env={...process.env,NW_DATA_DIR:root,OI_FOUNDER_USERNAME:'preview_founder',OI_FOUNDER_PASSWORD:password,OI_FIXTURE_GUEST_PASSWORD:guestPassword};
+  let child:ReturnType<typeof fork>|undefined;
+  const stop=async()=>{
+    if(!child||child.exitCode!==null||child.signalCode!==null)return;
+    const done=new Promise<void>(resolve=>child!.once('exit',()=>resolve()));if(child.connected)child.send('oi:shutdown');
+    const timer=setTimeout(()=>child?.kill(),15000);await done;clearTimeout(timer);assert.equal(child.exitCode,0);
+  };
+  try{
+    execFileSync(process.execPath,['--import','./node_modules/tsx/dist/loader.mjs',fileURLToPath(import.meta.url),'preview-seed'],{cwd:project,env,windowsHide:true,timeout:30000,stdio:['ignore','pipe','pipe']});
+    const ids=JSON.parse(fs.readFileSync(path.join(root,'fixture-ids.json'),'utf8')),registry=path.join(root,'person_brain_engrams.json'),original=fs.readFileSync(registry),stage=path.join(root,'stage');
+    const legacyFile=path.join(root,'episodic_semantic_memory.json'),legacyCache=fs.readFileSync(legacyFile),legacyArchive=fs.readFileSync(legacyFile+'.archive.jsonl');
+    execFileSync(process.execPath,[path.join(project,'scripts','prepare-shared-brain.mjs'),'--input',registry,'--output',stage,'--primary',ids.founder,'--allow',ids.founder+','+ids.bob,'--offline-copy-confirmed'],{cwd:root,env,windowsHide:true,timeout:30000,stdio:['ignore','pipe','pipe']});
+    const probe=net.createServer();await new Promise<void>(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=(probe.address() as net.AddressInfo).port;await new Promise<void>(resolve=>probe.close(()=>resolve()));
+    const base=`http://127.0.0.1:${port}`;
+    const start=async()=>{
+      child=fork(path.join(project,'server.ts'),[],{cwd:root,windowsHide:true,execArgv:['--import',pathToFileURL(path.join(project,'node_modules/tsx/dist/loader.mjs')).href],
+        env:{...env,NODE_ENV:'production',PORT:String(port),NW_INTEGRATION_LOOPBACK_ONLY:'1',NW_SHARED_BRAIN_PREVIEW:'1',NW_SHARED_BRAIN_STAGE:path.join(stage,'staged-primary.json'),NEWWORLD_ORGANIC_BRAIN_HMAC_KEY:''},stdio:['ignore','ignore','ignore','ipc']});
+      await waitForLocalHttp(base+'/api/auth/me',{hasExited:()=>child!.exitCode!==null||child!.signalCode!==null});
+    };
+    const login=async(username:string,password:string)=>{
+      const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});assert.equal(r.status,200);return r.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+    };
+    const call=(url:string,cookie:string,body?:unknown)=>fetch(base+url,{method:body===undefined?'GET':'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)});
+    const chat=async(cookie:string,message:string)=>{const r=await call('/api/brain/chat',cookie,{message,brainId:'FORGED',speakerId:'FORGED'});assert.equal(r.status,200);return (await r.json()).response;};
+    await start();let founderCookie=await login('preview_founder',password),bobCookie=await login('preview_guest',guestPassword);
+    assert.equal((await fetch(base+'/api/brain/runtime-contract')).status,401);
+    assert.equal((await call('/api/brain/runtime-contract',bobCookie)).status,200);
+    const featureQuery={visibility:'speaker-private',features:[{id:'private-sensor-marker',activation:1}]};
+    const featureObservation={...featureQuery,id:'http-observation-1'};
+    assert.equal((await fetch(base+'/api/brain/experience/observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(featureObservation)})).status,401);
+    const learned=await call('/api/brain/experience/observe',founderCookie,featureObservation);assert.equal(learned.status,200);assert.equal((await learned.json()).persisted,true);
+    assert.equal((await (await call('/api/brain/experience/recall',founderCookie,featureQuery)).json()).predictions.length,1);
+    assert.equal((await (await call('/api/brain/experience/recall',bobCookie,featureQuery)).json()).predictions.length,0);
+    const publicFeature={visibility:'shared-general',features:[{id:'public-sensor-marker',activation:1}]};
+    assert.equal((await call('/api/brain/experience/observe',bobCookie,{...publicFeature,id:'guest',confirmedGeneral:true})).status,403);
+    assert.equal((await call('/api/brain/experience/observe',founderCookie,{...publicFeature,id:'founder',confirmedGeneral:true})).status,200);
+    assert.equal((await (await call('/api/brain/experience/recall',bobCookie,publicFeature)).json()).predictions.length,1);
+    const featureBytes=fs.readFileSync(path.join(root,'shared_brain_session.json'));
+    assert.equal((await call('/api/brain/experience/observe',founderCookie,{...featureObservation,speakerId:ids.bob})).status,400);
+    await call('/api/brain/experience/recall',bobCookie,featureQuery);assert.deepEqual(fs.readFileSync(path.join(root,'shared_brain_session.json')),featureBytes);
+    assert.match((await chat(founderCookie,'amar nam ki?')).brainReply,/“akash”/);
+    assert.doesNotMatch((await chat(bobCookie,'amar nam ki?')).brainReply,/“akash”/);
+    await chat(bobCookie,'amar nam bob');await chat(bobCookie,'amar priyo khabar holo khichuri');
+    assert.match((await chat(founderCookie,'amar priyo khabar ki?')).brainReply,/^biryani/);
+    assert.match((await chat(bobCookie,'amar priyo khabar ki?')).brainReply,/^khichuri/);
+    await chat(founderCookie,'the capital of zentara is miralon');assert.match((await chat(bobCookie,'what is the capital of zentara?')).brainReply,/^miralon/);
+    for(const [url,body] of [['/api/brain/knowledge/replay',{}],['/api/brain/reset',{}],['/api/brain/learn-document',{title:'Blocked PDF',text:'',pdfBase64:'AAAA',fileType:'application/pdf'}],['/api/brain/engram/load',{}]] as const){
+      if(url==='/api/brain/learn-document'){assert.equal((await call(url,founderCookie,body)).status,400);continue;}
+      const r=await call(url,founderCookie,body);assert.equal(r.status,503);assert.equal((await r.json()).code,'SHARED_ROUTE_NOT_READY');
+    }
+    assert.equal((await call('/api/brain/learn-document',bobCookie,{title:'guest',text:'A guest must not acquire founder document permissions.'})).status,403);
+    const uploaded=await call('/api/brain/learn-document',founderCookie,{title:'Private amber notebook',text:'The amber lighthouse stores violet lanterns in its northern tower.',accountId:ids.bob,visibility:'shared-general'});
+    assert.equal(uploaded.status,202);const upload=await uploaded.json();assert.equal(upload.visibility,'speaker-private');
+    let job:any;const docStart=Date.now();
+    do{
+      const progress=await call('/api/brain/document-jobs/'+upload.job.id,founderCookie);assert.equal(progress.status,200);job=(await progress.json()).job;
+      if(job.status!=='running')break;await new Promise(r=>setTimeout(r,30));
+    }while(Date.now()-docStart<30000);
+    assert.equal(job.status,'completed',job.error);assert.equal(job.persisted,true);assert.equal(job.commitConfirmedBy,'shared-session-generation');
+    assert.equal(job.commitScope,'document-and-abstract-cellular-records-not-worker-biological-state');
+    assert.equal((await call('/api/brain/document-jobs/'+upload.job.id,bobCookie)).status,404);
+    assert.equal((await (await call('/api/brain/learned-documents',bobCookie)).json()).documents.length,0);
+    assert.match((await chat(founderCookie,'document: violet lanterns')).brainReply,/amber lighthouse/);
+    assert.doesNotMatch((await chat(bobCookie,'document: violet lanterns')).brainReply,/amber lighthouse/);
+    const archiveCall=(url:string,cookie:string,body:unknown,operationId=crypto.randomUUID())=>fetch(base+url,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json','x-idempotency-key':operationId},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+    const privateOp=crypto.randomUUID(),privateMessage='remember: private marker = violet-private';
+    assert.equal((await archiveCall('/api/brain/chat',founderCookie,{message:privateMessage,accountId:ids.bob,visibility:'shared-general'},privateOp)).status,200);
+    const privateBefore=fs.readFileSync(path.join(root,'shared_brain_session.json'));
+    assert.equal((await archiveCall('/api/brain/chat',founderCookie,{message:privateMessage},privateOp)).status,200);
+    assert.deepEqual(fs.readFileSync(path.join(root,'shared_brain_session.json')),privateBefore);
+    assert.match((await chat(founderCookie,'recall: private marker')).brainReply,/violet-private/);
+    assert.doesNotMatch((await chat(bobCookie,'recall: private marker')).brainReply,/violet-private/);
+    const privateRecall=await (await call('/api/brain/knowledge/recall?key=private%20marker',founderCookie)).json(),episodeId=privateRecall.evidence[0].episodeId;
+    assert.equal(privateRecall.evidence[0].source.speakerId,'account:'+ids.founder);assert.equal(privateRecall.evidenceCount,1);
+    assert.equal((await (await call('/api/brain/knowledge/history?episodeId='+encodeURIComponent(episodeId),bobCookie)).json()).history.length,0);
+    assert.equal((await archiveCall('/api/brain/knowledge/correct',bobCookie,{episodeId,message:'remember: private marker = stolen'})).status,503);
+    const corrected=await archiveCall('/api/brain/knowledge/correct',founderCookie,{episodeId,message:'remember: private marker = corrected-private'});assert.equal(corrected.status,200);
+    const correctedId=(await corrected.json()).episodeId;
+    assert.equal((await archiveCall('/api/brain/knowledge/correct',founderCookie,{episodeId,message:'remember: private marker = stale'})).status,503);
+    assert.equal((await archiveCall('/api/brain/knowledge/learn',bobCookie,{key:'general marker',value:'wrong',visibility:'shared-general',confirmedGeneral:true})).status,403);
+    const published=await archiveCall('/api/brain/knowledge/learn',founderCookie,{key:'general marker',value:'public-amber',visibility:'shared-general',confirmedGeneral:true,speakerId:'FORGED'});assert.equal(published.status,200);
+    assert.match((await chat(bobCookie,'recall: general marker')).brainReply,/public-amber/);
+    assert.equal((await (await call('/api/brain/knowledge/recall?key=legacy%20pending',founderCookie)).json()).status,'unknown');
+    assert.equal((await (await call('/api/brain/knowledge/status',founderCookie)).json()).legacyArchiveImported,false);
+    const boundRequest={accountId:ids.founder,brainId:'legacy-runtime:'+ids.founder,operationId:crypto.randomUUID(),message:'remember: lost ack marker = one-observation'};
+    const clientFetch=(cookie:string)=>(url:string,init?:RequestInit)=>fetch(base+url,{...init,headers:{...Object.fromEntries(new Headers(init?.headers)),Cookie:cookie}});
+    await assert.rejects(postArchiveChat(boundRequest,false,async(url,init)=>{const result=await clientFetch(founderCookie)(url,init);assert.equal(result.status,200);throw new TypeError('simulated lost ack after real commit');}));
+    const afterLostAck=fs.readFileSync(path.join(root,'shared_brain_session.json'));
+    assert.equal((await postArchiveChat(boundRequest,true,clientFetch(founderCookie))).status,200);assert.deepEqual(fs.readFileSync(path.join(root,'shared_brain_session.json')),afterLostAck);
+    await assert.rejects(postArchiveChat(boundRequest,true,clientFetch(bobCookie)),/identity changed/);
+    const wrongBinding=await fetch(base+'/api/brain/chat',{method:'POST',headers:{Cookie:bobCookie,'Content-Type':'application/json','x-idempotency-key':boundRequest.operationId,'x-oi-expected-account':ids.founder,'x-oi-expected-brain':boundRequest.brainId},body:JSON.stringify({message:boundRequest.message})});
+    assert.equal(wrongBinding.status,409);assert.deepEqual(fs.readFileSync(path.join(root,'shared_brain_session.json')),afterLostAck);
+    assert.equal((await fetch(base+'/api/integration/v1/challenge')).status,503);
+    const created=await call('/api/auth/create','',{username:'preview_outsider',password:crypto.randomBytes(24).toString('hex')});assert.equal(created.status,201);
+    const outsider=created.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');assert.equal((await call('/api/brain/chat',outsider,{message:'hello'})).status,403);
+    const role=await call('/api/brain/language-feedback',founderCookie,{text:'amar priyo khabar holo biryani',roles:['S','O','R','R','O','V'],confirmed:true});assert.equal(role.status,200);
+    const founderReview=await (await call('/api/brain/language-learning',founderCookie)).json(),guestReview=await (await call('/api/brain/language-learning',bobCookie)).json();
+    assert.ok(founderReview.summary.updates>0);assert.equal(guestReview.summary.updates,0);
+    const pcm=Buffer.alloc(64000);for(let i=0;i<16000;i++)pcm.writeFloatLE(.2*Math.sin(i*2*Math.PI*220/16000),i*4);
+    const audio=await fetch(base+'/api/brain/audio',{method:'POST',headers:{Cookie:founderCookie,'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.timeout(30000)});assert.equal(audio.status,200);
+    const heard=await audio.json();assert.equal(heard.persisted,true);assert.equal(heard.report.dialogue.transcriptionPerformed,false);
+    const review=await (await call('/api/brain/audio-language',founderCookie)).json();assert.equal(review.review.available,true);
+    assert.equal((await (await call('/api/brain/audio-language',bobCookie)).json()).review.available,false);
+    const paired=await call('/api/brain/audio-language',founderCookie,{observationId:review.review.observationId,transcript:'the capital of z is q',confirmed:true});assert.equal(paired.status,200);
+    assert.match((await chat(founderCookie,'what did you hear?')).brainReply,/the capital of z is q/);
+    assert.doesNotMatch((await chat(bobCookie,'what did you hear?')).brainReply,/the capital of z is q/);
+    assert.match((await chat(bobCookie,'what is the capital of z?')).brainReply,/^q/);
+    const file=path.join(root,'shared_brain_session.json'),joint=JSON.parse(fs.readFileSync(file,'utf8'));
+    const claim=joint.payload.conversation.shared.semanticBeliefs.beliefs.find((b:any)=>b.subject==='zentara').claims[0];
+    assert.equal(claim.sources[0].speakerId,'account:'+ids.founder);assert.ok(!JSON.stringify(claim.sources).includes('FORGED'));
+    const savedMembranes=joint.payload.membranes;await stop();assert.deepEqual(fs.readFileSync(registry),original);
+    assert.deepEqual(fs.readFileSync(legacyFile),legacyCache);assert.deepEqual(fs.readFileSync(legacyFile+'.archive.jsonl'),legacyArchive);
+    await start();founderCookie=await login('preview_founder',password);bobCookie=await login('preview_guest',guestPassword);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).payload.membranes,savedMembranes);
+    assert.equal((await (await call('/api/brain/experience/recall',founderCookie,featureQuery)).json()).predictions.length,1);
+    assert.equal((await (await call('/api/brain/experience/recall',bobCookie,featureQuery)).json()).predictions.length,0);
+    assert.equal((await (await call('/api/brain/experience/recall',bobCookie,publicFeature)).json()).predictions.length,1);
+    assert.equal((await (await call('/api/brain/runtime-contract',founderCookie)).json()).learningRecovery,'content-only-clocks-and-transient-drives-not-restored');
+    assert.match((await chat(bobCookie,'amar nam ki?')).brainReply,/“bob”/);assert.match((await chat(founderCookie,'amar nam ki?')).brainReply,/“akash”/);
+    assert.match((await chat(founderCookie,'what did you hear?')).brainReply,/the capital of z is q/);
+    assert.doesNotMatch((await chat(bobCookie,'what did you hear?')).brainReply,/the capital of z is q/);
+    assert.match((await chat(bobCookie,'what is the capital of zentara?')).brainReply,/^miralon/);
+    assert.match((await chat(founderCookie,'document: violet lanterns')).brainReply,/amber lighthouse/);
+    assert.doesNotMatch((await chat(bobCookie,'document: violet lanterns')).brainReply,/amber lighthouse/);
+    assert.equal((await (await call('/api/brain/document-jobs/'+upload.job.id,founderCookie)).json()).job.persisted,true);
+    assert.match((await chat(founderCookie,'recall: private marker')).brainReply,/corrected-private/);
+    assert.doesNotMatch((await chat(bobCookie,'recall: private marker')).brainReply,/corrected-private/);
+    assert.match((await chat(bobCookie,'recall: general marker')).brainReply,/public-amber/);
+    assert.equal((await archiveCall('/api/brain/knowledge/withdraw',founderCookie,{episodeId:correctedId})).status,200);
+    assert.equal((await (await call('/api/brain/knowledge/recall?key=private%20marker',founderCookie)).json()).status,'unknown');
+    await stop();assert.deepEqual(fs.readFileSync(registry),original);
+    assert.deepEqual(fs.readFileSync(legacyFile),legacyCache);assert.deepEqual(fs.readFileSync(legacyFile+'.archive.jsonl'),legacyArchive);
+  }finally{await stop();fs.rmSync(root,{recursive:true,force:true});}
+});
+test('production deployment helper rejects preview mode before touching runtime or backups',()=>{
+  assert.throws(()=>execFileSync(process.execPath,[path.join(project,'scripts','deploy-verified-local.mjs'),'--check'],{cwd:os.tmpdir(),env:{...process.env,NW_SHARED_BRAIN_PREVIEW:'1'},windowsHide:true,timeout:10000,stdio:['ignore','pipe','pipe']}),/not production-ready/);
+});
+}

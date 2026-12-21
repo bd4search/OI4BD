@@ -8,7 +8,10 @@
  * molecular kinetic reconstruction.
  */
 
+import { hillOccupancy } from './kinetics';
+
 export interface Ip3ReceptorConfig {
+  /** Fully open release rate at the reference concentration difference. */
   maxReleaseMoleculesPerMs: number;
   ip3HalfActivationUm: number;
   ip3HillCoefficient: number;
@@ -32,6 +35,8 @@ export interface Ip3ReceptorResult {
   endoplasmicReticulumCalciumDeltaMm: number;
 }
 
+const REFERENCE_CALCIUM_GRADIENT_MM = 0.5;
+
 const DEFAULT_CONFIG: Ip3ReceptorConfig = {
   maxReleaseMoleculesPerMs: 2_000_000,
   ip3HalfActivationUm: 0.5,
@@ -42,7 +47,15 @@ const DEFAULT_CONFIG: Ip3ReceptorConfig = {
   calciumInhibitionHillCoefficient: 2,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class Ip3Receptor {
+  public exportCheckpoint() { return { config: { ...this.config }, ip3ConcentrationUm: this.ip3ConcentrationUm, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); checkpointRange([cp.ip3ConcentrationUm]);
+    this.ip3ConcentrationUm = cp.ip3ConcentrationUm; this.lastResult = cp.lastResult;
+  }
   private readonly config: Ip3ReceptorConfig;
   private ip3ConcentrationUm = 0;
   private lastResult: Ip3ReceptorResult;
@@ -82,33 +95,11 @@ export class Ip3Receptor {
       throw new Error('cytosolic calcium must be finite and non-negative');
     }
 
-    const ip3Power = Math.pow(this.ip3ConcentrationUm, this.config.ip3HillCoefficient);
-    const ip3HalfPower = Math.pow(this.config.ip3HalfActivationUm, this.config.ip3HillCoefficient);
-    const ip3ActivationFraction =
-      ip3Power / (ip3HalfPower + ip3Power);
-
-    const caActivationPower = Math.pow(
-      cytosolicCalciumMm,
-      this.config.calciumActivationHillCoefficient,
-    );
-    const caActivationHalfPower = Math.pow(
-      this.config.calciumActivationHalfMm,
-      this.config.calciumActivationHillCoefficient,
-    );
-    const calciumActivationFraction =
-      caActivationPower / (caActivationHalfPower + caActivationPower);
-
-    const caInhibitionPower = Math.pow(
-      cytosolicCalciumMm,
-      this.config.calciumInhibitionHillCoefficient,
-    );
-    const caInhibitionHalfPower = Math.pow(
-      this.config.calciumInhibitionHalfMm,
-      this.config.calciumInhibitionHillCoefficient,
-    );
-    const calciumInhibitionFraction =
-      caInhibitionHalfPower /
-      (caInhibitionHalfPower + caInhibitionPower);
+    const ip3ActivationFraction = hillOccupancy(this.ip3ConcentrationUm, this.config.ip3HalfActivationUm, this.config.ip3HillCoefficient);
+    const calciumActivationFraction = hillOccupancy(cytosolicCalciumMm, this.config.calciumActivationHalfMm, this.config.calciumActivationHillCoefficient);
+    // Reciprocal Hill ratio avoids cancellation from 1 - occupancy.
+    const calciumInhibitionFraction = cytosolicCalciumMm === 0 ? 1 :
+      hillOccupancy(this.config.calciumInhibitionHalfMm, cytosolicCalciumMm, this.config.calciumInhibitionHillCoefficient);
 
     const openProbability = Math.min(
       1,
@@ -150,10 +141,13 @@ export class Ip3Receptor {
     const state = substrate.getState();
     this.ip3ConcentrationUm = state.ip3ConcentrationUm;
     const gating = this.estimateOpenProbability(state.intracellular.Ca);
+    // The reduced ER model has no transmembrane voltage state.
+    const gradientMm = Math.max(0, state.endoplasmicReticulumCalciumMm - state.intracellular.Ca);
     const requestedReleaseMolecules =
       this.config.maxReleaseMoleculesPerMs *
       gating.openProbability *
-      dtMs;
+      dtMs *
+      (gradientMm / REFERENCE_CALCIUM_GRADIENT_MM);
 
     const transfer = substrate.releaseCalciumFromEndoplasmicReticulum(
       requestedReleaseMolecules,

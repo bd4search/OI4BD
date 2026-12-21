@@ -16,6 +16,7 @@ export interface HypothalamusState {
   orexinArousalDrive: number;  // ০ হতে ১ (জাগ্রত ড্রাইভ)
   melatoninSleepDrive: number; // ০ হতে ১ (ঘুমের ড্রাইভ)
   energySatietyLevel: number;  // ০ হতে ১ (শক্তি প্রাচুর্য)
+  sleepPressureDebt: number;   // ০ হতে ১ (অভ্যন্তরীণ ঘুমের চাপ)
   recommendedBrainState: 'Wake' | 'Sleep';
 }
 
@@ -63,8 +64,30 @@ export class Hypothalamus {
       orexinArousalDrive,
       melatoninSleepDrive,
       energySatietyLevel: this.energyLevel,
+      sleepPressureDebt: this.sleepPressureDebt,
       recommendedBrainState,
     };
+  }
+
+  /** Restore circadian and homeostatic state without advancing the clock. */
+  public importState(state: HypothalamusState): void {
+    if (!state ||
+        !Number.isFinite(state.circadianPhaseHours) ||
+        state.circadianPhaseHours < 0 || state.circadianPhaseHours >= 24 ||
+        !Number.isFinite(state.orexinArousalDrive) ||
+        state.orexinArousalDrive < 0 || state.orexinArousalDrive > 1 ||
+        !Number.isFinite(state.melatoninSleepDrive) ||
+        state.melatoninSleepDrive < 0 || state.melatoninSleepDrive > 1 ||
+        !Number.isFinite(state.energySatietyLevel) ||
+        state.energySatietyLevel < 0.2 || state.energySatietyLevel > 1 ||
+        !Number.isFinite(state.sleepPressureDebt) ||
+        state.sleepPressureDebt < 0.05 || state.sleepPressureDebt > 1 ||
+        !['Wake', 'Sleep'].includes(state.recommendedBrainState)) {
+      throw new Error('Invalid hypothalamus state.');
+    }
+    this.circadianTimeHours = state.circadianPhaseHours;
+    this.energyLevel = state.energySatietyLevel;
+    this.sleepPressureDebt = state.sleepPressureDebt;
   }
 
   public reset(): void {

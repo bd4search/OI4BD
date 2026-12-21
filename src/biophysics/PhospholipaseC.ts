@@ -9,6 +9,8 @@
  * messenger but no PKC pathway is activated in this batch.
  */
 
+import { hillOccupancy } from './kinetics';
+
 export interface PhospholipaseCConfig {
   maxHydrolysisUmPerMs: number;
   activationHalfSignal: number;
@@ -36,7 +38,15 @@ const DEFAULT_CONFIG: PhospholipaseCConfig = {
   ip3DecayPerMs: 0.01,
 };
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class PhospholipaseC {
+  public exportCheckpoint() { return { config: { ...this.config }, receptorActivationSignal: this.receptorActivationSignal, lastResult: this.getLastResult() }; }
+  public importCheckpoint(input: unknown): void {
+    const cp = checkpointTree(input, this.exportCheckpoint());
+    compatibleConfig(cp.config, this.config); checkpointRange([cp.receptorActivationSignal], 0, 1);
+    this.receptorActivationSignal = cp.receptorActivationSignal; this.lastResult = cp.lastResult;
+  }
   private readonly config: PhospholipaseCConfig;
   private receptorActivationSignal = 0;
   private lastResult: PhospholipaseCResult;
@@ -70,12 +80,7 @@ export class PhospholipaseC {
     if (!Number.isFinite(signal) || signal < 0 || signal > 1) {
       throw new Error('PLC activation signal must be between 0 and 1');
     }
-    const signalPower = Math.pow(signal, this.config.activationHillCoefficient);
-    const halfPower = Math.pow(
-      this.config.activationHalfSignal,
-      this.config.activationHillCoefficient,
-    );
-    return signalPower / (halfPower + signalPower);
+    return hillOccupancy(signal, this.config.activationHalfSignal, this.config.activationHillCoefficient);
   }
 
   public step(
@@ -100,13 +105,21 @@ export class PhospholipaseC {
 
     const before = substrate.getState();
     const plcActivationFraction = this.estimateActivationFraction();
-    const requestedHydrolysis =
-      this.config.maxHydrolysisUmPerMs *
-      plcActivationFraction *
-      dtMs;
+    const productionRate = this.config.maxHydrolysisUmPerMs * plcActivationFraction;
+    const requestedHydrolysis = productionRate * dtMs;
+    if (!Number.isFinite(requestedHydrolysis)) throw new Error('PLC hydrolysis outside representable numeric range');
 
+    // Production continues until PIP2 is depleted, while existing and newly made IP3 decay.
+    const productionMs = productionRate === 0 ? 0 : Math.min(dtMs, before.pip2ConcentrationUm / productionRate);
+    const decayRate = this.config.ip3DecayPerMs;
+    const survivingProduction = productionRate *
+      (-Math.expm1(-decayRate * productionMs) / decayRate) *
+      Math.exp(-decayRate * (dtMs - productionMs));
+    const finalIp3 = before.ip3ConcentrationUm * Math.exp(-decayRate * dtMs) + survivingProduction;
+    if (!Number.isFinite(finalIp3)) throw new Error('PLC IP3 integration outside representable numeric range');
     const hydrolysis = substrate.hydrolyzePip2(requestedHydrolysis);
-    const decayFraction = 1 - Math.exp(-this.config.ip3DecayPerMs * dtMs);
+    const totalIp3 = before.ip3ConcentrationUm + hydrolysis.ip3ProducedUm;
+    const decayFraction = totalIp3 === 0 ? 0 : Math.min(1, Math.max(0, (totalIp3 - finalIp3) / totalIp3));
     const ip3DecayedUm = substrate.decayIp3(decayFraction);
     const after = substrate.getState();
 

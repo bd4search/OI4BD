@@ -11,6 +11,8 @@
  *      CSF কনভেক্টিভ প্রবাহ বহুগুণ বৃদ্ধি পায় এবং জমা হওয়া ৯০%+ বর্জ্য দ্রুত ফ্ল্যাশ করে বের করে দেওয়া হয়।
  */
 
+import {checkpointTree, checkpointRange, compatibleConfig} from './checkpointValidation';
+
 export interface GlymphaticConfig {
   awakeClearanceRate: number; // s^-1 (জাগ্রত অবস্থায় ধীর ক্লিয়ারেন্স)
   sleepClearanceRate: number; // s^-1 (ঘুমন্ত অবস্থায় ১০-২০ গুণ দ্রুত কনভেক্টিভ ক্লিয়ারেন্স)
@@ -98,6 +100,23 @@ export class GlymphaticEngine {
       aquaporin4Polarization: this.aquaporin4Polarization,
       csfCoupling: this.csfCoupling,
     };
+  }
+
+  public exportCheckpoint(){return {schema:'oi.glymphatic.v1' as const,config:{...this.config},
+    runtime:{isSleeping:this.isSleeping,wasteLevelUnits:this.wasteLevelUnits,totalWasteFlushed:this.totalWasteFlushed,
+      peakWasteRecorded:this.peakWasteRecorded,aquaporin4Polarization:this.aquaporin4Polarization,csfCoupling:this.csfCoupling}};}
+  public validateCheckpoint(input:unknown):ReturnType<GlymphaticEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.config.awakeClearanceRate,cp.config.sleepClearanceRate]);
+    if(cp.config.interstitialExpansionFactor<=0)throw new Error('Invalid glymphatic configuration');
+    const s=cp.runtime;checkpointRange([s.wasteLevelUnits,s.totalWasteFlushed,s.peakWasteRecorded]);
+    checkpointRange([s.aquaporin4Polarization,s.csfCoupling],0,1);
+    if(s.peakWasteRecorded<s.wasteLevelUnits)throw new Error('Invalid glymphatic peak history');return cp;
+  }
+  public importCheckpoint(input:unknown):void{
+    const s=this.validateCheckpoint(input).runtime;
+    this.isSleeping=s.isSleeping;this.wasteLevelUnits=s.wasteLevelUnits;this.totalWasteFlushed=s.totalWasteFlushed;
+    this.peakWasteRecorded=s.peakWasteRecorded;this.aquaporin4Polarization=s.aquaporin4Polarization;this.csfCoupling=s.csfCoupling;
   }
 
   public reset(): void {

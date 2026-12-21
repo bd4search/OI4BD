@@ -26,14 +26,46 @@ export interface AstrocyteState {
   extracellularKMm: number;
   totalPotassiumBuffered: number;
   totalGlutamateAbsorbed: number;
-  totalLactateDelivered: number;
+  totalLactateDelivered: number; // molecules transferred, NOT ATP units
+  glucosePoolMolecules: number;
+  lactatePoolMolecules: number;
+  totalGlucoseDeliveredMolecules: number;
+  totalGlucoseFermentedMolecules: number;
   isBufferingActive: boolean;
   lactateShuttleActive: boolean;
   glutaminePoolMm: number;
   sodiumLoadFromGlutamate: number;
 }
 
+import { checkpointTree, checkpointRange, compatibleConfig } from './checkpointValidation';
+
 export class Astrocyte {
+  public exportCheckpoint() { return { schema: 'oi.astrocyte.v1' as const, config: { ...this.config }, state: this.getState() }; }
+  public validateCheckpoint(input: unknown): ReturnType<Astrocyte['exportCheckpoint']> {
+    const cp = checkpointTree(input, this.exportCheckpoint()); compatibleConfig(cp.config, this.config);
+    const s = cp.state;
+    checkpointRange(Object.values(s).filter((x): x is number => typeof x === 'number'));
+    checkpointRange([s.glucosePoolMolecules], 0, 1000000); checkpointRange([s.lactatePoolMolecules], 0, 2000000);
+    const close = (a: number, b: number) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a-b) <= 1e-9 * Math.max(1, a, b);
+    if (!close(s.totalGlucoseDeliveredMolecules, s.glucosePoolMolecules + s.totalGlucoseFermentedMolecules) ||
+        !close(2*s.totalGlucoseFermentedMolecules, s.lactatePoolMolecules + s.totalLactateDelivered) ||
+        s.lactateShuttleActive !== (s.totalLactateDelivered > 0)) throw new Error('Inconsistent glial carbon checkpoint');
+    return cp;
+  }
+  public importCheckpoint(input: unknown): void {
+    const s = this.validateCheckpoint(input).state;
+    this.extracellularKMm = s.extracellularKMm;
+    this.totalPotassiumBuffered = s.totalPotassiumBuffered;
+    this.totalGlutamateAbsorbed = s.totalGlutamateAbsorbed;
+    this.totalLactateDelivered = s.totalLactateDelivered;
+    this.glucosePoolMolecules = s.glucosePoolMolecules;
+    this.lactatePoolMolecules = s.lactatePoolMolecules;
+    this.totalGlucoseDeliveredMolecules = s.totalGlucoseDeliveredMolecules;
+    this.totalGlucoseFermentedMolecules = s.totalGlucoseFermentedMolecules;
+    this.isBufferingActive = s.isBufferingActive;
+    this.glutaminePoolMm = s.glutaminePoolMm;
+    this.sodiumLoadFromGlutamate = s.sodiumLoadFromGlutamate;
+  }
   private config: AstrocyteConfig;
   private extracellularKMm: number;
   private totalPotassiumBuffered: number = 0;
@@ -42,6 +74,10 @@ export class Astrocyte {
   private isBufferingActive: boolean = true;
   private glutaminePoolMm = 0;
   private sodiumLoadFromGlutamate = 0;
+  private glucosePoolMolecules = 0;
+  private lactatePoolMolecules = 0;
+  private totalGlucoseDeliveredMolecules = 0;
+  private totalGlucoseFermentedMolecules = 0;
 
   constructor(customConfig?: Partial<AstrocyteConfig>) {
     this.config = {
@@ -52,6 +88,7 @@ export class Astrocyte {
       glutamineConversionRatePerSec: 8.0,
       ...customConfig,
     };
+    if (!Object.values(this.config).every(x => Number.isFinite(x) && x >= 0)) throw new Error('Finite non-negative astrocyte configuration required');
     this.extracellularKMm = this.config.baselineExtracellularKMm;
   }
 
@@ -103,16 +140,33 @@ export class Astrocyte {
     return converted;
   }
 
-  public shuttleLactateToNeuron(mitochondria: Mitochondria, dtMs: number): number {
+  /** Explicit modeled blood glucose supply and bounded glycolytic fuel production.
+   * This reduced glial layer tracks carbon, not a complete glial ATP/proton balance.
+   */
+  public supplyGlucose(dtMs: number, deliveryFraction: number): void {
+    if (!Number.isFinite(dtMs) || dtMs < 0 || !Number.isFinite(deliveryFraction) || deliveryFraction < 0 || deliveryFraction > 1) throw new Error('Invalid glial glucose supply');
+    const accepted = Math.min(1000000 - this.glucosePoolMolecules, 10 * deliveryFraction * dtMs);
+    const glucose = this.glucosePoolMolecules + accepted;
+    const fermented = Math.min(glucose, 10 * dtMs, (2000000 - this.lactatePoolMolecules) / 2);
+    const next = [glucose - fermented, this.lactatePoolMolecules + 2 * fermented,
+      this.totalGlucoseDeliveredMolecules + accepted, this.totalGlucoseFermentedMolecules + fermented];
+    if (!next.every(x => Number.isFinite(x) && x >= 0)) throw new Error('Glial carbon accounting overflow');
+    [this.glucosePoolMolecules, this.lactatePoolMolecules, this.totalGlucoseDeliveredMolecules, this.totalGlucoseFermentedMolecules] = next;
+  }
+
+  public shuttleLactateToNeuron(mitochondria: Mitochondria, dtMs: number, maxMolecules = this.lactatePoolMolecules): number {
+    if (![dtMs, maxMolecules].every(x => Number.isFinite(x) && x >= 0)) throw new Error('Invalid glial lactate transfer');
     const mitoState = mitochondria.getState();
     let delivered = 0;
 
     if (mitoState.atpPercentage < 80.0) {
       // ল্যাকটেট প্যাকেট ডেলিভারি
-      const lactateUnits = (this.config.lactateShuttleRatePerSec / 1000.0) * dtMs * 15.0;
-      mitochondria.setAtpLevel(mitoState.currentAtp + lactateUnits);
-      this.totalLactateDelivered += lactateUnits;
-      delivered = lactateUnits;
+      const requested = Math.min(this.lactatePoolMolecules, maxMolecules,
+        (this.config.lactateShuttleRatePerSec / 1000.0) * dtMs * 10000);
+      if (!Number.isFinite(this.totalLactateDelivered + requested)) throw new Error('Glial transfer accounting overflow');
+      delivered = mitochondria.receiveLactateMolecules(requested);
+      this.lactatePoolMolecules = Math.max(0, this.lactatePoolMolecules - delivered);
+      this.totalLactateDelivered += delivered;
     }
     return delivered;
   }
@@ -131,6 +185,10 @@ export class Astrocyte {
       totalPotassiumBuffered: this.totalPotassiumBuffered,
       totalGlutamateAbsorbed: this.totalGlutamateAbsorbed,
       totalLactateDelivered: this.totalLactateDelivered,
+      glucosePoolMolecules: this.glucosePoolMolecules,
+      lactatePoolMolecules: this.lactatePoolMolecules,
+      totalGlucoseDeliveredMolecules: this.totalGlucoseDeliveredMolecules,
+      totalGlucoseFermentedMolecules: this.totalGlucoseFermentedMolecules,
       isBufferingActive: this.isBufferingActive,
       lactateShuttleActive: this.totalLactateDelivered > 0,
       glutaminePoolMm: this.glutaminePoolMm,
@@ -146,5 +204,7 @@ export class Astrocyte {
     this.isBufferingActive = true;
     this.glutaminePoolMm = 0;
     this.sodiumLoadFromGlutamate = 0;
+    this.glucosePoolMolecules = 0; this.lactatePoolMolecules = 0;
+    this.totalGlucoseDeliveredMolecules = 0; this.totalGlucoseFermentedMolecules = 0;
   }
 }

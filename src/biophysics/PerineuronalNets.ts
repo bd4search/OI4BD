@@ -17,7 +17,16 @@ export interface PNNState {
   protectionLevel: number;     // মাইক্রোগ্লিয়াল প্রুনিং প্রতিরোধ স্তর
 }
 
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+
 export class PerineuronalNets {
+  public exportCheckpoint(){return {schema:'oi.edge-pnn.v1' as const,consolidationThreshold:this.consolidationThreshold,matrixDensity:this.matrixDensity};}
+  public validateCheckpoint(input:unknown):ReturnType<PerineuronalNets['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    if(cp.consolidationThreshold!==this.consolidationThreshold)throw new Error('Incompatible PNN threshold');
+    checkpointRange([cp.matrixDensity],0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.matrixDensity=this.validateCheckpoint(input).matrixDensity;}
   private matrixDensity: number = 0.1; // প্রাথমিক ঘনত্ব
   private consolidationThreshold: number = 0.75;
 

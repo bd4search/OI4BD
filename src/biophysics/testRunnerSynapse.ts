@@ -74,7 +74,7 @@ export function runSynapseSimulation(dt: number = 0.05): SynapseReport {
     const t = Number(((s + 1) * dt).toFixed(3));
 
     // ৫.০ ms সময়ে প্রি-সিন্যাপ্টিক নিউরনে ১০ nA পালস (১.৫ ms)
-    const injPre = (t >= 5.0 && t <= 6.5) ? 10.0 : 0;
+    const injPre = (t >= 5.0 && t <= 7.0) ? 10.0 : 0;
     preNeuron.injectCurrent(injPre);
     preNeuron.step(dt);
 

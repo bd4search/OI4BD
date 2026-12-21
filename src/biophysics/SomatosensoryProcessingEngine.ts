@@ -2,6 +2,7 @@
  * Phase 42: peripheral touch/proprioception -> dorsal-column brainstem -> thalamus -> S1.
  * Reduced-order modality and somatotopic population model.
  */
+import {checkpointTree,checkpointRange} from './checkpointValidation';
 export interface SomatosensoryInput {
   dtMs:number;
   touch:number;
@@ -43,5 +44,11 @@ export class SomatosensoryProcessingEngine {
     return this.getState();
   }
   public getState():SomatosensoryState{return {...this.state};}
+  public exportCheckpoint(){return {schema:'oi.somatosensory-population.v1' as const,
+    model:'target-euler20ms-v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<SomatosensoryProcessingEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={peripheralReceptorDrive:0,dorsalColumnDrive:0,gracileCuneateDrive:0,ventralPosterolateralRelay:0,tactileFeatureDrive:0,proprioceptiveFeatureDrive:0,thermalFeatureDrive:0,corticalS1Drive:0,somatotopicPrecision:0};}
 }

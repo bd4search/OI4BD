@@ -11,6 +11,7 @@
  */
 
 import { IonGates, type GateState } from './IonGates';
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
 
 export type SegmentType = 'NodeOfRanvier' | 'MyelinatedInternode';
 
@@ -79,9 +80,43 @@ export class AxonSegment {
     return this.V;
   }
 
+  /** All dynamic owners of this reduced segment, bound to its physical config. */
+  public exportCheckpoint() {
+    return {schema:'oi.axon-segment.v1' as const,
+      config:{id:this.id,type:this.type,positionMicrons:this.positionMicrons,
+        capacitanceNf:this.Cm,leakConductanceUs:this.gL,leakReversalMv:this.EL,restingMv:this.Vrest},
+      voltageMv:this.V,gates:this.ionGates?[this.ionGates.exportCheckpoint()]:[]};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<AxonSegment['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.exportCheckpoint().config);
+    checkpointRange([cp.voltageMv],-200,150);
+    if(this.ionGates){
+      compatibleConfig(cp.gates[0].params,this.ionGates.getParams());
+      const staged=new IonGates(this.ionGates.getParams());staged.importCheckpoint(cp.gates[0]);
+    }
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    if(this.ionGates)this.ionGates.importCheckpoint(cp.gates[0]);
+    this.V=cp.voltageMv;
+  }
+
   public setVoltage(v: number): void {
+    if (!Number.isFinite(v)) throw new Error('Axon voltage must be finite');
     this.V = v;
   }
+
+  /** Frozen-gate terms for the coupled solve: uS*mV=nA, nF/ms=uS. */
+  public getCableTerms(): { capacitanceNf: number; conductanceUs: number; reversalCurrentNa: number } {
+    const gates = this.ionGates?.getState(this.V);
+    const gNa = gates?.conductanceNa ?? 0, gK = gates?.conductanceK ?? 0;
+    return { capacitanceNf: this.Cm, conductanceUs: this.gL + gNa + gK,
+      reversalCurrentNa: this.gL * this.EL + gNa * 50 + gK * -77 };
+  }
+
+  public advanceCableGates(dt: number): void { this.ionGates?.step(this.V, dt); }
 
   public calculateLeakCurrent(v: number = this.V): number {
     return this.gL * (v - this.EL);

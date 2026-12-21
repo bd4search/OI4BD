@@ -4,6 +4,7 @@ import { AstrocytePopulationEngine, type AstrocytePopulationState } from './Astr
 import { GlialMyelinPopulationEngine, type GlialMyelinPopulationState } from './GlialMyelinPopulationEngine';
 import { MicrogliaPopulationEngine, type MicrogliaPopulationState } from './MicrogliaPopulationEngine';
 import { CellularPopulationIntegrationEngine, type CellularPopulationIntegrationState } from './CellularPopulationIntegrationEngine';
+import {checkpointTree} from './checkpointValidation';
 
 export interface OrganicBrain101to104Input extends OrganicBrain97to100Input {
   neuronalDrive?:number;
@@ -56,6 +57,31 @@ export class NeuralCircuit101to104 extends NeuralCircuit97to100 {
     return {...base,neuronPopulation:neuron,astrocytePopulation:astro,oligodendrocytePopulation:oligo,microgliaPopulation:micro,cellularPopulationIntegration:integration};
   }
 
+  public exportCellularPopulationCheckpoint(){return {schema:'oi.circuit-cellular-populations.v1' as const,
+    scope:'same-anchor-phase101-to104-population-owners-not-whole-circuit' as const,wholeCircuitContinuation:false as const,
+    anchorTimeMs:this.getOwnedClockReadout().circuitTimeMs,neurons:this.neuronPopulationEngine.exportCheckpoint(),
+    astrocytes:this.astrocytes.exportCheckpoint(),myelin:this.oligodendrocytePopulationEngine.exportCheckpoint(),
+    microglia:this.microgliaPopulationEngine.exportCheckpoint(),integration:this.integration.exportCheckpoint()};}
+  public validateCellularPopulationCheckpoint(input:unknown):ReturnType<NeuralCircuit101to104['exportCellularPopulationCheckpoint']>{
+    const raw=input as ReturnType<NeuralCircuit101to104['exportCellularPopulationCheckpoint']>;
+    if(!raw||raw.wholeCircuitContinuation!==false||!Number.isFinite(raw.anchorTimeMs)||raw.anchorTimeMs<0||
+      Math.abs(raw.anchorTimeMs-this.getOwnedClockReadout().circuitTimeMs)>1e-6)
+      throw new Error('Invalid cellular population anchor/scope');
+    const cp=checkpointTree(raw,{...this.exportCellularPopulationCheckpoint(),
+      neurons:this.neuronPopulationEngine.validateCheckpoint(raw.neurons),astrocytes:this.astrocytes.validateCheckpoint(raw.astrocytes),
+      myelin:this.oligodendrocytePopulationEngine.validateCheckpoint(raw.myelin),microglia:this.microgliaPopulationEngine.validateCheckpoint(raw.microglia),
+      integration:this.integration.validateCheckpoint(raw.integration)});
+    if([cp.neurons.timeMs,cp.astrocytes.timeMs,cp.myelin.timeMs,cp.microglia.timeMs,cp.integration.timeMs].some(t=>Math.abs(t-cp.anchorTimeMs)>1e-6)||
+      cp.microglia.cells.some(row=>row.checkpoint.trackedSynapses.some(record=>record.lastActiveTimeMs>cp.anchorTimeMs+1e-6)))
+      throw new Error('Population clock or microglial activity ahead of circuit anchor');
+    return cp;
+  }
+  public importCellularPopulationCheckpoint(input:unknown):void{
+    const cp=this.validateCellularPopulationCheckpoint(input);
+    this.neuronPopulationEngine.importCheckpoint(cp.neurons);this.astrocytes.importCheckpoint(cp.astrocytes);
+    this.oligodendrocytePopulationEngine.importCheckpoint(cp.myelin);this.microgliaPopulationEngine.importCheckpoint(cp.microglia);
+    this.integration.importCheckpoint(cp.integration);
+  }
   public reset():void{super.reset();this.neuronPopulationEngine.reset();this.astrocytes.reset();this.oligodendrocytePopulationEngine.reset();this.microgliaPopulationEngine.reset();this.integration.reset();}
   public getNeuronPopulation():NeuronPopulationEngine{return this.neuronPopulationEngine;}
   public getAstrocytePopulation():AstrocytePopulationEngine{return this.astrocytes;}

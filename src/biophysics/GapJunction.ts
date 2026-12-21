@@ -45,6 +45,22 @@ export class GapJunction {
     };
   }
 
+  /** Restore validated electrical-synapse conductance without stepping dynamics. */
+  public importState(state: GapJunctionState): void {
+    if (!state || !Number.isFinite(state.currentCouplingNa) ||
+        !Number.isFinite(state.conductanceUs) ||
+        !Number.isFinite(state.phaseSynchronyIndex)) {
+      throw new Error('Gap-junction state must contain only finite values.');
+    }
+    if (state.conductanceUs <= 0 || state.conductanceUs > 10) {
+      throw new Error('Gap-junction conductance must be within (0, 10].');
+    }
+    if (state.phaseSynchronyIndex < 0 || state.phaseSynchronyIndex > 1) {
+      throw new Error('Gap-junction phase synchrony must be within [0, 1].');
+    }
+    this.conductanceUs = state.conductanceUs;
+  }
+
   public setConductance(conductanceUs: number): void {
     this.conductanceUs = conductanceUs;
   }

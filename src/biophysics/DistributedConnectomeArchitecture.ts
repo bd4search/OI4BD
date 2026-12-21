@@ -4,6 +4,10 @@
  * এটি human-scale node count নয়; বরং region/population graph-এর authoritative
  * substrate। একই state representation পরবর্তীতে আরও population-এ expand করা যায়।
  */
+import {PhysicalSignalDelay} from './PhysicalSignalDelay';
+import {validateElapsedMs} from './elapsedTime';
+import {checkpointTree,checkpointRange} from './checkpointValidation';
+
 export interface ConnectomeRegionState {
   id: string;
   activity: number;
@@ -42,6 +46,10 @@ export class DistributedConnectomeArchitecture {
   private readonly regions = new Map<string, ConnectomeRegionState>();
   private readonly projections = new Map<string, ConnectomeProjectionState>();
 
+  private readonly histories=new Map<string,PhysicalSignalDelay>();
+  private readonly initialWeights=new Map<string,number>();
+  private metrics={recurrentExcitation:0,recurrentInhibition:0,networkIntegration:0,longRangeRecurrence:0,causalClosure:0};
+
   constructor() {
     const ids = ['Cortex', 'Thalamus', 'Hippocampus', 'BasalGanglia', 'Cerebellum', 'Brainstem', 'Hypothalamus', 'Amygdala'];
     for (const id of ids) this.regions.set(id, { id, activity: 0, inputDrive: 0, outputDrive: 0, metabolicSupport: 1 });
@@ -60,84 +68,98 @@ export class DistributedConnectomeArchitecture {
     links.forEach(([source, target, weight, delayMs], index) => {
       const id = `${source}->${target}#${index}`;
       this.projections.set(id, { id, source, target, weight, delayMs, excitation: 0, inhibition: 0, plasticityTrace: 0 });
+      this.histories.set(id,new PhysicalSignalDelay(delayMs,1.5));this.initialWeights.set(id,weight);
     });
   }
 
-  public step(
-    dtMs: number,
-    regionInputs: Partial<Record<string, number>>,
-    neuromodulatoryGain = 1,
-    developmentalPlasticity = 0.5,
-  ): DistributedConnectomeArchitectureState {
-    if (!Number.isFinite(dtMs) || dtMs < 0) throw new Error('dtMs must be finite and non-negative');
-    this.timeMs += dtMs;
-    const incoming = new Map<string, number>();
-    for (const id of this.regions.keys()) incoming.set(id, 0);
-
-    for (const projection of this.projections.values()) {
-      const source = this.regions.get(projection.source)!;
-      const target = this.regions.get(projection.target)!;
-      const signal = source.activity * projection.weight;
-      const signed = projection.source === 'Brainstem' || projection.source === 'BasalGanglia' || projection.source === 'Cerebellum'
-        ? signal
-        : signal;
-      incoming.set(target.id, (incoming.get(target.id) ?? 0) + signed);
-      projection.excitation = c(Math.max(0, signal));
-      projection.inhibition = c(Math.max(0, -signal));
-      const activityError = target.activity - source.activity;
-      projection.plasticityTrace = c(0.96 * projection.plasticityTrace + 0.04 * Math.abs(activityError) * developmentalPlasticity);
-      projection.weight = c(
-        projection.weight + 0.002 * neuromodulatoryGain * developmentalPlasticity * source.activity * (target.activity - 0.5),
-        0.05, 1.5,
-      );
+  public step(dtMs:number,regionInputs:Partial<Record<string,number>>,neuromodulatoryGain=1,developmentalPlasticity=.5):DistributedConnectomeArchitectureState {
+    validateElapsedMs(dtMs,this.timeMs);
+    if(dtMs>100||!regionInputs||typeof regionInputs!=='object'||Array.isArray(regionInputs)||
+      Object.entries(regionInputs).some(([id,v])=>!this.regions.has(id)||!Number.isFinite(v))||
+      !Number.isFinite(neuromodulatoryGain)||neuromodulatoryGain<0||neuromodulatoryGain>10||
+      !Number.isFinite(developmentalPlasticity)||developmentalPlasticity<0||developmentalPlasticity>1)
+      throw new Error('Invalid bounded regional frame');
+    if(dtMs===0)return this.getState();
+    if(this.timeMs+dtMs===this.timeMs)throw new Error('Unrepresentable regional frame');
+    const count=Math.ceil(dtMs/.1),h=dtMs/count;
+    if(this.timeMs+h===this.timeMs)throw new Error('Unrepresentable regional integration interval');
+    for(const line of this.histories.values())line.assertCapacity(count);
+    // <=0.1 ms integration is engineering resolution, not anatomical calibration.
+    for(let step=0;step<count;step++){
+      const incoming=new Map([...this.regions.keys()].map(id=>[id,0]));
+      for(const p of this.projections.values()){
+        const source=this.regions.get(p.source)!,target=this.regions.get(p.target)!;
+        const line=this.histories.get(p.id)!;
+        const signal=line.sampleAt(this.timeMs);
+        incoming.set(p.target,incoming.get(p.target)!+signal);
+        p.excitation=c(signal);p.inhibition=0;
+        line.append(h,source.activity*p.weight);
+        const error=Math.abs(target.activity-source.activity)*developmentalPlasticity;
+        // Preserve the old reference update at 0.1ms, not once per API call.
+        p.plasticityTrace=c(p.plasticityTrace+(error-p.plasticityTrace)*(-Math.expm1(Math.log(.96)*h/.1)));
+        p.weight=c(p.weight+.002*(h/.1)*neuromodulatoryGain*developmentalPlasticity*source.activity*(target.activity-.5),.05,1.5);
+      }
+      for(const region of this.regions.values()){
+        const external=c(regionInputs[region.id]??0),net=c(.72*external+.28*incoming.get(region.id)!);
+        region.inputDrive=external;region.outputDrive=net;
+        region.activity=smooth(region.activity,net,h);
+        region.metabolicSupport=c(1-.15*Math.max(0,region.activity-.85));
+      }
+      this.timeMs+=h;
     }
-
-    for (const region of this.regions.values()) {
-      const external = c(regionInputs[region.id] ?? 0);
-      const net = c(0.72 * external + 0.28 * (incoming.get(region.id) ?? 0));
-      region.inputDrive = external;
-      region.outputDrive = net;
-      region.activity = smooth(region.activity, net, dtMs);
-      region.metabolicSupport = c(1 - 0.15 * Math.max(0, region.activity - 0.85));
-    }
-
-    const activities = [...this.regions.values()].map(r => r.activity);
-    const mean = activities.reduce((a, b) => a + b, 0) / activities.length;
-    const variance = activities.reduce((s, x) => s + (x - mean) ** 2, 0) / activities.length;
-    let exc = 0, inh = 0, trace = 0;
-    for (const p of this.projections.values()) { exc += p.excitation; inh += p.inhibition; trace += p.plasticityTrace; }
-    const recurrentExcitation = c(exc / this.projections.size);
-    const recurrentInhibition = c(inh / this.projections.size);
-    const integration = c(0.35 * (1 - Math.min(1, Math.sqrt(variance) * 2)) + 0.30 * mean + 0.20 * (1 - Math.abs(recurrentExcitation - recurrentInhibition)) + 0.15 * c(neuromodulatoryGain / 2));
-    const longRange = c(0.50 * integration + 0.30 * recurrentExcitation + 0.20 * (1 - Math.min(1, Math.sqrt(variance) * 2)));
-    const closure = c(0.55 * longRange + 0.25 * integration + 0.20 * (1 - Math.abs(recurrentExcitation - recurrentInhibition)));
-
-    return {
-      timeMs: this.timeMs,
-      regions: Object.fromEntries([...this.regions].map(([id, r]) => [id, { ...r }])),
-      projections: Object.fromEntries([...this.projections].map(([id, p]) => [id, { ...p }])),
-      recurrentExcitation, recurrentInhibition, networkIntegration: integration,
-      longRangeRecurrence: longRange, causalClosure: closure,
-    };
+    const values=[...this.regions.values()].map(r=>r.activity),mean=values.reduce((a,b)=>a+b,0)/values.length;
+    const variance=values.reduce((sum,x)=>sum+(x-mean)**2,0)/values.length;
+    const excitation=c([...this.projections.values()].reduce((s,p)=>s+p.excitation,0)/this.projections.size);
+    const inhibition=0;
+    const integration=c(.35*(1-Math.min(1,Math.sqrt(variance)*2))+.30*mean+.20*(1-Math.abs(excitation-inhibition))+.15*c(neuromodulatoryGain/2));
+    const recurrence=c(.50*integration+.30*excitation+.20*(1-Math.min(1,Math.sqrt(variance)*2)));
+    this.metrics={recurrentExcitation:excitation,recurrentInhibition:inhibition,networkIntegration:integration,longRangeRecurrence:recurrence,causalClosure:c(.55*recurrence+.25*integration+.20*(1-Math.abs(excitation-inhibition)))};
+    return this.getState();
   }
 
-  public getState(): DistributedConnectomeArchitectureState {
-    return {
-      timeMs: this.timeMs,
-      regions: Object.fromEntries([...this.regions].map(([id, r]) => [id, { ...r }])),
-      projections: Object.fromEntries([...this.projections].map(([id, p]) => [id, { ...p }])),
-      recurrentExcitation: 0, recurrentInhibition: 0, networkIntegration: 0,
-      longRangeRecurrence: 0, causalClosure: 0,
-    };
+  public getState():DistributedConnectomeArchitectureState{
+    return {timeMs:this.timeMs,regions:Object.fromEntries([...this.regions].map(([id,r])=>[id,{...r}])),
+      projections:Object.fromEntries([...this.projections].map(([id,p])=>[id,{...p}])),...this.metrics};
   }
-
-  public reset(): void {
-    this.timeMs = 0;
-    for (const region of this.regions.values()) {
-      region.activity = 0; region.inputDrive = 0; region.outputDrive = 0; region.metabolicSupport = 1;
+  public exportCheckpoint(){
+    return {schema:'oi.regional-connectome.v1' as const,state:this.getState(),
+      histories:[...this.histories].map(([id,line])=>({id,checkpoint:line.exportCheckpoint()}))};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<DistributedConnectomeArchitecture['exportCheckpoint']>{
+    const cp=input as ReturnType<DistributedConnectomeArchitecture['exportCheckpoint']>;
+    if(!cp||Object.keys(cp).sort().join()!=='histories,schema,state'||cp.schema!=='oi.regional-connectome.v1'||!Array.isArray(cp.histories)||cp.histories.length!==this.histories.size)throw new Error('Invalid regional checkpoint');
+    const state=checkpointTree(cp.state,this.getState());checkpointRange([state.timeMs]);
+    for(const r of Object.values(state.regions))checkpointRange([r.activity,r.inputDrive,r.outputDrive,r.metabolicSupport],0,1);
+    for(const p of Object.values(state.projections)){
+      const expected=this.projections.get(p.id)!;
+      if(p.delayMs!==expected.delayMs)throw new Error('Regional delay mismatch');
+      checkpointRange([p.weight],.05,1.5);checkpointRange([p.excitation,p.inhibition,p.plasticityTrace],0,1);
     }
-    for (const projection of this.projections.values()) {
-      projection.plasticityTrace = 0;
-    }
+    checkpointRange([state.recurrentExcitation,state.recurrentInhibition,state.networkIntegration,state.longRangeRecurrence,state.causalClosure],0,1);
+    const ids=[...this.histories.keys()];
+    // Array.map skips holes. A sparse late history used to survive validation
+    // and throw only after region/projection state had already been replaced.
+    const histories=Array.from(cp.histories,(entry,i)=>{
+      if(!entry||Object.keys(entry).sort().join()!=='checkpoint,id'||entry.id!==ids[i])throw new Error('Regional delay ownership mismatch');
+      const checkpoint=this.histories.get(entry.id)!.validateCheckpoint(entry.checkpoint);
+      if(checkpoint.timeMs!==state.timeMs)throw new Error('Regional history clock mismatch');
+      return {id:entry.id,checkpoint};
+    });
+    return {schema:cp.schema,state,histories};
+  }
+  public importCheckpoint(input:unknown):void{
+    const cp=this.validateCheckpoint(input);
+    for(const [id,r] of Object.entries(cp.state.regions))Object.assign(this.regions.get(id)!,r);
+    for(const [id,p] of Object.entries(cp.state.projections))Object.assign(this.projections.get(id)!,p);
+    for(const h of cp.histories)this.histories.get(h.id)!.importCheckpoint(h.checkpoint);
+    this.timeMs=cp.state.timeMs;
+    const {timeMs,regions,projections,...metrics}=cp.state;this.metrics=metrics;
+  }
+  public reset():void{
+    this.timeMs=0;
+    for(const r of this.regions.values())Object.assign(r,{activity:0,inputDrive:0,outputDrive:0,metabolicSupport:1});
+    for(const p of this.projections.values())Object.assign(p,{weight:this.initialWeights.get(p.id)!,excitation:0,inhibition:0,plasticityTrace:0});
+    for(const h of this.histories.values())h.reset();
+    this.metrics={recurrentExcitation:0,recurrentInhibition:0,networkIntegration:0,longRangeRecurrence:0,causalClosure:0};
   }
 }

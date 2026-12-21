@@ -1,0 +1,1 @@
+A binary digit: 0 or 1.

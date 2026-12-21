@@ -33,6 +33,12 @@ jobs:
       - name: Phase 1 cellular verification
         run: bunx tsx src/biophysics/runPhase1Verification.ts
 
+      - name: Core diagnostic honesty, RC numerics and ATP units regression
+        run: bun run test:core-diagnostics
+
+      - name: Diagnostic frontend rendering regression
+        run: bun run test:diagnostic-ui
+
       - name: Phase 12-14 synaptic loop verification
         run: bunx tsx src/biophysics/tests/phase12To14Verification.ts
 
@@ -152,6 +158,8 @@ jobs:
         run: bunx tsx src/biophysics/tests/p0DependencyChainVerification.ts
       - name: OrganicBrain P0 end-to-end verification
         run: bunx tsx src/biophysics/tests/organicBrainP0EndToEndVerification.ts
+      - name: Phase 2D-5 persistence and recovery verification
+        run: bunx tsx src/biophysics/tests/phase2d5PersistenceRecoveryVerification.ts
       - name: P1 peripheral sensorimotor verification
         run: bunx tsx src/biophysics/tests/p1PeripheralSensorimotorVerification.ts
       - name: Cortical column and functional-area verification

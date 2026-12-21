@@ -26,6 +26,7 @@ export interface MetabolicStressRecoveryState {
 }
 const c=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const s=(x:number,t:number,dt:number,tau=250)=>x+(t-x)*(1-Math.exp(-dt/tau));
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class MetabolicStressRecoveryEngine {
   private state:MetabolicStressRecoveryState={
     metabolicStress:0,hypoxicStress:0,substrateStress:0,calciumStress:0,vascularStress:0,
@@ -50,5 +51,11 @@ export class MetabolicStressRecoveryEngine {
     return this.getState();
   }
   public getState():MetabolicStressRecoveryState{return {...this.state};}
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.metabolic-stress-recovery.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<MetabolicStressRecoveryEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset():void{this.state={metabolicStress:0,hypoxicStress:0,substrateStress:0,calciumStress:0,vascularStress:0,inflammatoryStress:0,ionHomeostasisRisk:0,failureRisk:0,recoveryDrive:1,metabolicReserve:1,adaptiveRecovery:0};}
 }

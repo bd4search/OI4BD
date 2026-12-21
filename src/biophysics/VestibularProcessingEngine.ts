@@ -1,3 +1,4 @@
+import {validateElapsedMs} from './elapsedTime';
 export interface VestibularProcessingState {
   semicircularCanalDrive:number; otolithDrive:number; angularVelocity:number; linearAcceleration:number;
   headOrientation:number; vestibuloOcularDrive:number; vestibulospinalDrive:number;
@@ -12,7 +13,9 @@ const s=(x:number,t:number,dt:number,tau=55)=>x+(t-x)*(1-Math.exp(-dt/tau));
 export class VestibularProcessingEngine {
  private state:VestibularProcessingState={semicircularCanalDrive:0,otolithDrive:0,angularVelocity:0,linearAcceleration:0,headOrientation:.5,vestibuloOcularDrive:0,vestibulospinalDrive:0,vestibularPredictionError:0,balanceStability:1,vestibularCerebellarDrive:0};
  public step(i:VestibularProcessingInput):VestibularProcessingState {
-  const dt=Math.max(.1,i.dtMs), motion=c((Math.abs(i.yaw)+Math.abs(i.pitch)+Math.abs(i.roll))/3);
+  const dt=validateElapsedMs(i.dtMs);
+  if(dt===0)return this.getState();
+  const motion=c((Math.abs(i.yaw)+Math.abs(i.pitch)+Math.abs(i.roll))/3);
   this.state.semicircularCanalDrive=s(this.state.semicircularCanalDrive,motion,dt);
   this.state.angularVelocity=s(this.state.angularVelocity,c(Math.abs(i.yaw)*.5+Math.abs(i.pitch)*.3+Math.abs(i.roll)*.2),dt);
   this.state.linearAcceleration=s(this.state.linearAcceleration,c(i.linearAcceleration),dt);

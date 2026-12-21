@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { animationDelta } from './utils/animationDelta';
 import {
   Brain,
   Activity,
@@ -46,11 +47,13 @@ import { BrainVisualizer } from './components/BrainVisualizer';
 import { DendriticViewer } from './components/DendriticViewer';
 import { HippocampusViewer } from './components/HippocampusViewer';
 import { BackendBrainConsole } from './components/BackendBrainConsole';
+import { BrainObservabilityConsole } from './components/BrainObservabilityConsole';
 import { BrainDialogue } from './components/BrainDialogue';
 import { MobileDevTools } from './components/MobileDevTools';
 import { DocumentLearningHub } from './components/DocumentLearningHub';
 import { devLogger } from './utils/devLogger';
 import { AuthGate } from './components/AuthGate';
+import { TeacherLabPanel } from './components/TeacherLabPanel';
 
 function BrainApp() {
   // সেলুলার ইঞ্জিন ইনস্ট্যান্স
@@ -85,7 +88,7 @@ function BrainApp() {
   });
 
   // সক্রিয় ট্যাব (ওয়ার্কবেঞ্চ ভিউ)
-  const [activeTab, setActiveTab] = useState<'visualizer' | 'dialogue' | 'learning' | 'devtools' | 'dendritic' | 'hippocampus' | 'synapse' | 'saltatory' | 'actionPotential' | 'live100ms' | 'workbench' | 'verification' | 'roadmap' | 'backend'>('dialogue');
+  const [activeTab, setActiveTab] = useState<'visualizer' | 'dialogue' | 'learning' | 'teachers' | 'devtools' | 'dendritic' | 'hippocampus' | 'synapse' | 'saltatory' | 'actionPotential' | 'live100ms' | 'workbench' | 'verification' | 'roadmap' | 'backend' | 'observability'>('dialogue');
   const [chatPrompt, setChatPrompt] = useState<string>('');
 
   // সিমুলেশন স্টেপ ফাংশন
@@ -129,16 +132,13 @@ function BrainApp() {
   useEffect(() => {
     if (!isPlaying) return;
 
-    let lastTimestamp = performance.now();
+    let lastTimestamp: number | null = null;
     let animationFrameId: number;
 
     const loop = (currentTimestamp: number) => {
-      const realElapsedMs = Math.min(50, currentTimestamp - lastTimestamp);
-      lastTimestamp = currentTimestamp;
-
-      // সিমুলেশন স্পিড স্কেলিং
-      const simDeltaMs = realElapsedMs * simSpeed;
-      tickSimulation(simDeltaMs);
+      const simDeltaMs = animationDelta(lastTimestamp, currentTimestamp, simSpeed);
+      if (Number.isFinite(currentTimestamp)) lastTimestamp = currentTimestamp;
+      if (simDeltaMs > 0) tickSimulation(simDeltaMs);
 
       animationFrameId = requestAnimationFrame(loop);
     };
@@ -517,6 +517,17 @@ function BrainApp() {
           >
             <Server className="w-3.5 h-3.5" />
             সার্ভার ব্যাকএন্ড
+          </button>
+          <button
+            onClick={() => setActiveTab('observability')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
+              activeTab === 'observability'
+                ? 'bg-violet-600 text-white shadow-sm font-semibold'
+                : 'text-violet-300/90 hover:text-violet-200'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            অবজারভেবিলিটি
           </button>
         </div>
 
@@ -976,8 +987,11 @@ function BrainApp() {
           </div>
         )}
 
+        <div className="mb-4"><button className="rounded-lg border border-emerald-700 bg-emerald-950 px-4 py-2 text-emerald-200" onClick={()=>setActiveTab('teachers')}>Local AI Teacher Lab</button></div>
+        {activeTab === 'teachers' && <TeacherLabPanel />}
         {/* সার্ভার ব্যাকএন্ড অর্গানিক ব্রেন কনসোল */}
         {activeTab === 'backend' && <BackendBrainConsole />}
+        {activeTab === 'observability' && <BrainObservabilityConsole />}
 
         {/* ডকুমেন্ট ও পিডিএফ জ্ঞান আত্তীকরণ হাব */}
         {activeTab === 'learning' && (

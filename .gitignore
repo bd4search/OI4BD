@@ -1,4 +1,5 @@
 node_modules/
+/.ocr-assets/
 build/
 dist/
 coverage/
@@ -6,3 +7,12 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# NewWorld runtime state (keep out of Git)
+/data/person_brain_engrams.json
+/data/security_identity_registry.json
+/data/.*.tmp
+/data/document_uploads/
+/data/document_inputs/
+/data/visual_documents/
+/data/document_jobs.json

@@ -27,6 +27,7 @@ export interface CellularEnergyState {
   recoveryFraction: number;
   stressFraction: number;
 }
+import {checkpointTree, checkpointRange} from './checkpointValidation';
 export class CellularEnergyIntegrationEngine {
   private state: CellularEnergyState = {
     neuronalActivity: 0, synapticDemand: 0, calciumDemand: 0,
@@ -76,6 +77,12 @@ export class CellularEnergyIntegrationEngine {
   }
 
   public getState(): CellularEnergyState { return { ...this.state }; }
+  /** Retained reduced-model state only; ATP/molecule stocks remain in their cell owners. */
+  public exportCheckpoint(){return {schema:'oi.cellular-energy-integration.v1' as const,state:this.getState()};}
+  public validateCheckpoint(input:unknown):ReturnType<CellularEnergyIntegrationEngine['exportCheckpoint']>{
+    const cp=checkpointTree(input,this.exportCheckpoint());checkpointRange(Object.values(cp.state),0,1);return cp;
+  }
+  public importCheckpoint(input:unknown):void{this.state=this.validateCheckpoint(input).state;}
   public reset(): void {
     this.state = {
       neuronalActivity: 0, synapticDemand: 0, calciumDemand: 0,

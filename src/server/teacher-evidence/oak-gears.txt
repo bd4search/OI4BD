@@ -1,0 +1,2 @@
+A gear is a toothed wheel that can mesh with another gear to transmit turning motion.
+Two directly meshing external gears rotate in opposite directions.

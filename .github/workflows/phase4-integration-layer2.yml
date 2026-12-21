@@ -1,0 +1,21 @@
+name: Phase 4 integration layer 2
+on:
+  pull_request:
+    paths:
+      - 'src/biophysics/OrganicBrain.ts'
+      - 'src/biophysics/WholeBrainIntegrationLayer2Engine.ts'
+      - 'src/biophysics/tests/phase4WholeBrainIntegrationLayer2Verification.ts'
+      - 'src/biophysics/WholeBrainIntegrationLayer2Runtime.ts'
+      - '.github/workflows/phase4-integration-layer2.yml'
+  push:
+    branches: [phase4-integration-layer2]
+jobs:
+  verify-phase4-layer2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --no-save
+      - run: bun run lint
+      - run: bunx tsx src/biophysics/tests/phase4WholeBrainIntegrationLayer2Verification.ts

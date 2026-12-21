@@ -44,7 +44,23 @@ const DEFAULT_CONFIG: VesicleDockingPrimingConfig = {
   atpSensitivity: 1,
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class VesicleDockingPrimingEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.VesicleDockingPrimingEngine.v1' as const,config:{...this.config},runtime:structuredClone({dockedFraction:this.dockedFraction,primedFraction:this.primedFraction,superPrimedFraction:this.superPrimedFraction,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<VesicleDockingPrimingEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.dockedFraction,cp.runtime.primedFraction,cp.runtime.superPrimedFraction],0,1);checkpointRange([cp.runtime.lastResult.availableRrpVesicles]);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.dockedFraction=cp.runtime.dockedFraction;this.primedFraction=cp.runtime.primedFraction;this.superPrimedFraction=cp.runtime.superPrimedFraction;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: VesicleDockingPrimingConfig;
   private dockedFraction = 0;
   private primedFraction = 0;

@@ -63,7 +63,23 @@ const DEFAULTS: Record<LifecycleTransmitter, Omit<NeurotransmitterLifecycleConfi
   },
 };
 
+import {checkpointTree,checkpointRange,compatibleConfig} from './checkpointValidation';
+
 export class NeurotransmitterLifecycleEngine {
+  /** Actual dynamic owners, including cached outputs used by subsequent operations. */
+  public exportCheckpoint() {
+    return {schema:'oi.NeurotransmitterLifecycleEngine.v1' as const,config:{...this.config},runtime:structuredClone({precursorPoolMolecules:this.precursorPoolMolecules,vesicleStoredMolecules:this.vesicleStoredMolecules,loadedFraction:this.loadedFraction,cleftConcentrationMm:this.cleftConcentrationMm,lastResult:this.lastResult})};
+  }
+  public validateCheckpoint(input:unknown):ReturnType<NeurotransmitterLifecycleEngine['exportCheckpoint']> {
+    const cp=checkpointTree(input,this.exportCheckpoint());
+    compatibleConfig(cp.config,this.config);
+    checkpointRange([cp.runtime.precursorPoolMolecules],0,180000);checkpointRange([cp.runtime.vesicleStoredMolecules],0,120000);checkpointRange([cp.runtime.loadedFraction],0,1);checkpointRange([cp.runtime.cleftConcentrationMm]);
+    return cp;
+  }
+  public importCheckpoint(input:unknown):void {
+    const cp=this.validateCheckpoint(input);
+    this.precursorPoolMolecules=cp.runtime.precursorPoolMolecules;this.vesicleStoredMolecules=cp.runtime.vesicleStoredMolecules;this.loadedFraction=cp.runtime.loadedFraction;this.cleftConcentrationMm=cp.runtime.cleftConcentrationMm;this.lastResult=cp.runtime.lastResult;
+  }
   private readonly config: NeurotransmitterLifecycleConfig;
   private precursorPoolMolecules = 90000;
   private vesicleStoredMolecules = 90000;
